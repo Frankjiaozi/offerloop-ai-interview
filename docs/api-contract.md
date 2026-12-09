@@ -1,0 +1,129 @@
+# OfferLoop API 契约
+
+接口的运行时真源为 `src/contracts/api.ts`，在线机器可读入口为 `GET /api/openapi`。前端、后端和测试不得各自维护一份字段定义。
+
+## 通用约定
+
+- 请求和响应均为 `application/json`。
+- 时间字段为 UTC ISO 8601 字符串。
+- 错误统一为：
+
+```json
+{
+  "error": {
+    "code": "ROLE_NOT_FOUND",
+    "message": "目标岗位不存在"
+  }
+}
+```
+
+- 回答提交必须携带 UUID 格式的 `clientMessageId`。同一会话重复提交相同 ID 时返回已保存结果，不重复推进题号。
+- 同一会话同一时间只允许一个回答或一个报告生成任务持有处理锁；冲突返回 `409 SESSION_BUSY`。
+- 分数范围统一为 `0-100`。
+
+## 健康检查
+
+`GET /api/health`
+
+返回数据库连接、岗位数、题目数和当前模型提供方。
+
+## 岗位
+
+`GET /api/roles`
+
+返回四个岗位：Java 后端、Web 前端、Python 算法、测试工程。每个岗位包含能力项、面试关注点和建议时长。
+
+## RAG 检索
+
+`POST /api/knowledge/search`
+
+```json
+{
+  "roleSlug": "java-backend",
+  "query": "Spring 同类方法调用为什么事务失效",
+  "limit": 3
+}
+```
+
+返回带 `title`、`source`、`content`、`score` 的知识片段。此接口可用于现场验证 RAG，不要求模型密钥。
+
+## 创建面试
+
+`POST /api/interviews`
+
+```json
+{
+  "roleSlug": "web-frontend",
+  "difficulty": "mid",
+  "mode": "practice",
+  "questionCount": 5,
+  "durationMinutes": 30,
+  "focusAreas": ["性能优化", "React"]
+}
+```
+
+返回完整会话，包含 `currentQuestion` 和第一条面试官消息。服务端会按岗位、难度和关注点选题，并保存 RAG 来源 ID。
+
+## 获取面试
+
+`GET /api/interviews/{id}`
+
+返回会话、当前问题和按 `sequenceNo` 排序的完整消息流。
+
+## 提交回答
+
+`POST /api/interviews/{id}/answers`
+
+```json
+{
+  "content": "我会先确认事件循环的任务顺序……",
+  "inputMode": "voice",
+  "clientMessageId": "1fc5b9e9-952d-4a08-93ed-96573e2e83ea"
+}
+```
+
+`inputMode` 可为 `text` 或 `voice`。后者表示浏览器已经完成语音识别，服务端不保存原始音频。
+
+响应包含：
+
+- `candidateMessage`：已保存的学生回答。
+- `interviewerMessage`：追问、过渡或结束语。
+- `currentQuestionIndex`、`progress`、`isComplete`。
+- `usedFollowUp`：本条面试官消息是否属于追问。
+- `nextQuestion`：服务端规范化的下一题；题目不会依赖模型自由文本。
+
+回答写入采用两阶段事务：先保存学生回答并获取处理锁，再调用模型生成反馈，最后以会话版本号条件提交追问或下一题。进程中断后，相同 `clientMessageId` 可以安全重试。
+
+## 生成报告
+
+`POST /api/interviews/{id}/finish`
+
+至少保存一条学生回答后调用。服务端一次性生成：
+
+- 五维评分：技术正确性、知识深度、逻辑严谨性、表达沟通、岗位匹配度。
+- 总体总结、亮点、不足和下一步行动计划。
+- 每道题的原文、评分、改进建议、参考要点和 `turns` 消息引用。
+
+重复调用返回同一持久化报告。
+
+结束任务同样使用处理令牌和版本号。报告、会话分数、完成时间和报告快照在同一事务中提交，避免并发结束或回答插入造成不一致。
+
+## 获取报告
+
+`GET /api/interviews/{id}/report`
+
+尚未生成时返回 `404 REPORT_NOT_FOUND`。
+
+## 成长面板
+
+`GET /api/dashboard`
+
+返回完成次数、累计练习分钟、平均分、得分趋势、五维均分、最近会话和建议岗位。无历史数据时 `hasHistory=false`，避免把“未练习”误展示成 0 分能力。
+
+统计聚合直接使用全量 SQL `COUNT/SUM`，最近会话列表才限制条数。
+
+## 模型提供方
+
+- 默认 `LLM_PROVIDER=mock`：面试追问、报告和评分由本地规则引擎生成，可离线演示。
+- `LLM_PROVIDER=openai-compatible` 且配置 `LLM_API_KEY` 后，追问与评估使用兼容 Chat Completions 的真实模型。
+- 模型输出必须通过 Zod 校验。模型失败时自动回退规则引擎，已保存回答不会丢失。

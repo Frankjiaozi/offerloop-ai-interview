@@ -1,0 +1,237 @@
+import { z } from "zod";
+
+export const IsoDateTimeSchema = z.iso.datetime({ offset: true });
+
+export const DifficultySchema = z.enum(["junior", "mid", "senior"]);
+export type Difficulty = z.infer<typeof DifficultySchema>;
+
+export const InterviewModeSchema = z.enum(["practice", "stress"]);
+export type InterviewMode = z.infer<typeof InterviewModeSchema>;
+
+export const InputModeSchema = z.enum(["text", "voice"]);
+export type InputMode = z.infer<typeof InputModeSchema>;
+
+export const SessionStatusSchema = z.enum([
+  "in_progress",
+  "completed",
+  "abandoned",
+]);
+export type SessionStatus = z.infer<typeof SessionStatusSchema>;
+
+export const QuestionCategorySchema = z.enum([
+  "technical",
+  "project",
+  "scenario",
+  "behavior",
+]);
+export type QuestionCategory = z.infer<typeof QuestionCategorySchema>;
+
+export const DimensionKeySchema = z.enum([
+  "technical",
+  "depth",
+  "logic",
+  "communication",
+  "roleFit",
+]);
+export type DimensionKey = z.infer<typeof DimensionKeySchema>;
+
+export const DimensionSchema = z.object({
+  key: DimensionKeySchema,
+  label: z.string(),
+  score: z.number().min(0).max(100),
+  feedback: z.string(),
+});
+export type Dimension = z.infer<typeof DimensionSchema>;
+
+export const RoleSchema = z.object({
+  id: z.string(),
+  slug: z.string(),
+  name: z.string(),
+  shortName: z.string(),
+  description: z.string(),
+  icon: z.string(),
+  accent: z.string(),
+  competencies: z.array(z.string()),
+  interviewFocus: z.array(z.string()),
+  recommendedMinutes: z.number().int().positive(),
+});
+export type Role = z.infer<typeof RoleSchema>;
+
+export const QuestionSchema = z.object({
+  id: z.string(),
+  roleId: z.string(),
+  category: QuestionCategorySchema,
+  prompt: z.string(),
+  intent: z.string(),
+  difficulty: DifficultySchema,
+  followUps: z.array(z.string()),
+  referencePoints: z.array(z.string()),
+});
+export type Question = z.infer<typeof QuestionSchema>;
+
+export const KnowledgeSnippetSchema = z.object({
+  id: z.string(),
+  roleId: z.string(),
+  title: z.string(),
+  source: z.string(),
+  content: z.string(),
+  score: z.number(),
+});
+export type KnowledgeSnippet = z.infer<typeof KnowledgeSnippetSchema>;
+
+export const InterviewMessageSchema = z.object({
+  id: z.string(),
+  sessionId: z.string(),
+  role: z.enum(["interviewer", "candidate", "system"]),
+  content: z.string(),
+  inputMode: InputModeSchema.nullable(),
+  questionId: z.string().nullable(),
+  isFollowUp: z.boolean(),
+  sequenceNo: z.number().int().positive(),
+  clientMessageId: z.string().nullable(),
+  createdAt: IsoDateTimeSchema,
+});
+export type InterviewMessage = z.infer<typeof InterviewMessageSchema>;
+
+export const InterviewSessionSchema = z.object({
+  id: z.string(),
+  roleId: z.string(),
+  roleName: z.string(),
+  roleSlug: z.string(),
+  title: z.string(),
+  mode: InterviewModeSchema,
+  status: SessionStatusSchema,
+  difficulty: DifficultySchema,
+  interviewerTone: z.enum(["supportive", "neutral", "challenging"]),
+  questionCount: z.number().int().positive(),
+  currentQuestionIndex: z.number().int().min(0),
+  durationMinutes: z.number().int().positive(),
+  elapsedSeconds: z.number().int().min(0),
+  overallScore: z.number().min(0).max(100).nullable(),
+  startedAt: IsoDateTimeSchema,
+  completedAt: IsoDateTimeSchema.nullable(),
+  currentQuestion: QuestionSchema.nullable(),
+  messages: z.array(InterviewMessageSchema).optional(),
+});
+export type InterviewSession = z.infer<typeof InterviewSessionSchema>;
+
+export const QuestionReviewSchema = z.object({
+  questionId: z.string(),
+  question: z.string(),
+  answer: z.string(),
+  turns: z.array(
+    z.object({
+      questionMessageId: z.string(),
+      answerMessageId: z.string(),
+      sequenceNo: z.number().int().positive(),
+      isFollowUp: z.boolean(),
+    }),
+  ),
+  score: z.number().min(0).max(100),
+  strengths: z.array(z.string()),
+  improvements: z.array(z.string()),
+  idealAnswerPoints: z.array(z.string()),
+});
+export type QuestionReview = z.infer<typeof QuestionReviewSchema>;
+
+export const InterviewReportSchema = z
+  .object({
+    id: z.string(),
+    sessionId: z.string(),
+    roleName: z.string(),
+    overallScore: z.number().min(0).max(100),
+    level: z.enum(["待提升", "基础合格", "表现良好", "优秀"]),
+    summary: z.string(),
+    dimensions: z.array(DimensionSchema).length(5),
+    strengths: z.array(z.string()),
+    improvements: z.array(z.string()),
+    actionPlan: z.array(z.string()),
+    questionReviews: z.array(QuestionReviewSchema),
+    generatedAt: IsoDateTimeSchema,
+    provider: z.enum(["mock", "llm"]),
+  })
+  .superRefine((report, context) => {
+    const keys = report.dimensions.map((dimension) => dimension.key);
+    if (new Set(keys).size !== keys.length) {
+      context.addIssue({
+        code: "custom",
+        path: ["dimensions"],
+        message: "报告维度不能重复",
+      });
+    }
+    const expected = DimensionKeySchema.options;
+    if (!expected.every((key) => keys.includes(key))) {
+      context.addIssue({
+        code: "custom",
+        path: ["dimensions"],
+        message: "报告必须包含全部五个能力维度",
+      });
+    }
+  });
+export type InterviewReport = z.infer<typeof InterviewReportSchema>;
+
+export const CreateInterviewRequestSchema = z.object({
+  roleSlug: z.string().min(1),
+  difficulty: DifficultySchema.default("mid"),
+  mode: InterviewModeSchema.default("practice"),
+  questionCount: z.number().int().min(3).max(10).default(5),
+  durationMinutes: z.number().int().min(5).max(60).default(30),
+  focusAreas: z.array(z.string()).max(5).default([]),
+});
+export type CreateInterviewRequest = z.input<
+  typeof CreateInterviewRequestSchema
+>;
+
+export const SubmitAnswerRequestSchema = z.object({
+  content: z.string().trim().min(2).max(5000),
+  inputMode: InputModeSchema.default("text"),
+  clientMessageId: z.uuid(),
+});
+export type SubmitAnswerRequest = z.input<typeof SubmitAnswerRequestSchema>;
+
+export const SubmitAnswerResponseSchema = z.object({
+  candidateMessage: InterviewMessageSchema,
+  interviewerMessage: InterviewMessageSchema,
+  currentQuestionIndex: z.number().int().min(0),
+  isComplete: z.boolean(),
+  progress: z.number().min(0).max(1),
+  usedFollowUp: z.boolean(),
+  nextQuestion: QuestionSchema.nullable(),
+});
+export type SubmitAnswerResponse = z.infer<
+  typeof SubmitAnswerResponseSchema
+>;
+
+export const DashboardSchema = z.object({
+  completedSessions: z.number().int().min(0),
+  totalPracticeMinutes: z.number().int().min(0),
+  averageScore: z.number().min(0).max(100),
+  hasHistory: z.boolean(),
+  scoreTrend: z.array(
+    z.object({
+      sessionId: z.string(),
+      roleName: z.string(),
+      score: z.number().min(0).max(100),
+      completedAt: IsoDateTimeSchema,
+    }),
+  ),
+  dimensionAverages: z.array(
+    z.object({
+      key: DimensionKeySchema,
+      label: z.string(),
+      score: z.number().min(0).max(100),
+    }),
+  ),
+  recentSessions: z.array(InterviewSessionSchema),
+  recommendedRoles: z.array(RoleSchema),
+});
+export type Dashboard = z.infer<typeof DashboardSchema>;
+
+export const ApiErrorSchema = z.object({
+  error: z.object({
+    code: z.string(),
+    message: z.string(),
+    details: z.unknown().optional(),
+  }),
+});
+export type ApiError = z.infer<typeof ApiErrorSchema>;

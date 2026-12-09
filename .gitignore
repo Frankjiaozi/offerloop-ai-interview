@@ -1,0 +1,33 @@
+# dependencies
+node_modules/
+.pnpm-store/
+
+# Next.js
+.next/
+out/
+
+# local data and secrets
+.env
+.env.local
+.env.*.local
+data/*.db
+data/*.db-*
+
+# test and tooling output
+coverage/
+test-results/
+playwright-report/
+/.qa/
+*.log
+*.tsbuildinfo
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+
+# office lock files
+~$*

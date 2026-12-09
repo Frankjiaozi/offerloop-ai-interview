@@ -1,0 +1,101 @@
+# OfferLoop
+
+OfferLoop 是一个面向计算机专业学生的 AI 模拟面试与能力提升平台。系统通过岗位题库、本地 RAG 知识库、多轮对话、语音输入和结构化复盘，帮助学生获得可重复、可量化、贴近真实面试的练习反馈。
+
+## 当前状态
+
+- [x] 工程基线、数据契约、SQLite 数据层
+- [x] 岗位题库、RAG、面试状态机、五维报告与 REST API
+- [x] 仪表盘、面试对话间、能力报告、历史记录与知识库
+- [x] 种子数据、部署、演示、测试记录与验收文档
+
+## 核心能力
+
+- 四个岗位：Java 后端、Web 前端、Python 算法、测试工程师。
+- 40 道岗位主问题，包含技术、项目、场景和行为题，并有追问和参考要点。
+- 本地知识库 RAG，检索严格按岗位隔离，零命中不注入无关内容。
+- 文字和浏览器语音两种回答方式，回答、追问、题号和消息顺序持久化。
+- 技术正确性、知识深度、逻辑严谨性、表达沟通、岗位匹配度五维报告。
+- 会话版本锁、回答幂等、并发结束保护，模型失败自动回退规则引擎。
+- 历史趋势、逐题复盘、行动建议、打印版报告与移动端适配。
+
+## 技术栈
+
+- Next.js App Router + React + TypeScript
+- Zod 契约校验
+- Node.js 24 内置 SQLite
+- OpenAI-compatible LLM 适配层，默认使用可离线演示的规则引擎
+- 浏览器 SpeechRecognition / SpeechSynthesis
+- Vitest 定向测试
+
+## 目录
+
+```text
+knowledge/             本地岗位知识库
+src/app/               Next.js 页面和 REST API
+src/components/        业务组件与设计原语
+src/contracts/         前后端共享 Zod 契约
+src/server/            数据层、RAG、AI、面试服务
+tests/                 定向测试
+docs/                  架构、接口、测试和演示文档
+```
+
+## 主要页面
+
+- `/`：训练总览与能力趋势
+- `/interview/new`：岗位、难度、模式和关注点配置
+- `/interview/[id]`：语音/文字多轮面试间
+- `/report/[id]`：五维报告与逐题复盘
+- `/history`：全部练习记录
+- `/knowledge`：本地 RAG 知识库检索
+
+## 本地运行
+
+```bash
+node --version   # 需要 >= 24
+pnpm install
+cp .env.example .env.local
+pnpm dev
+```
+
+打开 <http://localhost:3000>。不配置模型密钥时，系统使用可离线运行的 mock 提供方。
+
+使用真实 OpenAI-compatible 模型时，在 `.env.local` 中设置：
+
+```dotenv
+LLM_PROVIDER=openai-compatible
+LLM_BASE_URL=https://api.openai.com/v1
+LLM_API_KEY=your-key
+LLM_MODEL=gpt-4.1-mini
+```
+
+## 接口与测试
+
+- 机器可读 OpenAPI：`GET /api/openapi`
+- 健康检查：`GET /api/health`
+- 定向测试脚本：`pnpm test:contracts`、`test:db`、`test:rag`、`test:interview`、`test:report`、`test:ui`
+- 类型检查：`pnpm typecheck`
+- 生产构建：`pnpm build`
+
+## 提交材料索引
+
+赛题第六章要求的三项材料在仓库中的位置：
+
+1. 项目源代码：`src/`、`knowledge/`、`tests/`
+2. 本地知识库资料：[knowledge](knowledge)
+3. 工程开发过程文档：[docs](docs)，包括需求追踪、架构、接口、分工、Git 约定、测试记录和演示脚本
+4. 项目 Git 远程仓库：团队创建远程仓库后，将实际 URL 填入此处；本地仓库与分阶段提交已建立
+
+## 文档入口
+
+- 架构与模块边界：[docs/architecture.md](docs/architecture.md)
+- 团队开发约定：[docs/team-workflow.md](docs/team-workflow.md)
+- 接口契约：[docs/api-contract.md](docs/api-contract.md)
+- 赛题需求追踪：[docs/requirements-traceability.md](docs/requirements-traceability.md)
+- 四人分工：[docs/team-division.md](docs/team-division.md)
+- 迭代记录：[docs/iteration-log.md](docs/iteration-log.md)
+- 测试记录：[docs/test-record.md](docs/test-record.md)
+- 演示脚本：[docs/demo-script.md](docs/demo-script.md)
+- 部署说明：[docs/deployment.md](docs/deployment.md)
+- FoloUp 借鉴边界：[docs/foloup-reference.md](docs/foloup-reference.md)
+- 维护清单：[docs/maintenance-backlog.md](docs/maintenance-backlog.md)

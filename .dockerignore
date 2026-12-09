@@ -1,0 +1,9 @@
+node_modules
+.next
+.git
+.qa
+data/*.db
+data/*.db-*
+*.log
+.env*
+!/.env.example

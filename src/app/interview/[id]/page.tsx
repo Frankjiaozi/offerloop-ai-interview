@@ -1,0 +1,607 @@
+"use client";
+
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from "react";
+import * as Dialog from "@radix-ui/react-dialog";
+import { useParams, useRouter } from "next/navigation";
+import {
+  ArrowLeft,
+  Bot,
+  CheckCircle2,
+  Clock3,
+  Lightbulb,
+  Mic,
+  MicOff,
+  Send,
+  Sparkles,
+  Square,
+  UserRound,
+  Volume2,
+} from "lucide-react";
+import { toast } from "sonner";
+import type { InterviewSession } from "@/contracts";
+import { api, ApiClientError } from "@/lib/api";
+import { isImeComposing } from "@/lib/keyboard";
+import {
+  clearPendingAnswerId,
+  getOrCreatePendingAnswerId,
+} from "@/lib/pending-answer";
+import { formatDuration } from "@/lib/utils";
+import { AppShell } from "@/components/app-shell";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+
+interface SpeechResultEvent {
+  results: ArrayLike<{
+    isFinal: boolean;
+    0: { transcript: string };
+  }>;
+}
+
+interface SpeechRecognitionLike {
+  lang: string;
+  interimResults: boolean;
+  continuous: boolean;
+  onresult: ((event: SpeechResultEvent) => void) | null;
+  onend: (() => void) | null;
+  onerror: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+  abort?: () => void;
+}
+
+type SpeechRecognitionConstructor = new () => SpeechRecognitionLike;
+const SPEECH_LANGUAGE =
+  process.env.NEXT_PUBLIC_SPEECH_LANGUAGE || "zh-CN";
+
+function getRecognitionConstructor() {
+  if (typeof window === "undefined") return null;
+  const speechWindow = window as Window & {
+    SpeechRecognition?: SpeechRecognitionConstructor;
+    webkitSpeechRecognition?: SpeechRecognitionConstructor;
+  };
+  return (
+    speechWindow.SpeechRecognition ??
+    speechWindow.webkitSpeechRecognition ??
+    null
+  );
+}
+
+function speak(text: string) {
+  if (typeof window === "undefined" || !window.speechSynthesis) {
+    toast.error("当前浏览器不支持语音播报");
+    return;
+  }
+  window.speechSynthesis.cancel();
+  const utterance = new SpeechSynthesisUtterance(text);
+  utterance.lang = SPEECH_LANGUAGE;
+  utterance.rate = 0.95;
+  window.speechSynthesis.speak(utterance);
+}
+
+export default function InterviewRoomPage() {
+  const params = useParams<{ id: string }>();
+  const router = useRouter();
+  const id = Array.isArray(params.id) ? params.id[0] : params.id;
+  const [session, setSession] = useState<InterviewSession | null>(null);
+  const [input, setInput] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [sending, setSending] = useState(false);
+  const [finishing, setFinishing] = useState(false);
+  const [finishConfirm, setFinishConfirm] = useState(false);
+  const [listening, setListening] = useState(false);
+  const [usedVoice, setUsedVoice] = useState(false);
+  const [elapsed, setElapsed] = useState(0);
+  const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
+  const recognitionTokenRef = useRef(0);
+  const speechBaseRef = useRef("");
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const recognitionSupported = useMemo(
+    () => Boolean(getRecognitionConstructor()),
+    [],
+  );
+
+  useEffect(() => {
+    return () => {
+      recognitionTokenRef.current += 1;
+      recognitionRef.current?.abort?.();
+      recognitionRef.current?.stop();
+      recognitionRef.current = null;
+      speechBaseRef.current = "";
+      if (typeof window !== "undefined") {
+        window.speechSynthesis?.cancel();
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    api
+      .interview(id)
+      .then((data) => {
+        if (data.status === "completed") {
+          router.replace(`/report/${id}`);
+          return;
+        }
+        setSession(data);
+        setElapsed(
+          Math.max(
+            0,
+            Math.floor((Date.now() - Date.parse(data.startedAt)) / 1000),
+          ),
+        );
+      })
+      .catch((error: Error) => toast.error(error.message))
+      .finally(() => setLoading(false));
+  }, [id, router]);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      if (session?.status === "in_progress") {
+        setElapsed(
+          Math.max(
+            0,
+            Math.floor((Date.now() - Date.parse(session.startedAt)) / 1000),
+          ),
+        );
+      }
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [session?.startedAt, session?.status]);
+
+  useEffect(() => {
+    const node = scrollRef.current;
+    if (node) {
+      node.scrollTo({ top: node.scrollHeight, behavior: "smooth" });
+    }
+  }, [session?.messages?.length, sending]);
+
+  function startRecognition() {
+    const Recognition = getRecognitionConstructor();
+    if (!Recognition) {
+      toast.error("当前浏览器不支持语音识别，请使用文字回答");
+      return;
+    }
+    const recognition = new Recognition();
+    recognitionTokenRef.current += 1;
+    const token = recognitionTokenRef.current;
+    recognition.lang = SPEECH_LANGUAGE;
+    recognition.continuous = true;
+    recognition.interimResults = true;
+    speechBaseRef.current = input.trim();
+    recognition.onresult = (event) => {
+      if (token !== recognitionTokenRef.current) return;
+      let finalText = "";
+      let interim = "";
+      for (let index = 0; index < event.results.length; index += 1) {
+        const result = event.results[index];
+        if (result.isFinal) {
+          finalText += result[0].transcript;
+        } else {
+          interim += result[0].transcript;
+        }
+      }
+      setInput(
+        [speechBaseRef.current, finalText, interim].filter(Boolean).join(" "),
+      );
+      setUsedVoice(true);
+    };
+    recognition.onend = () => {
+      if (token === recognitionTokenRef.current) {
+        setListening(false);
+      }
+    };
+    recognition.onerror = () => {
+      if (token !== recognitionTokenRef.current) return;
+      setListening(false);
+      toast.error("语音识别中断，可以继续使用文字回答");
+    };
+    recognitionRef.current = recognition;
+    recognition.start();
+    setListening(true);
+  }
+
+  function stopRecognition() {
+    recognitionTokenRef.current += 1;
+    recognitionRef.current?.abort?.();
+    recognitionRef.current?.stop();
+    recognitionRef.current = null;
+    speechBaseRef.current = "";
+    setListening(false);
+  }
+
+  async function sendAnswer() {
+    if (!session || !input.trim() || sending) return;
+    const content = input.trim();
+    stopRecognition();
+    const clientMessageId = getOrCreatePendingAnswerId(
+      window.sessionStorage,
+      session.id,
+      () => crypto.randomUUID(),
+    );
+    setSending(true);
+    try {
+      const result = await api.answer(session.id, {
+        content,
+        inputMode: usedVoice ? "voice" : "text",
+        clientMessageId,
+      });
+      setSession((current) =>
+        current
+          ? {
+              ...current,
+              currentQuestionIndex: result.currentQuestionIndex,
+              currentQuestion: result.nextQuestion,
+              messages: [
+                ...(current.messages ?? []),
+                result.candidateMessage,
+                result.interviewerMessage,
+              ],
+            }
+          : current,
+      );
+      setInput("");
+      setUsedVoice(false);
+      clearPendingAnswerId(window.sessionStorage, session.id);
+    } catch (error) {
+      if (
+        error instanceof ApiClientError &&
+        ["SESSION_BUSY", "SESSION_VERSION_CONFLICT"].includes(error.code)
+      ) {
+        await new Promise((resolve) => window.setTimeout(resolve, 900));
+        try {
+          const refreshed = await api.interview(session.id);
+          setSession(refreshed);
+          const applied = refreshed.messages?.some(
+            (message) =>
+              message.role === "candidate" &&
+              message.clientMessageId === clientMessageId,
+          );
+          if (applied) {
+            setInput("");
+            setUsedVoice(false);
+            clearPendingAnswerId(window.sessionStorage, session.id);
+          }
+        } catch {
+          // The original actionable error below is more useful than a recovery failure.
+        }
+      }
+      toast.error(error instanceof Error ? error.message : "回答提交失败");
+    } finally {
+      setSending(false);
+    }
+  }
+
+  async function finishInterview() {
+    if (!session || finishing) return;
+    stopRecognition();
+    setFinishing(true);
+    try {
+      await api.finish(session.id);
+      router.push(`/report/${session.id}`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "报告生成失败");
+      setFinishing(false);
+      setFinishConfirm(false);
+    }
+  }
+
+  function handleKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
+    if (
+      event.key === "Enter" &&
+      !event.shiftKey &&
+      !isImeComposing(event)
+    ) {
+      event.preventDefault();
+      void sendAnswer();
+    }
+  }
+
+  if (loading) {
+    return (
+      <AppShell>
+        <div className="page-container py-20">
+          <div className="panel empty-state">
+            <p>正在连接面试间……</p>
+          </div>
+        </div>
+      </AppShell>
+    );
+  }
+
+  if (!session) {
+    return (
+      <AppShell>
+        <div className="page-container py-20">
+          <div className="panel empty-state">
+            <div>
+              <h3>无法加载这场面试</h3>
+              <p>会话可能已删除，或者链接不完整。</p>
+              <Button className="mt-5" onClick={() => router.push("/history")}>
+                返回练习记录
+              </Button>
+            </div>
+          </div>
+        </div>
+      </AppShell>
+    );
+  }
+
+  const isComplete =
+    session.currentQuestionIndex >= session.questionCount ||
+    !session.currentQuestion;
+  const progress =
+    Math.min(1, session.currentQuestionIndex / session.questionCount) * 100;
+
+  return (
+    <AppShell>
+      <div className="page-container rise-in">
+        <div className="chat-shell">
+          <section className="panel chat-main">
+            <header className="chat-topbar">
+              <div>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="-ml-2 mr-2 inline-flex align-middle"
+                  onClick={() => router.push("/history")}
+                  aria-label="返回练习记录"
+                >
+                  <ArrowLeft size={17} />
+                </Button>
+                <div className="inline-block align-middle">
+                  <h1>{session.title}</h1>
+                  <p>
+                    {session.roleName} ·{" "}
+                    {session.difficulty === "junior"
+                      ? "基础"
+                      : session.difficulty === "mid"
+                        ? "进阶"
+                        : "挑战"}{" "}
+                    · AI 面试官
+                  </p>
+                </div>
+              </div>
+              <div className="chip-row">
+                <Badge>
+                  <Clock3 size={12} />
+                  {formatDuration(elapsed)}
+                </Badge>
+                <Badge tone="accent">
+                  {Math.round(progress)}% 完成
+                </Badge>
+              </div>
+            </header>
+
+            <div
+              className="chat-scroll"
+              ref={scrollRef}
+              aria-live="polite"
+            >
+              {(session.messages ?? []).map((message) => (
+                <div
+                  className={`message-row ${
+                    message.role === "candidate" ? "candidate" : ""
+                  }`}
+                  key={message.id}
+                >
+                  <div className="message-avatar">
+                    {message.role === "candidate" ? (
+                      <UserRound size={17} />
+                    ) : (
+                      <Bot size={17} />
+                    )}
+                  </div>
+                  <div>
+                    <div className="message-bubble">{message.content}</div>
+                    <div
+                      className={`message-meta ${
+                        message.role === "candidate" ? "text-right" : ""
+                      }`}
+                    >
+                      {message.role === "candidate" ? "你" : "面试官"}
+                      {message.isFollowUp ? " · 追问" : ""}
+                      {message.inputMode === "voice" ? " · 语音转写" : ""}
+                      {message.role === "interviewer" && (
+                        <button
+                          type="button"
+                          className="ml-2 inline-flex align-middle text-[var(--accent)]"
+                          onClick={() => speak(message.content)}
+                          aria-label="朗读这条消息"
+                        >
+                          <Volume2 size={12} />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              ))}
+              {sending && (
+                <div className="message-row">
+                  <div className="message-avatar">
+                    <Bot size={17} />
+                  </div>
+                  <div className="message-bubble text-[var(--muted)]">
+                    正在结合你的回答和岗位知识整理追问……
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="chat-composer">
+              {isComplete ? (
+                <div className="flex flex-col items-center gap-3 py-3 text-center">
+                  <div className="flex items-center gap-2 text-sm font-bold text-[var(--accent)]">
+                    <CheckCircle2 size={18} />
+                    已答完本轮问题
+                  </div>
+                  <p className="max-w-lg text-xs leading-5 text-[var(--muted)]">
+                    现在生成报告，系统会逐题分析技术正确性、知识深度、逻辑、表达和岗位匹配度。
+                  </p>
+                  <Button onClick={() => setFinishConfirm(true)}>
+                    生成能力报告
+                  </Button>
+                </div>
+              ) : (
+                <>
+                  <div className="composer-box">
+                    <textarea
+                      maxLength={5000}
+                      aria-label="面试回答"
+                      value={input}
+                      onChange={(event) => {
+                        setInput(event.target.value);
+                        if (!listening) setUsedVoice(false);
+                      }}
+                      onKeyDown={handleKeyDown}
+                      placeholder={
+                        listening
+                          ? "正在听……继续说话或直接编辑文字"
+                          : "输入你的回答。建议先给结论，再解释原因和取舍。"
+                      }
+                      disabled={sending}
+                    />
+                    <div className="composer-tools">
+                      <button
+                        type="button"
+                        className={`icon-button ${
+                          listening ? "recording" : ""
+                        }`}
+                        onClick={
+                          listening ? stopRecognition : startRecognition
+                        }
+                        title={
+                          recognitionSupported
+                            ? listening
+                              ? "停止录音"
+                              : "语音回答"
+                            : "当前浏览器不支持语音识别"
+                        }
+                      >
+                        {listening ? <MicOff size={17} /> : <Mic size={17} />}
+                      </button>
+                      <Button
+                        size="icon"
+                        onClick={sendAnswer}
+                        disabled={sending || input.trim().length < 2}
+                        aria-label="发送回答"
+                      >
+                        {sending ? <span className="spinner" /> : <Send size={17} />}
+                      </Button>
+                    </div>
+                  </div>
+                  <div className="mt-2 flex justify-between px-1 text-[10px] text-[var(--muted)]">
+                    <span>Enter 发送 · Shift + Enter 换行</span>
+                    <span>{input.length}/5000</span>
+                  </div>
+                </>
+              )}
+            </div>
+          </section>
+
+          <aside className="chat-aside">
+            <section className="panel aside-card">
+              <div className="flex items-center justify-between">
+                <h3>
+                  <Sparkles size={14} className="text-[var(--accent)]" />
+                  面试进度
+                </h3>
+                <span className="font-display text-lg font-bold">
+                  {session.currentQuestionIndex + (isComplete ? 0 : 1)}/
+                  {session.questionCount}
+                </span>
+              </div>
+              <div className="progress-track">
+                <div style={{ width: `${progress}%` }} />
+              </div>
+              {session.currentQuestion && (
+                <div className="question-preview">
+                  <span className="mb-1 block text-[10px] font-extrabold uppercase tracking-wider text-[var(--accent)]">
+                    Current focus
+                  </span>
+                  {session.currentQuestion.prompt}
+                </div>
+              )}
+            </section>
+
+            <section className="panel aside-card">
+              <h3>
+                <Lightbulb size={14} className="text-[var(--signal)]" />
+                回答提示
+              </h3>
+              <div className="space-y-3 text-[11px] leading-5 text-[var(--muted)]">
+                <p className="m-0">
+                  <strong className="text-[var(--ink-soft)]">先结论：</strong>
+                  用一句话正面回答，再展开原理。
+                </p>
+                <p className="m-0">
+                  <strong className="text-[var(--ink-soft)]">再取舍：</strong>
+                  说明方案边界、成本或失败场景。
+                </p>
+                <p className="m-0">
+                  <strong className="text-[var(--ink-soft)]">补证据：</strong>
+                  用项目、数据或验证方式证明判断。
+                </p>
+              </div>
+            </section>
+
+            <section className="panel aside-card">
+              <h3>
+                <Square size={13} className="text-[var(--danger)]" />
+                提前结束
+              </h3>
+              <p className="mb-3 text-[11px] leading-5 text-[var(--muted)]">
+                至少保存一条回答后，才能基于当前内容生成报告。
+              </p>
+              <Button
+                variant="danger"
+                className="w-full"
+                onClick={() => setFinishConfirm(true)}
+              >
+                结束并生成报告
+              </Button>
+            </section>
+          </aside>
+        </div>
+      </div>
+
+      <Dialog.Root open={finishConfirm} onOpenChange={setFinishConfirm}>
+        <Dialog.Portal>
+          <Dialog.Overlay className="fixed inset-0 z-50 bg-black/30 backdrop-blur-sm" />
+          <Dialog.Content
+            className="panel fixed left-1/2 top-1/2 z-50 w-[calc(100%-32px)] max-w-md -translate-x-1/2 -translate-y-1/2 bg-[var(--surface)] p-6 shadow-2xl focus:outline-none"
+            aria-describedby="finish-dialog-description"
+          >
+            <div className="grid h-11 w-11 place-items-center rounded-2xl bg-[var(--signal-soft)] text-[var(--signal)]">
+              <CheckCircle2 size={20} />
+            </div>
+            <Dialog.Title className="mt-4 font-display text-2xl font-bold">
+              结束这次面试？
+            </Dialog.Title>
+            <Dialog.Description
+              id="finish-dialog-description"
+              className="mt-2 text-sm leading-6 text-[var(--muted)]"
+            >
+              结束后不能继续回答，但会保存当前对话并生成能力报告。
+            </Dialog.Description>
+            <div className="mt-6 flex justify-end gap-2">
+              <Dialog.Close asChild>
+                <Button variant="secondary" disabled={finishing}>
+                  继续作答
+                </Button>
+              </Dialog.Close>
+              <Button onClick={finishInterview} disabled={finishing}>
+                {finishing && <span className="spinner" />}
+                {finishing ? "正在分析" : "确认生成报告"}
+              </Button>
+            </div>
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
+    </AppShell>
+  );
+}

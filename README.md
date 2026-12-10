@@ -2,6 +2,12 @@
 
 OfferLoop 是一个面向计算机专业学生的 AI 模拟面试与能力提升平台。系统通过岗位题库、本地 RAG 知识库、多轮对话、语音输入和结构化复盘，帮助学生获得可重复、可量化、贴近真实面试的练习反馈。
 
+## 演示视频
+
+[![OfferLoop AI 模拟面试完整演示](docs/assets/offerloop-demo-poster.jpg)](docs/assets/offerloop-demo.mp4)
+
+点击预览图查看完整演示视频（约 1 分 26 秒）。演示覆盖岗位选择、模拟面试、动态追问、能力报告、历史趋势与本地 RAG 知识库。
+
 ## 当前状态
 
 - [x] 工程基线、数据契约、SQLite 数据层

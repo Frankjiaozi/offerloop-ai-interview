@@ -262,8 +262,15 @@ export type LlmProviderSetting = z.infer<
   typeof LlmProviderSettingSchema
 >;
 
+export const LlmWireApiSchema = z.enum([
+  "responses",
+  "chat-completions",
+]);
+export type LlmWireApi = z.infer<typeof LlmWireApiSchema>;
+
 export const ProviderSettingsSchema = z.object({
   provider: LlmProviderSettingSchema,
+  wireApi: LlmWireApiSchema,
   baseUrl: z.string(),
   model: z.string(),
   maxTokens: z.number().int().positive(),
@@ -275,6 +282,7 @@ export type ProviderSettings = z.infer<typeof ProviderSettingsSchema>;
 
 export const UpdateProviderSettingsSchema = z.object({
   provider: LlmProviderSettingSchema,
+  wireApi: LlmWireApiSchema,
   baseUrl: z.url(),
   model: z.string().trim().min(1).max(120),
   maxTokens: z.number().int().min(128).max(8192),

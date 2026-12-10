@@ -8,9 +8,10 @@
 
 ```dotenv
 LLM_PROVIDER=openai-compatible
-LLM_BASE_URL=https://api.openai.com/v1
+LLM_WIRE_API=responses
+LLM_BASE_URL=http://127.0.0.1:57321/v1
 LLM_API_KEY=...
-LLM_MODEL=gpt-4.1-mini
+LLM_MODEL=deepseek-v4.1-flash
 LLM_MAX_TOKENS=1200
 LLM_TIMEOUT_MS=30000
 ```

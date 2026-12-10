@@ -26,6 +26,17 @@ afterEach(() => {
 });
 
 describe("可视化模型设置", () => {
+  it("默认配置指向 OpenCode Go deepseek-v4.1-flash", () => {
+    const envPath = createEnvFile("");
+    const settings = getProviderSettings(envPath);
+    expect(settings).toMatchObject({
+      provider: "openai-compatible",
+      wireApi: "responses",
+      baseUrl: "http://127.0.0.1:57321/v1",
+      model: "deepseek-v4.1-flash",
+    });
+  });
+
   it("读取配置时只返回密钥存在状态，不返回密钥原文", () => {
     const envPath = createEnvFile(`
 LLM_PROVIDER=openai-compatible
@@ -49,6 +60,7 @@ LLM_API_KEY=old-secret
     saveProviderSettings(
       {
         provider: "openai-compatible",
+        wireApi: "responses",
         baseUrl: "https://api.example.com/v1",
         model: "model-a",
         maxTokens: 900,
@@ -66,6 +78,7 @@ LLM_API_KEY=old-secret
     saveProviderSettings(
       {
         provider: "mock",
+        wireApi: "responses",
         baseUrl: "https://api.example.com/v1",
         model: "model-a",
         maxTokens: 900,
@@ -85,6 +98,7 @@ LLM_API_KEY=old-secret
     const result = await testProviderSettings(
       {
         provider: "mock",
+        wireApi: "responses",
         baseUrl: "https://api.openai.com/v1",
         model: "unused",
         maxTokens: 1200,

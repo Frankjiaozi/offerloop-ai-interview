@@ -2,6 +2,7 @@ import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import {
   LlmProviderSettingSchema,
+  LlmWireApiSchema,
   ProviderSettingsSchema,
   UpdateProviderSettingsSchema,
   type ProviderSettings,
@@ -87,16 +88,20 @@ export function getProviderSettings(
 ): ProviderSettings {
   const values = readEnv(envPath);
   const provider = LlmProviderSettingSchema.safeParse(
-    envValue(values, "LLM_PROVIDER", "mock"),
+    envValue(values, "LLM_PROVIDER", "openai-compatible"),
+  );
+  const wireApi = LlmWireApiSchema.safeParse(
+    envValue(values, "LLM_WIRE_API", "responses"),
   );
   return ProviderSettingsSchema.parse({
-    provider: provider.success ? provider.data : "mock",
+    provider: provider.success ? provider.data : "openai-compatible",
+    wireApi: wireApi.success ? wireApi.data : "responses",
     baseUrl: envValue(
       values,
       "LLM_BASE_URL",
-      "https://api.openai.com/v1",
+      "http://127.0.0.1:57321/v1",
     ),
-    model: envValue(values, "LLM_MODEL", "gpt-4.1-mini"),
+    model: envValue(values, "LLM_MODEL", "deepseek-v4.1-flash"),
     maxTokens: positiveInteger(
       envValue(values, "LLM_MAX_TOKENS", "1200"),
       1200,
@@ -121,6 +126,7 @@ export function saveProviderSettings(
   const parsed = UpdateProviderSettingsSchema.parse(input);
   const updates: Record<string, string> = {
     LLM_PROVIDER: parsed.provider,
+    LLM_WIRE_API: parsed.wireApi,
     LLM_BASE_URL: parsed.baseUrl,
     LLM_MODEL: parsed.model,
     LLM_MAX_TOKENS: String(parsed.maxTokens),
@@ -165,7 +171,11 @@ export async function testProviderSettings(
   const baseUrl = parsed.baseUrl.replace(/\/+$/, "");
   const endpoint = baseUrl.endsWith("/chat/completions")
     ? baseUrl
-    : `${baseUrl}/chat/completions`;
+    : parsed.wireApi === "responses"
+      ? baseUrl.endsWith("/responses")
+        ? baseUrl
+        : `${baseUrl}/responses`
+      : `${baseUrl}/chat/completions`;
   const startedAt = Date.now();
   try {
     const response = await fetch(endpoint, {
@@ -174,17 +184,25 @@ export async function testProviderSettings(
         Authorization: `Bearer ${apiKey}`,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({
-        model: parsed.model,
-        messages: [
-          {
-            role: "user",
-            content: "只回复 OK",
-          },
-        ],
-        max_tokens: 16,
-        temperature: 0,
-      }),
+      body: JSON.stringify(
+        parsed.wireApi === "responses"
+          ? {
+              model: parsed.model,
+              input: "只回复 OK",
+              max_output_tokens: 16,
+            }
+          : {
+              model: parsed.model,
+              messages: [
+                {
+                  role: "user",
+                  content: "只回复 OK",
+                },
+              ],
+              max_tokens: 16,
+              temperature: 0,
+            },
+      ),
       signal: AbortSignal.timeout(parsed.timeoutMs),
     });
     const latencyMs = Date.now() - startedAt;
@@ -200,14 +218,16 @@ export async function testProviderSettings(
     const valid =
       typeof payload === "object" &&
       payload !== null &&
-      "choices" in payload;
+      (parsed.wireApi === "responses"
+        ? "output_text" in payload || "output" in payload
+        : "choices" in payload);
     return {
       ok: valid,
       provider: parsed.provider,
       latencyMs,
       message: valid
-        ? "模型连接成功，兼容 Chat Completions 响应。"
-        : "服务返回了响应，但格式不是预期的 Chat Completions。",
+        ? `模型连接成功，兼容 ${parsed.wireApi} 响应。`
+        : `服务返回了响应，但格式不是预期的 ${parsed.wireApi}。`,
     };
   } catch (error) {
     return {

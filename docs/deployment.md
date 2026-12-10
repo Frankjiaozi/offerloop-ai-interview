@@ -24,7 +24,9 @@ Node.js 当前会打印 `node:sqlite` 实验特性提示，这是运行时提示
 docker compose up --build
 ```
 
-数据持久化到宿主机 `./data`。默认使用离线规则提供方；生产使用真实模型时，将 `LLM_PROVIDER=openai-compatible`、`LLM_API_KEY`、`LLM_BASE_URL` 和 `LLM_MODEL` 通过私密环境注入，不要写入镜像或 Git。
+数据持久化到宿主机 `./data`。默认模型配置面向本机 OpenCode Go 的
+`deepseek-v4.1-flash`；Docker 中 Base URL 默认通过
+`host.docker.internal:57321` 访问宿主机网关。将 `LLM_API_KEY` 通过私密环境注入，不要写入镜像或 Git。
 
 Docker Compose 会从项目根目录的 `.env` 插值上述变量。`.env` 已被 Git 忽略。
 

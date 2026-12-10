@@ -61,17 +61,21 @@ pnpm dev
 
 打开 <http://localhost:3000>。不配置模型密钥时，系统使用可离线运行的 mock 提供方。
 
-使用真实 OpenAI-compatible 模型时，在 `.env.local` 中设置：
+默认模型配置为 OpenCode Go 的 `deepseek-v4.1-flash`。在 `.env.local` 中设置：
 
 ```dotenv
 LLM_PROVIDER=openai-compatible
-LLM_BASE_URL=https://api.openai.com/v1
+LLM_WIRE_API=responses
+LLM_BASE_URL=http://127.0.0.1:57321/v1
 LLM_API_KEY=your-key
-LLM_MODEL=gpt-4.1-mini
+LLM_MODEL=deepseek-v4.1-flash
 ```
 
 也可以直接打开 `/settings`，在系统页面填写 Base URL、模型、API Key
 并测试连接。保存后写入 `.env.local`，需要重启服务生效。
+
+如果使用标准 OpenAI 或其他兼容服务，可在设置页把协议改成
+`Chat Completions` 并替换 Base URL 和模型名称。
 
 ## 接口与测试
 

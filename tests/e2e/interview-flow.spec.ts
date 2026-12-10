@@ -33,7 +33,7 @@ test("完成一场模拟面试并打开五维报告", async ({ page }) => {
 test("模型设置页可以检查离线提供方", async ({ page }) => {
   await page.goto("/settings");
   await expect(page.getByRole("heading", { name: "模型设置" })).toBeVisible();
-  await expect(page.getByText("离线规则引擎")).toBeVisible();
+  await page.getByRole("button", { name: "离线规则引擎" }).click();
   await page.getByRole("button", { name: "测试连接" }).click();
   await expect(page.getByText("离线规则提供方可用")).toBeVisible();
   await expect(page.getByText("密钥不会返回到浏览器")).toBeVisible();

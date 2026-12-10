@@ -28,9 +28,10 @@ import { Button } from "@/components/ui/button";
 export default function SettingsPage() {
   const [settings, setSettings] = useState<ProviderSettings | null>(null);
   const [form, setForm] = useState<UpdateProviderSettings>({
-    provider: "mock",
-    baseUrl: "https://api.openai.com/v1",
-    model: "gpt-4.1-mini",
+    provider: "openai-compatible",
+    wireApi: "responses",
+    baseUrl: "http://127.0.0.1:57321/v1",
+    model: "deepseek-v4.1-flash",
     maxTokens: 1200,
     timeoutMs: 30000,
     speechLanguage: "zh-CN",
@@ -51,6 +52,7 @@ export default function SettingsPage() {
         setSettings(data);
         setForm({
           provider: data.provider,
+          wireApi: data.wireApi,
           baseUrl: data.baseUrl,
           model: data.model,
           maxTokens: data.maxTokens,
@@ -159,8 +161,44 @@ export default function SettingsPage() {
                     }))
                   }
                 >
-                  OpenAI-compatible
+                  OpenCode Go / 兼容接口
                 </button>
+              </div>
+
+              <div className="mt-6">
+                <div className="form-label">接口协议</div>
+                <div className="segmented">
+                  <button
+                    type="button"
+                    className={`segment ${
+                      form.wireApi === "responses" ? "active" : ""
+                    }`}
+                    aria-pressed={form.wireApi === "responses"}
+                    onClick={() =>
+                      setForm((current) => ({
+                        ...current,
+                        wireApi: "responses",
+                      }))
+                    }
+                  >
+                    Responses（OpenCode Go）
+                  </button>
+                  <button
+                    type="button"
+                    className={`segment ${
+                      form.wireApi === "chat-completions" ? "active" : ""
+                    }`}
+                    aria-pressed={form.wireApi === "chat-completions"}
+                    onClick={() =>
+                      setForm((current) => ({
+                        ...current,
+                        wireApi: "chat-completions",
+                      }))
+                    }
+                  >
+                    Chat Completions
+                  </button>
+                </div>
               </div>
 
               <div className="mt-6 grid gap-4 sm:grid-cols-2">
@@ -176,7 +214,7 @@ export default function SettingsPage() {
                         baseUrl: event.target.value,
                       }))
                     }
-                    placeholder="https://api.openai.com/v1"
+                    placeholder="http://127.0.0.1:57321/v1"
                   />
                 </label>
                 <label className="block">
@@ -191,7 +229,7 @@ export default function SettingsPage() {
                         model: event.target.value,
                       }))
                     }
-                    placeholder="gpt-4.1-mini"
+                    placeholder="deepseek-v4.1-flash"
                   />
                 </label>
               </div>
@@ -208,7 +246,7 @@ export default function SettingsPage() {
                     placeholder={
                       settings?.hasApiKey
                         ? "已配置，留空表示不修改"
-                        : "输入 API Key"
+                        : "输入 OpenCode Go Token"
                     }
                     autoComplete="new-password"
                   />
@@ -348,7 +386,9 @@ export default function SettingsPage() {
                     <dt className="text-[var(--muted)]">运行提供方</dt>
                     <dd className="font-bold">
                       {settings?.provider === "openai-compatible"
-                        ? "真实模型"
+                        ? settings.wireApi === "responses"
+                          ? "OpenCode Go / Responses"
+                          : "OpenAI-compatible / Chat"
                         : "离线规则"}
                     </dd>
                   </div>
@@ -356,6 +396,12 @@ export default function SettingsPage() {
                     <dt className="text-[var(--muted)]">密钥状态</dt>
                     <dd className="font-bold">
                       {settings?.hasApiKey ? "已配置" : "未配置"}
+                    </dd>
+                  </div>
+                  <div className="flex justify-between gap-3">
+                    <dt className="text-[var(--muted)]">模型</dt>
+                    <dd className="max-w-[170px] truncate font-bold">
+                      {settings?.model}
                     </dd>
                   </div>
                   <div className="flex justify-between gap-3">

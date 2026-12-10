@@ -1,0 +1,25 @@
+# Portable toolchain (downloaded, never committed)
+.tools/
+.cache/
+
+# Sandbox permission-recovery records (local only)
+.dsh-acl-recovery/
+
+# Dependencies and build output
+node_modules/
+.venv/
+dist/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Logs and OS junk
+*.log
+.DS_Store
+Thumbs.db

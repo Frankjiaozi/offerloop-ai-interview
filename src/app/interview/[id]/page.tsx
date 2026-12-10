@@ -20,6 +20,7 @@ import {
   Send,
   Sparkles,
   Square,
+  TriangleAlert,
   UserRound,
   Volume2,
 } from "lucide-react";
@@ -49,7 +50,7 @@ interface SpeechRecognitionLike {
   continuous: boolean;
   onresult: ((event: SpeechResultEvent) => void) | null;
   onend: (() => void) | null;
-  onerror: (() => void) | null;
+  onerror: ((event: { error: string; message?: string }) => void) | null;
   start: () => void;
   stop: () => void;
   abort?: () => void;
@@ -96,6 +97,8 @@ export default function InterviewRoomPage() {
   const [finishConfirm, setFinishConfirm] = useState(false);
   const [listening, setListening] = useState(false);
   const [usedVoice, setUsedVoice] = useState(false);
+  const [speechError, setSpeechError] = useState<string | null>(null);
+  const [speechErrorCode, setSpeechErrorCode] = useState<string | null>(null);
   const [elapsed, setElapsed] = useState(0);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const recognitionTokenRef = useRef(0);
@@ -160,11 +163,37 @@ export default function InterviewRoomPage() {
     }
   }, [session?.messages?.length, sending]);
 
-  function startRecognition() {
+  async function startRecognition() {
     const Recognition = getRecognitionConstructor();
     if (!Recognition) {
-      toast.error("当前浏览器不支持语音识别，请使用文字回答");
+      const message = "当前浏览器不支持语音识别，请使用文字回答";
+      setSpeechError(message);
+      setSpeechErrorCode("unsupported");
+      toast.error(message);
       return;
+    }
+    setSpeechError(null);
+    setSpeechErrorCode(null);
+    if (navigator.mediaDevices?.getUserMedia) {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          audio: true,
+        });
+        for (const track of stream.getTracks()) {
+          track.stop();
+        }
+      } catch (error) {
+        const denied =
+          error instanceof DOMException &&
+          ["NotAllowedError", "PermissionDeniedError"].includes(error.name);
+        const message = denied
+          ? "麦克风权限被拒绝，请在浏览器地址栏允许麦克风后重试"
+          : "无法打开麦克风，请检查设备是否被占用";
+        setSpeechError(message);
+        setSpeechErrorCode(denied ? "not-allowed" : "audio-capture");
+        toast.error(message);
+        return;
+      }
     }
     const recognition = new Recognition();
     recognitionTokenRef.current += 1;
@@ -195,14 +224,34 @@ export default function InterviewRoomPage() {
         setListening(false);
       }
     };
-    recognition.onerror = () => {
+    recognition.onerror = (event) => {
       if (token !== recognitionTokenRef.current) return;
       setListening(false);
-      toast.error("语音识别中断，可以继续使用文字回答");
+      const messages: Record<string, string> = {
+        network:
+          "当前浏览器无法连接语音识别服务。请改用最新版 Microsoft Edge 打开本页",
+        "service-not-allowed":
+          "浏览器禁用了语音识别服务，请检查系统隐私设置或改用 Microsoft Edge",
+        "audio-capture": "没有检测到可用麦克风，或麦克风正被其他程序占用",
+        "not-allowed":
+          "麦克风权限被拒绝，请在浏览器地址栏允许麦克风后重试",
+        "no-speech": "没有检测到语音，请靠近麦克风后重新尝试",
+        aborted: "语音识别已取消",
+      };
+      const message =
+        messages[event.error] ??
+        `语音识别中断（${event.error || "unknown"}），可以继续使用文字回答`;
+      setSpeechError(message);
+      setSpeechErrorCode(event.error || "unknown");
+      toast.error(message);
     };
     recognitionRef.current = recognition;
     recognition.start();
     setListening(true);
+  }
+
+  function openInEdge() {
+    window.location.href = `microsoft-edge:${window.location.href}`;
   }
 
   function stopRecognition() {
@@ -486,7 +535,9 @@ export default function InterviewRoomPage() {
                           listening ? "recording" : ""
                         }`}
                         onClick={
-                          listening ? stopRecognition : startRecognition
+                          listening
+                            ? stopRecognition
+                            : () => void startRecognition()
                         }
                         title={
                           recognitionSupported
@@ -508,6 +559,32 @@ export default function InterviewRoomPage() {
                       </Button>
                     </div>
                   </div>
+                  {speechError && (
+                    <div
+                      className="mt-3 flex flex-col gap-2 rounded-xl border border-[rgba(181,73,63,0.18)] bg-[var(--danger-soft)] px-3 py-2 text-[11px] leading-5 text-[var(--danger)] sm:flex-row sm:items-center sm:justify-between"
+                      role="alert"
+                    >
+                      <span className="flex items-start gap-2">
+                        <TriangleAlert size={14} className="mt-0.5 shrink-0" />
+                        <span>
+                          {speechError}
+                          {speechErrorCode &&
+                            `（${speechErrorCode}）`}
+                        </span>
+                      </span>
+                      {["network", "service-not-allowed"].includes(
+                        speechErrorCode ?? "",
+                      ) && (
+                        <Button
+                          variant="secondary"
+                          className="min-h-8 shrink-0 px-3 py-0"
+                          onClick={openInEdge}
+                        >
+                          用 Edge 打开
+                        </Button>
+                      )}
+                    </div>
+                  )}
                   <div className="mt-2 flex justify-between px-1 text-[10px] text-[var(--muted)]">
                     <span>Enter 发送 · Shift + Enter 换行</span>
                     <span>{input.length}/5000</span>

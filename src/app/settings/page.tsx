@@ -32,7 +32,7 @@ export default function SettingsPage() {
     wireApi: "responses",
     baseUrl: "http://127.0.0.1:57321/v1",
     model: "deepseek-v4.1-flash",
-    maxTokens: 1200,
+    maxTokens: 2400,
     timeoutMs: 30000,
     speechLanguage: "zh-CN",
     clearApiKey: false,

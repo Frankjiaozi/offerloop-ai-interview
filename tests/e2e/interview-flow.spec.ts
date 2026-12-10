@@ -25,7 +25,7 @@ test("完成一场模拟面试并打开五维报告", async ({ page }) => {
   await expect(dialog).toBeVisible();
   await dialog.getByRole("button", { name: "确认生成报告" }).click();
 
-  await expect(page).toHaveURL(/\/report\/[^/]+$/);
+  await expect(page).toHaveURL(/\/report\/[^/]+$/, { timeout: 60_000 });
   await expect(page.getByRole("heading", { name: "逐题复盘" })).toBeVisible();
   await expect(page.getByText("本次评分参考的岗位知识")).toBeVisible();
 });

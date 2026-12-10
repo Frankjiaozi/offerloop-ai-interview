@@ -13,19 +13,28 @@ interface ReportRow {
 
 function parseReportJson(value: string) {
   const raw = JSON.parse(value) as Record<string, unknown>;
-  if (raw.completion) {
-    return InterviewReportSchema.parse(raw);
-  }
   const questionReviews = Array.isArray(raw.questionReviews)
     ? raw.questionReviews
     : [];
+  const normalizedReviews = questionReviews.map((review) => {
+    if (!review || typeof review !== "object") {
+      return review;
+    }
+    const record = review as Record<string, unknown>;
+    return {
+      ...record,
+      sources: Array.isArray(record.sources) ? record.sources : [],
+    };
+  });
   return InterviewReportSchema.parse({
     ...raw,
-    completion: {
-      reason: "manual",
-      answeredQuestions: questionReviews.length,
-      totalQuestions: Math.max(questionReviews.length, 1),
-    },
+    questionReviews: normalizedReviews,
+    completion:
+      raw.completion ?? {
+        reason: "manual",
+        answeredQuestions: questionReviews.length,
+        totalQuestions: Math.max(questionReviews.length, 1),
+      },
   });
 }
 

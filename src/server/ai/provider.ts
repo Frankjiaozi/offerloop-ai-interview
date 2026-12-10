@@ -7,7 +7,11 @@ export interface LlmMessage {
 
 export interface LlmProvider {
   readonly kind: "llm";
-  completeJson<T>(messages: LlmMessage[], schema: z.ZodType<T>): Promise<T>;
+  completeJson<T>(
+    messages: LlmMessage[],
+    schema: z.ZodType<T>,
+    options?: { maxAttempts?: number },
+  ): Promise<T>;
 }
 
 type WireApi = "responses" | "chat-completions";
@@ -81,6 +85,7 @@ class OpenAiCompatibleProvider implements LlmProvider {
   async completeJson<T>(
     messages: LlmMessage[],
     schema: z.ZodType<T>,
+    options?: { maxAttempts?: number },
   ): Promise<T> {
     const endpoint = this.endpoint();
     const system = messages
@@ -109,7 +114,8 @@ class OpenAiCompatibleProvider implements LlmProvider {
           };
 
     let lastError: unknown;
-    for (let attempt = 0; attempt < 2; attempt += 1) {
+    const maxAttempts = Math.max(1, Math.min(3, options?.maxAttempts ?? 2));
+    for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
       try {
         const response = await fetch(endpoint, {
           method: "POST",
@@ -160,7 +166,7 @@ export function getLlmProvider(): LlmProvider | null {
     return null;
   }
 
-  const maxTokens = Number(process.env.LLM_MAX_TOKENS ?? 1200);
+  const maxTokens = Number(process.env.LLM_MAX_TOKENS ?? 2400);
   const timeoutMs = Number(process.env.LLM_TIMEOUT_MS ?? 30_000);
   const wireApi: WireApi =
     process.env.LLM_WIRE_API === "chat-completions"
@@ -172,7 +178,7 @@ export function getLlmProvider(): LlmProvider | null {
       process.env.LLM_BASE_URL ?? "http://127.0.0.1:57321/v1",
     model: process.env.LLM_MODEL || "deepseek-v4.1-flash",
     wireApi,
-    maxTokens: Number.isFinite(maxTokens) && maxTokens > 0 ? maxTokens : 1200,
+    maxTokens: Number.isFinite(maxTokens) && maxTokens > 0 ? maxTokens : 2400,
     timeoutMs:
       Number.isFinite(timeoutMs) && timeoutMs >= 5_000 ? timeoutMs : 30_000,
   });

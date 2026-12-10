@@ -6,6 +6,7 @@ import {
   submitAnswer,
 } from "@/server/interview/service";
 import { seedDatabase } from "@/server/seed";
+import { listReports } from "@/server/repositories/report-repository";
 
 let db: ReturnType<typeof createDatabase>;
 
@@ -97,5 +98,40 @@ describe("面试报告", () => {
 
     const report = await finishInterview(db, session.id);
     expect(report.completion.reason).toBe("timeout");
+  });
+
+  it("旧版报告缺少 sources 和 completion 时仍可读取", async () => {
+    const session = createInterview(db, {
+      roleSlug: "qa-engineer",
+      difficulty: "mid",
+      mode: "practice",
+      questionCount: 3,
+      durationMinutes: 20,
+      focusAreas: [],
+    });
+    await submitAnswer(db, session.id, {
+      content:
+        "首先覆盖正常路径和异常输入，再检查权限、限流与兼容性，并结合日志验证缺陷影响。",
+      inputMode: "text",
+      clientMessageId: "cdaa5167-96c0-4877-84cb-45a05f7d54b8",
+    });
+    const report = await finishInterview(db, session.id);
+    const legacy = JSON.parse(JSON.stringify(report)) as Record<string, unknown>;
+    delete legacy.completion;
+    legacy.questionReviews = (
+      legacy.questionReviews as Record<string, unknown>[]
+    ).map((review) => {
+      const copy = { ...review };
+      delete copy.sources;
+      return copy;
+    });
+    db.prepare(
+      "UPDATE interview_reports SET report_json = ? WHERE session_id = ?",
+    ).run(JSON.stringify(legacy), session.id);
+
+    const reports = listReports(db);
+    expect(reports).toHaveLength(1);
+    expect(reports[0].completion.reason).toBe("manual");
+    expect(reports[0].questionReviews[0].sources).toEqual([]);
   });
 });

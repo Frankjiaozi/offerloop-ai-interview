@@ -103,8 +103,8 @@ export function getProviderSettings(
     ),
     model: envValue(values, "LLM_MODEL", "deepseek-v4.1-flash"),
     maxTokens: positiveInteger(
-      envValue(values, "LLM_MAX_TOKENS", "1200"),
-      1200,
+      envValue(values, "LLM_MAX_TOKENS", "2400"),
+      2400,
     ),
     timeoutMs: positiveInteger(
       envValue(values, "LLM_TIMEOUT_MS", "30000"),

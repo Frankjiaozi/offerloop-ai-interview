@@ -26,13 +26,8 @@ const LlmEvaluationSchema = z.object({
   dimensions: z
     .array(
       z.object({
-        key: z.enum([
-          "technical",
-          "depth",
-          "logic",
-          "communication",
-          "roleFit",
-        ]),
+        key: z.string(),
+        label: z.string().optional(),
         score: z.number().min(0).max(100),
         feedback: z.string().min(2).max(240),
       }),
@@ -198,10 +193,33 @@ function heuristicDimensions(groups: AnswerGroup[]): Dimension[] {
 }
 
 function normalizeDimensions(
-  dimensions: { key: DimensionKey; score: number; feedback: string }[],
+  dimensions: {
+    key: string;
+    label?: string;
+    score: number;
+    feedback: string;
+  }[],
   fallback: Dimension[],
 ) {
-  const provided = new Map(dimensions.map((dimension) => [dimension.key, dimension]));
+  const canonicalKey = (dimension: { key: string; label?: string }) => {
+    const known = dimension.key as DimensionKey;
+    if (dimensionOrder.includes(known)) {
+      return known;
+    }
+    const searchable = `${dimension.key}${dimension.label ?? ""}`.toLowerCase();
+    if (/技术|correct|technical/.test(searchable)) return "technical";
+    if (/深度|depth/.test(searchable)) return "depth";
+    if (/逻辑|logic/.test(searchable)) return "logic";
+    if (/沟通|表达|communication/.test(searchable)) return "communication";
+    if (/岗位|匹配|role|fit/.test(searchable)) return "roleFit";
+    return null;
+  };
+  const provided = new Map(
+    dimensions.flatMap((dimension) => {
+      const key = canonicalKey(dimension);
+      return key ? [[key, dimension] as const] : [];
+    }),
+  );
   return dimensionOrder.map((key) => {
     const item = provided.get(key);
     const base = fallback.find((dimension) => dimension.key === key);
@@ -360,6 +378,7 @@ ${args.snippets.map((snippet) => `[${snippet.title}] ${snippet.content}`).join("
           },
         ],
         LlmEvaluationSchema,
+        { maxAttempts: 1 },
       );
       summary = evaluation.summary;
       dimensions = normalizeDimensions(evaluation.dimensions, fallbackDimensions);

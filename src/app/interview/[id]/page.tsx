@@ -284,7 +284,7 @@ export default function InterviewRoomPage() {
   }
 
   async function finishInterview() {
-    if (!session || finishing) return;
+    if (!session || finishing || sending) return;
     stopRecognition();
     setFinishing(true);
     try {
@@ -575,6 +575,7 @@ export default function InterviewRoomPage() {
                 variant="danger"
                 className="w-full"
                 onClick={() => setFinishConfirm(true)}
+                disabled={sending || finishing}
               >
                 结束并生成报告
               </Button>
@@ -608,7 +609,10 @@ export default function InterviewRoomPage() {
                   继续作答
                 </Button>
               </Dialog.Close>
-              <Button onClick={finishInterview} disabled={finishing}>
+              <Button
+                onClick={finishInterview}
+                disabled={finishing || sending}
+              >
                 {finishing && <span className="spinner" />}
                 {finishing ? "正在分析" : "确认生成报告"}
               </Button>

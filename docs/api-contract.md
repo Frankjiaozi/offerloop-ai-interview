@@ -129,7 +129,7 @@
 
 `GET /api/settings`
 
-返回脱敏后的提供方、Base URL、模型、Token 上限、超时和语音语言，以及 `hasApiKey`。接口不会返回 API Key 原文。
+返回脱敏后的提供方、Base URL、模型、Token 上限、超时和语音语言，以及 `hasApiKey`。接口不会返回 API Key 原文。OpenCode Go 默认使用 `responses` 协议和 2400 Token 输出上限，避免结构化报告被截断。
 
 `PUT /api/settings`
 

@@ -96,12 +96,22 @@ export default function InterviewRoomPage() {
   const [finishing, setFinishing] = useState(false);
   const [finishConfirm, setFinishConfirm] = useState(false);
   const [listening, setListening] = useState(false);
+  const [micStarting, setMicStarting] = useState(false);
   const [usedVoice, setUsedVoice] = useState(false);
   const [speechError, setSpeechError] = useState<string | null>(null);
   const [speechErrorCode, setSpeechErrorCode] = useState<string | null>(null);
+  const [audioLevel, setAudioLevel] = useState(0);
+  const [audioPeak, setAudioPeak] = useState(0);
+  const [micReady, setMicReady] = useState(false);
+  const [recognizedChars, setRecognizedChars] = useState(0);
   const [elapsed, setElapsed] = useState(0);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const recognitionTokenRef = useRef(0);
+  const audioStreamRef = useRef<MediaStream | null>(null);
+  const audioContextRef = useRef<AudioContext | null>(null);
+  const audioFrameRef = useRef<number | null>(null);
+  const audioPeakRef = useRef(0);
+  const recognizedCharsRef = useRef(0);
   const speechBaseRef = useRef("");
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const recognitionSupported = useMemo(
@@ -116,11 +126,66 @@ export default function InterviewRoomPage() {
       recognitionRef.current?.stop();
       recognitionRef.current = null;
       speechBaseRef.current = "";
+      releaseAudioCapture();
       if (typeof window !== "undefined") {
         window.speechSynthesis?.cancel();
       }
     };
   }, []);
+
+  function releaseAudioCapture() {
+    if (audioFrameRef.current !== null) {
+      window.cancelAnimationFrame(audioFrameRef.current);
+      audioFrameRef.current = null;
+    }
+    for (const track of audioStreamRef.current?.getTracks() ?? []) {
+      track.stop();
+    }
+    audioStreamRef.current = null;
+    if (audioContextRef.current) {
+      void audioContextRef.current.close();
+      audioContextRef.current = null;
+    }
+    setMicReady(false);
+    setAudioLevel(0);
+  }
+
+  function startAudioMeter(stream: MediaStream) {
+    const audioContext = new AudioContext();
+    const analyser = audioContext.createAnalyser();
+    analyser.fftSize = 512;
+    analyser.smoothingTimeConstant = 0.75;
+    const source = audioContext.createMediaStreamSource(stream);
+    source.connect(analyser);
+    const samples = new Uint8Array(analyser.fftSize);
+    let lastUpdate = 0;
+
+    const sample = (time: number) => {
+      if (time - lastUpdate >= 80) {
+        analyser.getByteTimeDomainData(samples);
+        let sum = 0;
+        let peak = 0;
+        for (const value of samples) {
+          const delta = Math.abs(value - 128) / 128;
+          sum += delta * delta;
+          peak = Math.max(peak, delta);
+        }
+        const rms = Math.sqrt(sum / samples.length);
+        const level = Math.min(100, Math.round(rms * 420));
+        const peakLevel = Math.min(100, Math.round(peak * 100));
+        audioPeakRef.current = Math.max(audioPeakRef.current, peakLevel);
+        setAudioLevel(level);
+        setAudioPeak(audioPeakRef.current);
+        lastUpdate = time;
+      }
+      audioFrameRef.current = window.requestAnimationFrame(sample);
+    };
+
+    audioContextRef.current = audioContext;
+    audioStreamRef.current = stream;
+    setMicReady(true);
+    audioFrameRef.current = window.requestAnimationFrame(sample);
+  }
 
   useEffect(() => {
     api
@@ -172,16 +237,29 @@ export default function InterviewRoomPage() {
       toast.error(message);
       return;
     }
+    releaseAudioCapture();
+    recognitionTokenRef.current += 1;
+    recognitionRef.current?.abort?.();
+    recognitionRef.current?.stop();
+    recognitionRef.current = null;
     setSpeechError(null);
     setSpeechErrorCode(null);
+    setMicStarting(true);
+    setAudioLevel(0);
+    setAudioPeak(0);
+    audioPeakRef.current = 0;
+    setRecognizedChars(0);
+    recognizedCharsRef.current = 0;
     if (navigator.mediaDevices?.getUserMedia) {
       try {
         const stream = await navigator.mediaDevices.getUserMedia({
-          audio: true,
+          audio: {
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true,
+          },
         });
-        for (const track of stream.getTracks()) {
-          track.stop();
-        }
+        startAudioMeter(stream);
       } catch (error) {
         const denied =
           error instanceof DOMException &&
@@ -191,6 +269,7 @@ export default function InterviewRoomPage() {
           : "无法打开麦克风，请检查设备是否被占用";
         setSpeechError(message);
         setSpeechErrorCode(denied ? "not-allowed" : "audio-capture");
+        setMicStarting(false);
         toast.error(message);
         return;
       }
@@ -217,16 +296,22 @@ export default function InterviewRoomPage() {
       setInput(
         [speechBaseRef.current, finalText, interim].filter(Boolean).join(" "),
       );
+      const recognizedLength = (finalText + interim).trim().length;
+      recognizedCharsRef.current = recognizedLength;
+      setRecognizedChars(recognizedLength);
       setUsedVoice(true);
     };
     recognition.onend = () => {
       if (token === recognitionTokenRef.current) {
         setListening(false);
+        setMicStarting(false);
+        releaseAudioCapture();
       }
     };
     recognition.onerror = (event) => {
       if (token !== recognitionTokenRef.current) return;
       setListening(false);
+      setMicStarting(false);
       const messages: Record<string, string> = {
         network:
           "当前浏览器无法连接语音识别服务。请改用最新版 Microsoft Edge 打开本页",
@@ -238,16 +323,35 @@ export default function InterviewRoomPage() {
         "no-speech": "没有检测到语音，请靠近麦克风后重新尝试",
         aborted: "语音识别已取消",
       };
-      const message =
+      const baseMessage =
         messages[event.error] ??
         `语音识别中断（${event.error || "unknown"}），可以继续使用文字回答`;
+      const stageMessage =
+        audioPeakRef.current >= 5
+          ? `已检测到麦克风声音（峰值 ${audioPeakRef.current}%），问题在语音转文字服务。`
+          : "没有检测到有效麦克风声音，请检查输入设备、音量和系统权限。";
+      const message = `${baseMessage}。${stageMessage}`;
       setSpeechError(message);
       setSpeechErrorCode(event.error || "unknown");
+      releaseAudioCapture();
       toast.error(message);
     };
     recognitionRef.current = recognition;
-    recognition.start();
-    setListening(true);
+    try {
+      recognition.start();
+      setListening(true);
+      setMicStarting(false);
+    } catch (error) {
+      setMicStarting(false);
+      releaseAudioCapture();
+      const message =
+        error instanceof Error
+          ? `无法启动语音识别：${error.message}`
+          : "无法启动语音识别";
+      setSpeechError(message);
+      setSpeechErrorCode("start-failed");
+      toast.error(message);
+    }
   }
 
   function openInEdge() {
@@ -260,6 +364,8 @@ export default function InterviewRoomPage() {
     recognitionRef.current?.stop();
     recognitionRef.current = null;
     speechBaseRef.current = "";
+    setMicStarting(false);
+    releaseAudioCapture();
     setListening(false);
   }
 
@@ -539,6 +645,7 @@ export default function InterviewRoomPage() {
                             ? stopRecognition
                             : () => void startRecognition()
                         }
+                        disabled={micStarting}
                         title={
                           recognitionSupported
                             ? listening
@@ -583,6 +690,42 @@ export default function InterviewRoomPage() {
                           用 Edge 打开
                         </Button>
                       )}
+                    </div>
+                  )}
+                  {(micStarting ||
+                    micReady ||
+                    listening ||
+                    audioPeak > 0) && (
+                    <div
+                      className="mt-3 rounded-xl border border-[var(--line)] bg-white/65 px-3 py-2 text-[11px] text-[var(--ink-soft)]"
+                      role="status"
+                      aria-live="polite"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-bold">
+                          {micStarting
+                            ? "正在连接麦克风…"
+                            : micReady
+                              ? "麦克风已连接"
+                              : "麦克风测试结束"}
+                        </span>
+                        <span>
+                          {audioPeak >= 5
+                            ? `已采集到声音 · 峰值 ${audioPeak}%`
+                            : "尚未检测到有效声音"}
+                        </span>
+                      </div>
+                      <div className="progress-track mt-2">
+                        <div style={{ width: `${audioLevel}%` }} />
+                      </div>
+                      <div className="mt-1 flex justify-between text-[10px] text-[var(--muted)]">
+                        <span>实时音量 {audioLevel}%</span>
+                        <span>
+                          {recognizedChars > 0
+                            ? `转写已返回 ${recognizedChars} 字`
+                            : "等待转写结果"}
+                        </span>
+                      </div>
                     </div>
                   )}
                   <div className="mt-2 flex justify-between px-1 text-[10px] text-[var(--muted)]">

@@ -5,7 +5,7 @@ services:
     build:
       context: .
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     environment:
       DATABASE_PATH: /app/data/offerloop.db
       LLM_PROVIDER: ${LLM_PROVIDER:-openai-compatible}
@@ -16,7 +16,12 @@ services:
       LLM_MAX_TOKENS: ${LLM_MAX_TOKENS:-2400}
       LLM_TIMEOUT_MS: ${LLM_TIMEOUT_MS:-30000}
       NEXT_PUBLIC_SPEECH_LANGUAGE: ${NEXT_PUBLIC_SPEECH_LANGUAGE:-zh-CN}
+      ALIYUN_NLS_REGION_ID: ${ALIYUN_NLS_REGION_ID:-cn-shanghai}
+      ALIYUN_NLS_APP_KEY: ${ALIYUN_NLS_APP_KEY:-}
+      ALIYUN_ACCESS_KEY_ID: ${ALIYUN_ACCESS_KEY_ID:-}
+      ALIYUN_ACCESS_KEY_SECRET: ${ALIYUN_ACCESS_KEY_SECRET:-}
       ALLOW_REMOTE_SETTINGS: ${ALLOW_REMOTE_SETTINGS:-false}
+      ALLOW_REMOTE_SPEECH: ${ALLOW_REMOTE_SPEECH:-false}
     volumes:
       - ./data:/app/data
     restart: unless-stopped

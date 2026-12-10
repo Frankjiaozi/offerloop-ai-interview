@@ -1,20 +1,38 @@
 import { AppError } from "@/server/errors";
 
-export function assertLocalSettingsAccess(request: Request) {
-  if (process.env.ALLOW_REMOTE_SETTINGS === "true") {
-    return;
-  }
+function assertLoopbackRequest(
+  request: Request,
+  allowRemoteEnv: string,
+  errorCode: string,
+  message: string,
+) {
+  if (process.env[allowRemoteEnv] === "true") return;
   const hostname = new URL(request.url).hostname;
   if (
     hostname === "localhost" ||
     hostname === "127.0.0.1" ||
-    hostname === "::1"
+    hostname === "::1" ||
+    hostname === "[::1]"
   ) {
     return;
   }
-  throw new AppError(
+  throw new AppError(errorCode, message, 403);
+}
+
+export function assertLocalSettingsAccess(request: Request) {
+  assertLoopbackRequest(
+    request,
+    "ALLOW_REMOTE_SETTINGS",
     "SETTINGS_LOCAL_ONLY",
-    "模型设置只允许在本机访问",
-    403,
+    "系统设置只允许在本机访问",
+  );
+}
+
+export function assertLocalSpeechAccess(request: Request) {
+  assertLoopbackRequest(
+    request,
+    "ALLOW_REMOTE_SPEECH",
+    "SPEECH_LOCAL_ONLY",
+    "语音转写只允许在本机访问；公网部署请先增加登录鉴权和限流。",
   );
 }

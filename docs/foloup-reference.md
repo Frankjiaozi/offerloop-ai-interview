@@ -12,7 +12,7 @@
 
 - 面向学生训练，不包含招聘组织、候选人状态或付费订阅。
 - 使用 Next.js 同源 REST API、Zod 契约、Node 内置 SQLite 和两阶段会话事务。
-- 浏览器语音识别/播报，无 Retell、Clerk、Supabase 强制依赖。
+- 阿里云一句话识别与浏览器语音播报，无 Retell、Clerk、Supabase 强制依赖。
 - 本地岗位知识 Markdown、岗位隔离检索、零命中保护和可替换 LLM。
 - 五维评分、逐题消息引用、行动计划、成长趋势和单机离线演示。
 

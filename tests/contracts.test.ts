@@ -2,7 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   CreateInterviewRequestSchema,
   InterviewReportSchema,
+  SpeechSettingsSchema,
+  SpeechTranscriptionSchema,
   SubmitAnswerRequestSchema,
+  UpdateSpeechSettingsSchema,
 } from "@/contracts";
 
 describe("API 契约", () => {
@@ -90,6 +93,54 @@ describe("API 契约", () => {
       InterviewReportSchema.parse({
         ...report,
         dimensions: report.dimensions.slice(0, 4),
+      }),
+    ).toThrow();
+  });
+
+  it("约束阿里云语音设置与转写结果", () => {
+    expect(
+      UpdateSpeechSettingsSchema.parse({
+        regionId: "cn-beijing",
+        appKey: "app-key",
+      }),
+    ).toMatchObject({
+      regionId: "cn-beijing",
+      appKey: "app-key",
+      clearCredentials: false,
+    });
+    expect(() =>
+      UpdateSpeechSettingsSchema.parse({
+        regionId: "us-east-1",
+      }),
+    ).toThrow();
+    expect(
+      SpeechSettingsSchema.parse({
+        provider: "aliyun",
+        regionId: "cn-shanghai",
+        appKeyHint: "",
+        hasAppKey: false,
+        hasAccessKeyId: false,
+        hasAccessKeySecret: false,
+        configured: false,
+      }),
+    ).toMatchObject({
+      provider: "aliyun",
+      configured: false,
+    });
+    expect(
+      SpeechTranscriptionSchema.parse({
+        text: "这是一次语音回答。",
+        provider: "aliyun",
+        durationMs: 1200,
+        taskId: "task-1",
+      }),
+    ).toMatchObject({ provider: "aliyun", durationMs: 1200 });
+    expect(() =>
+      SpeechTranscriptionSchema.parse({
+        text: "",
+        provider: "aliyun",
+        durationMs: 1200,
+        taskId: null,
       }),
     ).toThrow();
   });

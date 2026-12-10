@@ -6,7 +6,7 @@
 | 岗位题库 | 40 道主问题，每道含意图、追问和参考要点 | `src/server/data/questions.ts` |
 | 本地知识库 | 四个岗位 Markdown 知识库，含核心技术、考点、回答结构和每岗 2 个优秀回答范例 | `knowledge/` |
 | RAG 基础 | 按岗位隔离的中文 bigram + 英文 token 检索，上下文注入追问与报告 | `/knowledge`、`POST /api/knowledge/search` |
-| 语音输入 | 浏览器 SpeechRecognition 转写后与文字答案走同一管线 | 面试间麦克风按钮 |
+| 语音输入 | 浏览器录音后由服务端调用阿里云一句话识别，转写文本与文字答案走同一管线；默认优先 Realtek 麦克风阵列 | 面试间麦克风按钮和设备下拉框、设置页阿里云语音配置 |
 | 文字输入 | 多轮对话输入、Enter 发送、输入法组合态保护 | 面试间输入框 |
 | 动态追问 | 根据回答长度、证据词和岗位追问库决定追问 | `src/server/interview/service.ts` |
 | 多轮节奏 | 会话版本锁、题目进度、追问状态和报告状态持久化 | `tests/interview.test.ts` |

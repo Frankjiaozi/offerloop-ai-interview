@@ -20,7 +20,7 @@ OfferLoop 是一个面向计算机专业学生的 AI 模拟面试与能力提升
 - 四个岗位：Java 后端、Web 前端、Python 算法、测试工程师。
 - 40 道岗位主问题，包含技术、项目、场景和行为题，并有追问和参考要点。
 - 本地知识库 RAG，检索严格按岗位隔离，零命中不注入无关内容。
-- 文字和浏览器语音两种回答方式，回答、追问、题号和消息顺序持久化。
+- 文字和阿里云语音转写两种回答方式，回答、追问、题号和消息顺序持久化。
 - 技术正确性、知识深度、逻辑严谨性、表达沟通、岗位匹配度五维报告。
 - 会话版本锁、回答幂等、并发结束保护，模型失败自动回退规则引擎。
 - 历史趋势、逐题复盘、行动建议、打印版报告与移动端适配。
@@ -31,7 +31,7 @@ OfferLoop 是一个面向计算机专业学生的 AI 模拟面试与能力提升
 - Zod 契约校验
 - Node.js 24 内置 SQLite
 - OpenAI-compatible LLM 适配层，默认使用可离线演示的规则引擎
-- 浏览器 SpeechRecognition / SpeechSynthesis
+- 阿里云智能语音交互一句话识别 + 浏览器 SpeechSynthesis
 - Vitest 定向测试
 
 ## 目录
@@ -83,11 +83,17 @@ LLM_MODEL=deepseek-v4.1-flash
 如果使用标准 OpenAI 或其他兼容服务，可在设置页把协议改成
 `Chat Completions` 并替换 Base URL 和模型名称。
 
+语音回答使用阿里云一句话识别。在 `/settings#speech` 填写地域、项目
+AppKey 和 RAM 用户的 AccessKey，随后点击“测试语音链路”验证完整调用。
+AccessKey 只保存在服务端 `.env.local`，详细步骤见
+[docs/speech-aliyun.md](docs/speech-aliyun.md)。
+面试间录音默认优先选择 `麦克风阵列 (Realtek(R) Audio)`，仍可在输入框下方手动切换设备。
+
 ## 接口与测试
 
 - 机器可读 OpenAPI：`GET /api/openapi`
 - 健康检查：`GET /api/health`
-- 定向测试脚本：`pnpm test:contracts`、`test:db`、`test:rag`、`test:interview`、`test:report`、`test:ui`
+- 定向测试脚本：`pnpm test:contracts`、`test:settings`、`test:speech`、`test:db`、`test:rag`、`test:interview`、`test:report`、`test:ui`
 - 端到端主链路：`pnpm test:e2e`
 - 类型检查：`pnpm typecheck`
 - 生产构建：`pnpm build`
@@ -115,4 +121,5 @@ LLM_MODEL=deepseek-v4.1-flash
 - FoloUp 借鉴边界：[docs/foloup-reference.md](docs/foloup-reference.md)
 - 外部评审整改：[docs/review-remediation.md](docs/review-remediation.md)
 - 真实模型联调：[docs/llm-verification.md](docs/llm-verification.md)
+- 阿里云语音识别：[docs/speech-aliyun.md](docs/speech-aliyun.md)
 - 维护清单：[docs/maintenance-backlog.md](docs/maintenance-backlog.md)

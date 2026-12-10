@@ -28,6 +28,13 @@ docker compose up --build
 `deepseek-v4.1-flash`；Docker 中 Base URL 默认通过
 `host.docker.internal:57321` 访问宿主机网关。将 `LLM_API_KEY` 通过私密环境注入，不要写入镜像或 Git。
 
+阿里云语音识别通过 `ALIYUN_NLS_APP_KEY`、`ALIYUN_ACCESS_KEY_ID`、
+`ALIYUN_ACCESS_KEY_SECRET` 和可选的 `ALIYUN_NLS_REGION_ID` 注入。不要使用
+`NEXT_PUBLIC_` 前缀，否则密钥可能被打包到浏览器。设置步骤见
+[speech-aliyun.md](speech-aliyun.md)。
+
+Docker 默认只把端口发布到 `127.0.0.1`，语音转写接口也只允许本机访问。若改成公网部署，应先完成身份认证和按用户限流；不要仅通过 `ALLOW_REMOTE_SPEECH=true` 暴露计费接口。
+
 Docker Compose 会从项目根目录的 `.env` 插值上述变量。`.env` 已被 Git 忽略。
 
 本地开发也可在 `/settings` 可视化保存到 `.env.local`。该页面定位为单机管理员功能，不应直接暴露在未经认证的公网服务中。

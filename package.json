@@ -4,9 +4,9 @@
   "private": true,
   "description": "OfferLoop AI 模拟面试与能力提升平台",
   "scripts": {
-    "dev": "next dev",
+    "dev": "next dev --hostname 127.0.0.1",
     "build": "next build",
-    "start": "next start",
+    "start": "next start --hostname 127.0.0.1",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:contracts": "vitest run tests/contracts.test.ts",
@@ -17,9 +17,13 @@
     "test:llm": "vitest run tests/llm-provider.test.ts",
     "test:report": "vitest run tests/report.test.ts",
     "test:settings": "vitest run tests/settings.test.ts",
+    "test:speech": "vitest run tests/speech.test.ts",
     "test:ui": "vitest run tests/ui.test.tsx"
   },
   "dependencies": {
+    "@alicloud/nls-cloud-meta20190228": "^1.0.0",
+    "@alicloud/openapi-client": "^0.4.15",
+    "@alicloud/tea-typescript": "1.8.0",
     "@radix-ui/react-dialog": "^1.1.15",
     "@radix-ui/react-progress": "^1.1.8",
     "@radix-ui/react-slot": "^1.2.3",

@@ -82,7 +82,7 @@
 }
 ```
 
-`inputMode` 可为 `text` 或 `voice`。后者表示浏览器已经完成语音识别，服务端不保存原始音频。
+`inputMode` 可为 `text` 或 `voice`。后者表示语音已由阿里云一句话识别转成文本；回答接口不接收也不保存原始音频。
 
 响应包含：
 
@@ -138,6 +138,58 @@
 `POST /api/settings/test`
 
 使用表单当前值临时测试 OpenAI-compatible `/chat/completions` 连接。测试不会保存密钥。
+
+## 阿里云语音设置
+
+`GET /api/speech/settings`
+
+返回脱敏后的语音提供方、地域、AppKey 尾号和三项凭证是否已配置。响应不会返回 AppKey 或 AccessKey 原文。该接口只允许本机访问。
+
+`PUT /api/speech/settings`
+
+```json
+{
+  "regionId": "cn-shanghai",
+  "appKey": "控制台项目 AppKey",
+  "accessKeyId": "RAM 用户的 AccessKey ID",
+  "accessKeySecret": "RAM 用户的 AccessKey Secret",
+  "clearCredentials": false
+}
+```
+
+配置写入 `.env.local`，下一次请求即重新读取。已经保存的字段可在后续保存时留空。`clearCredentials=true` 会清除 AppKey 与 AccessKey。
+
+`POST /api/speech/settings/test`
+
+请求体同 `PUT`。服务端获取 Token，并使用阿里云官方示例音频执行一次真实一句话识别。返回 `ok`、端到端耗时和可操作错误；测试不会保存配置。
+
+## 语音转写
+
+`POST /api/speech/transcribe`
+
+请求体为 `audio/wav`（也接受 `application/octet-stream`）的 16 kHz、16 bit、单声道 WAV 二进制，单次不超过 60 秒（面试页自动在 55 秒停止）。浏览器不接触 AccessKey 或 NLS Token。默认只允许本机访问。
+
+成功响应：
+
+```json
+{
+  "text": "我先说明结论，再解释缓存一致性的取舍。",
+  "provider": "aliyun",
+  "durationMs": 8420,
+  "taskId": "cf7b0c5339244ee29cd4e43fb97f****"
+}
+```
+
+常见错误：
+
+- `403 SPEECH_LOCAL_ONLY`：非本机访问计费接口。
+- `413 SPEECH_AUDIO_TOO_LARGE`：超过 2.5 MB 或 60 秒上限。
+- `503 SPEECH_NOT_CONFIGURED`：尚未配置阿里云语音。
+- `415 SPEECH_AUDIO_INVALID`：WAV 格式、采样率或声道不符合要求。
+- `422 SPEECH_NO_SPEECH`：录音有效但阿里云没有识别出文字。
+- `429 SPEECH_RATE_LIMITED`：阿里云限流。
+- `502 SPEECH_AUTH_FAILED`：AppKey 与 AccessKey 不匹配或权限不足。
+- `504 SPEECH_PROVIDER_TIMEOUT`：阿里云鉴权或识别超时。
 
 ## 模型提供方
 

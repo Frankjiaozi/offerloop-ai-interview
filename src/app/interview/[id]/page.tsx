@@ -2,7 +2,6 @@
 
 import {
   useEffect,
-  useMemo,
   useRef,
   useState,
   type KeyboardEvent,
@@ -27,6 +26,15 @@ import {
 import { toast } from "sonner";
 import type { InterviewSession } from "@/contracts";
 import { api, ApiClientError } from "@/lib/api";
+import {
+  downsampleTo16k,
+  encodePcmWav,
+  mergeAudioChunks,
+} from "@/lib/audio-wav";
+import {
+  choosePreferredMicrophone,
+  type AudioInputDevice,
+} from "@/lib/microphone";
 import { isImeComposing } from "@/lib/keyboard";
 import {
   clearPendingAnswerId,
@@ -37,45 +45,21 @@ import { AppShell } from "@/components/app-shell";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
-interface SpeechResultEvent {
-  results: ArrayLike<{
-    isFinal: boolean;
-    0: { transcript: string };
-  }>;
+interface AudioCaptureSession {
+  stream: MediaStream;
+  context: AudioContext;
+  source: MediaStreamAudioSourceNode;
+  analyser: AnalyserNode;
+  processor: ScriptProcessorNode;
+  silentGain: GainNode;
+  chunks: Float32Array[];
+  sampleRate: number;
+  startedAt: number;
 }
 
-interface SpeechRecognitionLike {
-  lang: string;
-  interimResults: boolean;
-  continuous: boolean;
-  onresult: ((event: SpeechResultEvent) => void) | null;
-  onend: (() => void) | null;
-  onerror: ((event: { error: string; message?: string }) => void) | null;
-  start: () => void;
-  stop: () => void;
-  abort?: () => void;
-}
-
-type SpeechRecognitionConstructor = new () => SpeechRecognitionLike;
-interface MicrophoneDevice {
-  deviceId: string;
-  label: string;
-}
 const SPEECH_LANGUAGE =
   process.env.NEXT_PUBLIC_SPEECH_LANGUAGE || "zh-CN";
-
-function getRecognitionConstructor() {
-  if (typeof window === "undefined") return null;
-  const speechWindow = window as Window & {
-    SpeechRecognition?: SpeechRecognitionConstructor;
-    webkitSpeechRecognition?: SpeechRecognitionConstructor;
-  };
-  return (
-    speechWindow.SpeechRecognition ??
-    speechWindow.webkitSpeechRecognition ??
-    null
-  );
-}
+const MAX_ANSWER_LENGTH = 5000;
 
 function speak(text: string) {
   if (typeof window === "undefined" || !window.speechSynthesis) {
@@ -100,43 +84,39 @@ export default function InterviewRoomPage() {
   const [finishing, setFinishing] = useState(false);
   const [finishConfirm, setFinishConfirm] = useState(false);
   const [listening, setListening] = useState(false);
-  const [micTesting, setMicTesting] = useState(false);
+  const [startingRecording, setStartingRecording] = useState(false);
+  const [transcribing, setTranscribing] = useState(false);
   const [usedVoice, setUsedVoice] = useState(false);
   const [speechError, setSpeechError] = useState<string | null>(null);
   const [speechErrorCode, setSpeechErrorCode] = useState<string | null>(null);
   const [audioLevel, setAudioLevel] = useState(0);
   const [audioPeak, setAudioPeak] = useState(0);
-  const [micReady, setMicReady] = useState(false);
   const [micLabel, setMicLabel] = useState("");
-  const [microphones, setMicrophones] = useState<MicrophoneDevice[]>([]);
+  const [microphones, setMicrophones] = useState<AudioInputDevice[]>([]);
   const [selectedMicrophoneId, setSelectedMicrophoneId] = useState("");
-  const [recognizedChars, setRecognizedChars] = useState(0);
+  const [lastTranscriptionMs, setLastTranscriptionMs] = useState<number | null>(
+    null,
+  );
   const [elapsed, setElapsed] = useState(0);
-  const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
-  const recognitionTokenRef = useRef(0);
-  const audioStreamRef = useRef<MediaStream | null>(null);
-  const audioContextRef = useRef<AudioContext | null>(null);
+  const audioCaptureRef = useRef<AudioCaptureSession | null>(null);
+  const recordingTokenRef = useRef(0);
+  const recordingStartingRef = useRef(false);
   const audioFrameRef = useRef<number | null>(null);
   const audioPeakRef = useRef(0);
-  const recognizedCharsRef = useRef(0);
-  const micTestTimerRef = useRef<number | null>(null);
-  const speechBaseRef = useRef("");
+  const recordingTimerRef = useRef<number | null>(null);
+  const answerInputRef = useRef("");
   const scrollRef = useRef<HTMLDivElement | null>(null);
-  const recognitionSupported = useMemo(
-    () => Boolean(getRecognitionConstructor()),
-    [],
-  );
+
+  useEffect(() => {
+    answerInputRef.current = input;
+  }, [input]);
 
   useEffect(() => {
     return () => {
-      recognitionTokenRef.current += 1;
-      recognitionRef.current?.abort?.();
-      recognitionRef.current?.stop();
-      recognitionRef.current = null;
-      speechBaseRef.current = "";
-      if (micTestTimerRef.current !== null) {
-        window.clearTimeout(micTestTimerRef.current);
-        micTestTimerRef.current = null;
+      recordingTokenRef.current += 1;
+      if (recordingTimerRef.current !== null) {
+        window.clearTimeout(recordingTimerRef.current);
+        recordingTimerRef.current = null;
       }
       releaseAudioCapture();
       if (typeof window !== "undefined") {
@@ -145,59 +125,76 @@ export default function InterviewRoomPage() {
     };
   }, []);
 
-  function releaseAudioCapture() {
+  function detachAudioCapture() {
     if (audioFrameRef.current !== null) {
       window.cancelAnimationFrame(audioFrameRef.current);
       audioFrameRef.current = null;
     }
-    for (const track of audioStreamRef.current?.getTracks() ?? []) {
+    if (recordingTimerRef.current !== null) {
+      window.clearTimeout(recordingTimerRef.current);
+      recordingTimerRef.current = null;
+    }
+    const capture = audioCaptureRef.current;
+    audioCaptureRef.current = null;
+    if (!capture) {
+      return null;
+    }
+    capture.processor.onaudioprocess = null;
+    capture.source.disconnect();
+    capture.processor.disconnect();
+    capture.silentGain.disconnect();
+    for (const track of capture.stream.getTracks()) {
       track.stop();
     }
-    audioStreamRef.current = null;
-    if (audioContextRef.current) {
-      void audioContextRef.current.close();
-      audioContextRef.current = null;
-    }
-    setMicReady(false);
+    void capture.context.close();
+    return capture;
+  }
+
+  function releaseAudioCapture() {
+    detachAudioCapture();
     setAudioLevel(0);
   }
 
-  function startAudioMeter(stream: MediaStream) {
-    const audioContext = new AudioContext();
-    const analyser = audioContext.createAnalyser();
-    analyser.fftSize = 512;
-    analyser.smoothingTimeConstant = 0.75;
-    const source = audioContext.createMediaStreamSource(stream);
-    source.connect(analyser);
-    const samples = new Uint8Array(analyser.fftSize);
-    let lastUpdate = 0;
-
-    const sample = (time: number) => {
-      if (time - lastUpdate >= 80) {
-        analyser.getByteTimeDomainData(samples);
-        let sum = 0;
-        let peak = 0;
-        for (const value of samples) {
-          const delta = Math.abs(value - 128) / 128;
-          sum += delta * delta;
-          peak = Math.max(peak, delta);
-        }
-        const rms = Math.sqrt(sum / samples.length);
-        const level = Math.min(100, Math.round(rms * 420));
-        const peakLevel = Math.min(100, Math.round(peak * 100));
-        audioPeakRef.current = Math.max(audioPeakRef.current, peakLevel);
-        setAudioLevel(level);
-        setAudioPeak(audioPeakRef.current);
-        lastUpdate = time;
+  async function refreshMicrophones(selectDefault = false) {
+    if (!navigator.mediaDevices?.enumerateDevices) return [];
+    const devices = await navigator.mediaDevices.enumerateDevices();
+    const inputs = devices
+      .filter((device) => device.kind === "audioinput")
+      .map((device, index) => ({
+        deviceId: device.deviceId,
+        label: device.label || `麦克风 ${index + 1}`,
+      }));
+    setMicrophones(inputs);
+    const hasLabels = inputs.some(
+      (device) => !device.label.startsWith("麦克风 "),
+    );
+    if (selectDefault || hasLabels) {
+      const preferred = choosePreferredMicrophone(inputs);
+      if (preferred) {
+        setSelectedMicrophoneId((current) =>
+          selectDefault || !current ? preferred.deviceId : current,
+        );
       }
-      audioFrameRef.current = window.requestAnimationFrame(sample);
-    };
-
-    audioContextRef.current = audioContext;
-    audioStreamRef.current = stream;
-    setMicReady(true);
-    audioFrameRef.current = window.requestAnimationFrame(sample);
+    }
+    return inputs;
   }
+
+  useEffect(() => {
+    void refreshMicrophones();
+    const handleDeviceChange = () => {
+      void refreshMicrophones();
+    };
+    navigator.mediaDevices?.addEventListener?.(
+      "devicechange",
+      handleDeviceChange,
+    );
+    return () => {
+      navigator.mediaDevices?.removeEventListener?.(
+        "devicechange",
+        handleDeviceChange,
+      );
+    };
+  }, []);
 
   useEffect(() => {
     api
@@ -240,195 +237,254 @@ export default function InterviewRoomPage() {
     }
   }, [session?.messages?.length, sending]);
 
-  async function testMicrophone() {
-    if (micTesting || listening) return;
-    releaseAudioCapture();
-    if (micTestTimerRef.current !== null) {
-      window.clearTimeout(micTestTimerRef.current);
-    }
-    setMicTesting(true);
-    setSpeechError(null);
-    setSpeechErrorCode(null);
-    setAudioLevel(0);
-    setAudioPeak(0);
-    setMicLabel("");
-    audioPeakRef.current = 0;
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: {
-          ...(selectedMicrophoneId
-            ? { deviceId: { exact: selectedMicrophoneId } }
-            : {}),
-          echoCancellation: true,
-          noiseSuppression: true,
-          autoGainControl: true,
-        },
-      });
-      const label = stream.getAudioTracks()[0]?.label ?? "";
-      setMicLabel(label || "系统默认输入设备");
-      const deviceId =
-        stream.getAudioTracks()[0]?.getSettings().deviceId ?? "";
-      if (deviceId) {
-        setSelectedMicrophoneId(deviceId);
-      }
-      const devices = await navigator.mediaDevices.enumerateDevices();
-      setMicrophones(
-        devices
-          .filter((device) => device.kind === "audioinput")
-          .map((device) => ({
-            deviceId: device.deviceId,
-            label: device.label || "未命名麦克风",
-          })),
-      );
-      startAudioMeter(stream);
-      micTestTimerRef.current = window.setTimeout(() => {
-        micTestTimerRef.current = null;
-        setMicTesting(false);
-        releaseAudioCapture();
-        if (audioPeakRef.current < 5) {
-          const message =
-            "5 秒内没有检测到有效麦克风声音，请检查输入设备、静音键和系统音量";
-          setSpeechError(message);
-          setSpeechErrorCode("silent-input");
-          toast.error(message);
-        } else {
-          toast.success(
-            `麦克风检测正常，声音峰值 ${audioPeakRef.current}%`,
-          );
-        }
-      }, 5000);
-    } catch (error) {
-      setMicTesting(false);
-      const denied =
-        error instanceof DOMException &&
-        ["NotAllowedError", "PermissionDeniedError"].includes(error.name);
-      const message = denied
-        ? "麦克风权限被拒绝，请在 Edge 地址栏允许麦克风"
-        : "无法打开麦克风，请检查设备是否被占用";
-      setSpeechError(message);
-      setSpeechErrorCode(denied ? "not-allowed" : "audio-capture");
-      toast.error(message);
-    }
-  }
-
-  async function startRecognition() {
-    const Recognition = getRecognitionConstructor();
-    if (!Recognition) {
-      const message = "当前浏览器不支持语音识别，请使用文字回答";
+  async function startRecording() {
+    if (listening || transcribing || recordingStartingRef.current) return;
+    if (!navigator.mediaDevices?.getUserMedia) {
+      const message = "当前浏览器不支持录音，请使用最新版 Edge 或 Chrome。";
       setSpeechError(message);
       setSpeechErrorCode("unsupported");
       toast.error(message);
       return;
     }
     releaseAudioCapture();
-    recognitionTokenRef.current += 1;
-    recognitionRef.current?.abort?.();
-    recognitionRef.current?.stop();
-    recognitionRef.current = null;
+    const token = recordingTokenRef.current + 1;
+    recordingTokenRef.current = token;
     setSpeechError(null);
     setSpeechErrorCode(null);
-    setRecognizedChars(0);
-    recognizedCharsRef.current = 0;
-    if (micTestTimerRef.current !== null) {
-      window.clearTimeout(micTestTimerRef.current);
-      micTestTimerRef.current = null;
-    }
-    setMicTesting(false);
-    const recognition = new Recognition();
-    recognitionTokenRef.current += 1;
-    const token = recognitionTokenRef.current;
-    recognition.lang = SPEECH_LANGUAGE;
-    recognition.continuous = true;
-    recognition.interimResults = true;
-    speechBaseRef.current = input.trim();
-    recognition.onresult = (event) => {
-      if (token !== recognitionTokenRef.current) return;
-      let finalText = "";
-      let interim = "";
-      for (let index = 0; index < event.results.length; index += 1) {
-        const result = event.results[index];
-        if (result.isFinal) {
-          finalText += result[0].transcript;
-        } else {
-          interim += result[0].transcript;
+    setLastTranscriptionMs(null);
+    setAudioLevel(0);
+    setAudioPeak(0);
+    setMicLabel("");
+    audioPeakRef.current = 0;
+    recordingStartingRef.current = true;
+    setStartingRecording(true);
+    let openedStream: MediaStream | null = null;
+    let openedContext: AudioContext | null = null;
+    try {
+      let targetMicrophoneId = selectedMicrophoneId;
+      if (!targetMicrophoneId) {
+        const permissionStream = await navigator.mediaDevices.getUserMedia({
+          audio: true,
+          video: false,
+        });
+        for (const track of permissionStream.getTracks()) track.stop();
+        const inputs = await refreshMicrophones(true);
+        if (token !== recordingTokenRef.current) return;
+        targetMicrophoneId =
+          choosePreferredMicrophone(inputs)?.deviceId ?? "";
+        if (targetMicrophoneId) {
+          setSelectedMicrophoneId(targetMicrophoneId);
         }
       }
-      setInput(
-        [speechBaseRef.current, finalText, interim].filter(Boolean).join(" "),
-      );
-      const recognizedLength = (finalText + interim).trim().length;
-      recognizedCharsRef.current = recognizedLength;
-      setRecognizedChars(recognizedLength);
-      setUsedVoice(true);
-    };
-    recognition.onend = () => {
-      if (token === recognitionTokenRef.current) {
-        setListening(false);
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          ...(targetMicrophoneId
+            ? { deviceId: { exact: targetMicrophoneId } }
+            : {}),
+          channelCount: 1,
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
+        },
+        video: false,
+      });
+      openedStream = stream;
+      if (token !== recordingTokenRef.current) {
+        for (const track of stream.getTracks()) track.stop();
+        return;
       }
-    };
-    recognition.onerror = (event) => {
-      if (token !== recognitionTokenRef.current) return;
-      setListening(false);
-      const messages: Record<string, string> = {
-        network:
-          "当前浏览器无法连接语音识别服务。请改用最新版 Microsoft Edge 打开本页",
-        "service-not-allowed":
-          "浏览器禁用了语音识别服务，请检查系统隐私设置或改用 Microsoft Edge",
-        "audio-capture": "没有检测到可用麦克风，或麦克风正被其他程序占用",
-        "not-allowed":
-          "麦克风权限被拒绝，请在浏览器地址栏允许麦克风后重试",
-        "no-speech": "没有检测到语音，请靠近麦克风后重新尝试",
-        aborted: "语音识别已取消",
+      const context = new AudioContext({ latencyHint: "interactive" });
+      openedContext = context;
+      await context.resume();
+      if (token !== recordingTokenRef.current) {
+        for (const track of stream.getTracks()) track.stop();
+        await context.close();
+        openedStream = null;
+        openedContext = null;
+        return;
+      }
+      const source = context.createMediaStreamSource(stream);
+      const analyser = context.createAnalyser();
+      analyser.fftSize = 512;
+      analyser.smoothingTimeConstant = 0.75;
+      const processor = context.createScriptProcessor(4096, 1, 1);
+      const silentGain = context.createGain();
+      silentGain.gain.value = 0;
+      const capture: AudioCaptureSession = {
+        stream,
+        context,
+        source,
+        analyser,
+        processor,
+        silentGain,
+        chunks: [],
+        sampleRate: context.sampleRate,
+        startedAt: Date.now(),
       };
-      const baseMessage =
-        messages[event.error] ??
-        `语音识别中断（${event.error || "unknown"}），可以继续使用文字回答`;
-      const stageMessage =
-        audioPeakRef.current >= 5
-          ? `最近一次麦克风检测峰值为 ${audioPeakRef.current}%，输入声音正常，但浏览器语音转写没有成功。`
-          : "请先点击“检测麦克风 5 秒”，确认输入设备和音量是否正常。";
-      const message = `${baseMessage}。${stageMessage}`;
-      setSpeechError(message);
-      setSpeechErrorCode(event.error || "unknown");
-      toast.error(message);
-    };
-    recognitionRef.current = recognition;
-    try {
-      recognition.start();
+      source.connect(analyser);
+      source.connect(processor);
+      processor.connect(silentGain);
+      silentGain.connect(context.destination);
+      processor.onaudioprocess = (event) => {
+        capture.chunks.push(
+          new Float32Array(event.inputBuffer.getChannelData(0)),
+        );
+      };
+      audioCaptureRef.current = capture;
+      openedStream = null;
+      openedContext = null;
       setListening(true);
+
+      const label = stream.getAudioTracks()[0]?.label ?? "";
+      setMicLabel(label || "系统默认输入设备");
+      const deviceId =
+        stream.getAudioTracks()[0]?.getSettings().deviceId ?? "";
+      if (deviceId) setSelectedMicrophoneId(deviceId);
+      void refreshMicrophones().catch(() => {
+        // Device labels are optional; recording can continue without them.
+      });
+
+      const samples = new Uint8Array(analyser.fftSize);
+      let lastUpdate = 0;
+      const sampleMeter = (time: number) => {
+        if (audioCaptureRef.current !== capture) return;
+        if (time - lastUpdate >= 80) {
+          analyser.getByteTimeDomainData(samples);
+          let sum = 0;
+          let peak = 0;
+          for (const value of samples) {
+            const delta = Math.abs(value - 128) / 128;
+            sum += delta * delta;
+            peak = Math.max(peak, delta);
+          }
+          const rms = Math.sqrt(sum / samples.length);
+          const level = Math.min(100, Math.round(rms * 420));
+          const peakLevel = Math.min(100, Math.round(peak * 100));
+          audioPeakRef.current = Math.max(
+            audioPeakRef.current,
+            peakLevel,
+          );
+          setAudioLevel(level);
+          setAudioPeak(audioPeakRef.current);
+          lastUpdate = time;
+        }
+        audioFrameRef.current = window.requestAnimationFrame(sampleMeter);
+      };
+      audioFrameRef.current = window.requestAnimationFrame(sampleMeter);
+      recordingTimerRef.current = window.setTimeout(() => {
+        recordingTimerRef.current = null;
+        void finishRecording();
+      }, 55_000);
     } catch (error) {
+      for (const track of openedStream?.getTracks() ?? []) {
+        track.stop();
+      }
+      if (openedContext) void openedContext.close();
       releaseAudioCapture();
-      const message =
-        error instanceof Error
-          ? `无法启动语音识别：${error.message}`
-          : "无法启动语音识别";
+      setListening(false);
+      const denied =
+        error instanceof DOMException &&
+        ["NotAllowedError", "PermissionDeniedError"].includes(error.name);
+      const message = denied
+        ? "麦克风权限被拒绝，请在浏览器地址栏允许麦克风后重试。"
+        : "无法打开麦克风，请检查设备是否被占用。";
       setSpeechError(message);
-      setSpeechErrorCode("start-failed");
+      setSpeechErrorCode(denied ? "not-allowed" : "audio-capture");
       toast.error(message);
+    } finally {
+      recordingStartingRef.current = false;
+      setStartingRecording(false);
     }
   }
 
-  function openInEdge() {
-    window.location.href = `microsoft-edge:${window.location.href}`;
+  async function finishRecording() {
+    const capture = audioCaptureRef.current;
+    if (!capture) return;
+    const token = recordingTokenRef.current + 1;
+    recordingTokenRef.current = token;
+    setListening(false);
+    const detached = detachAudioCapture();
+    setAudioLevel(0);
+    if (!detached) return;
+
+    const durationMs = Date.now() - detached.startedAt;
+    if (audioPeakRef.current < 5 || durationMs < 500) {
+      const message =
+        "没有检测到有效声音，请靠近麦克风后重新录一句回答。";
+      setSpeechError(message);
+      setSpeechErrorCode("silent-input");
+      toast.error(message);
+      return;
+    }
+    if (detached.chunks.length === 0) {
+      const message = "没有采集到音频数据，请重新录音。";
+      setSpeechError(message);
+      setSpeechErrorCode("empty-audio");
+      toast.error(message);
+      return;
+    }
+
+    setTranscribing(true);
+    try {
+      const samples = downsampleTo16k(
+        mergeAudioChunks(detached.chunks),
+        detached.sampleRate,
+      );
+      const wav = encodePcmWav(samples, 16_000);
+      const result = await api.transcribeSpeech(wav);
+      if (token !== recordingTokenRef.current) return;
+      const prefix = answerInputRef.current.trimEnd();
+      const merged = [prefix, result.text].filter(Boolean).join(
+        prefix ? " " : "",
+      );
+      const limited = merged.slice(0, MAX_ANSWER_LENGTH);
+      answerInputRef.current = limited;
+      setInput(limited);
+      if (merged.length > MAX_ANSWER_LENGTH) {
+        toast.warning("回答超过 5000 字，已保留前 5000 字。");
+      }
+      setUsedVoice(true);
+      setLastTranscriptionMs(result.durationMs);
+      toast.success("阿里云语音识别完成");
+    } catch (error) {
+      if (token !== recordingTokenRef.current) return;
+      const message =
+        error instanceof Error ? error.message : "语音识别失败";
+      setSpeechError(message);
+      setSpeechErrorCode(
+        error instanceof ApiClientError ? error.code : "speech-failed",
+      );
+      toast.error(message);
+    } finally {
+      if (token === recordingTokenRef.current) {
+        setTranscribing(false);
+      }
+    }
   }
 
-  function stopRecognition() {
-    recognitionTokenRef.current += 1;
-    recognitionRef.current?.abort?.();
-    recognitionRef.current?.stop();
-    recognitionRef.current = null;
-    speechBaseRef.current = "";
-    setMicTesting(false);
-    if (micTestTimerRef.current !== null) {
-      window.clearTimeout(micTestTimerRef.current);
-      micTestTimerRef.current = null;
-    }
+  function cancelRecording() {
+    recordingTokenRef.current += 1;
+    recordingStartingRef.current = false;
+    setStartingRecording(false);
     releaseAudioCapture();
     setListening(false);
+    setTranscribing(false);
+  }
+
+  function openSpeechSettings() {
+    window.location.href = "/settings#speech";
   }
 
   async function sendAnswer() {
-    if (!session || !input.trim() || sending) return;
+    if (
+      !session ||
+      !input.trim() ||
+      sending ||
+      recordingStartingRef.current ||
+      startingRecording ||
+      transcribing
+    )
+      return;
     const deadlineReached =
       Date.now() >=
       Date.parse(session.startedAt) + session.durationMinutes * 60_000;
@@ -437,7 +493,7 @@ export default function InterviewRoomPage() {
       return;
     }
     const content = input.trim();
-    stopRecognition();
+    cancelRecording();
     const clientMessageId = getOrCreatePendingAnswerId(
       window.sessionStorage,
       session.id,
@@ -497,8 +553,15 @@ export default function InterviewRoomPage() {
   }
 
   async function finishInterview() {
-    if (!session || finishing || sending) return;
-    stopRecognition();
+    if (
+      !session ||
+      finishing ||
+      sending ||
+      recordingStartingRef.current ||
+      startingRecording
+    )
+      return;
+    cancelRecording();
     setFinishing(true);
     try {
       await api.finish(session.id);
@@ -677,18 +740,23 @@ export default function InterviewRoomPage() {
                 <>
                   <div className="composer-box">
                     <textarea
-                      maxLength={5000}
+                      maxLength={MAX_ANSWER_LENGTH}
                       aria-label="面试回答"
                       value={input}
                       onChange={(event) => {
+                        answerInputRef.current = event.target.value;
                         setInput(event.target.value);
                         if (!listening) setUsedVoice(false);
                       }}
                       onKeyDown={handleKeyDown}
                       placeholder={
                         listening
-                          ? "正在听……继续说话或直接编辑文字"
-                          : "输入你的回答。建议先给结论，再解释原因和取舍。"
+                          ? "正在录音，说完后点击麦克风停止并识别"
+                          : startingRecording
+                            ? "正在打开麦克风……"
+                          : transcribing
+                            ? "正在上传阿里云识别，请稍候……"
+                            : "输入你的回答，或点击麦克风录一段话。"
                       }
                       disabled={sending}
                     />
@@ -700,24 +768,32 @@ export default function InterviewRoomPage() {
                         }`}
                         onClick={
                           listening
-                            ? stopRecognition
-                            : () => void startRecognition()
+                            ? () => void finishRecording()
+                            : () => void startRecording()
                         }
-                        disabled={micTesting}
-                        title={
-                          recognitionSupported
-                            ? listening
-                              ? "停止录音"
-                              : "语音回答"
-                            : "当前浏览器不支持语音识别"
+                        disabled={startingRecording || transcribing}
+                        title={listening ? "停止并识别" : "开始录音"}
+                        aria-label={
+                          listening ? "停止录音并识别" : "开始录音"
                         }
                       >
-                        {listening ? <MicOff size={17} /> : <Mic size={17} />}
+                        {startingRecording || transcribing ? (
+                          <span className="spinner" />
+                        ) : listening ? (
+                          <MicOff size={17} />
+                        ) : (
+                          <Mic size={17} />
+                        )}
                       </button>
                       <Button
                         size="icon"
                         onClick={sendAnswer}
-                        disabled={sending || input.trim().length < 2}
+                        disabled={
+                          sending ||
+                          startingRecording ||
+                          transcribing ||
+                          input.trim().length < 2
+                        }
                         aria-label="发送回答"
                       >
                         {sending ? <span className="spinner" /> : <Send size={17} />}
@@ -729,7 +805,7 @@ export default function InterviewRoomPage() {
                       <select
                         className="h-8 max-w-[230px] rounded-lg border border-[var(--line)] bg-white px-2 text-[10px] text-[var(--ink-soft)]"
                         value={selectedMicrophoneId}
-                        disabled={micTesting || listening}
+                        disabled={listening || transcribing}
                         onChange={(event) => {
                           setSelectedMicrophoneId(event.target.value);
                           setSpeechError(null);
@@ -744,17 +820,8 @@ export default function InterviewRoomPage() {
                         ))}
                       </select>
                     )}
-                    <button
-                      type="button"
-                      className="chip cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
-                      onClick={() => void testMicrophone()}
-                      disabled={micTesting || listening}
-                    >
-                      <Mic size={12} />
-                      {micTesting ? "正在检测 5 秒…" : "检测麦克风 5 秒"}
-                    </button>
                     <span className="text-[10px] text-[var(--muted)]">
-                      先确认输入设备能采到声音，再启动语音转写
+                      点一次开始录音，再点一次上传识别；单次最长 55 秒
                     </span>
                   </div>
                   {speechError && (
@@ -770,21 +837,21 @@ export default function InterviewRoomPage() {
                             `（${speechErrorCode}）`}
                         </span>
                       </span>
-                      {["network", "service-not-allowed"].includes(
-                        speechErrorCode ?? "",
-                      ) && (
+                      {[
+                        "SPEECH_NOT_CONFIGURED",
+                        "SPEECH_AUTH_FAILED",
+                      ].includes(speechErrorCode ?? "") && (
                         <Button
                           variant="secondary"
                           className="min-h-8 shrink-0 px-3 py-0"
-                          onClick={openInEdge}
+                          onClick={openSpeechSettings}
                         >
-                          用 Edge 打开
+                          配置阿里云语音
                         </Button>
                       )}
                     </div>
                   )}
-                  {(micTesting || micReady || audioPeak > 0) &&
-                    !listening && (
+                  {listening && (
                     <div
                       className="mt-3 rounded-xl border border-[var(--line)] bg-white/65 px-3 py-2 text-[11px] text-[var(--ink-soft)]"
                       role="status"
@@ -792,11 +859,7 @@ export default function InterviewRoomPage() {
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="font-bold">
-                          {micTesting
-                            ? "正在检测麦克风（请持续说话）…"
-                            : micReady
-                              ? "麦克风已连接"
-                              : "麦克风测试结束"}
+                          正在录音，请直接说出你的回答…
                         </span>
                         <span>
                           {audioPeak >= 5
@@ -813,21 +876,32 @@ export default function InterviewRoomPage() {
                       </div>
                     </div>
                   )}
-                  {listening && (
+                  {transcribing && (
                     <div
                       className="mt-3 rounded-xl border border-[rgba(20,107,79,0.12)] bg-[var(--accent-soft)] px-3 py-2 text-[11px] leading-5 text-[var(--accent-ink)]"
                       role="status"
                       aria-live="polite"
                     >
-                      语音转写服务监听中
-                      {recognizedChars > 0
-                        ? `，已返回 ${recognizedChars} 字`
-                        : "，尚未返回文字"}
+                      正在上传阿里云一句话识别，通常需要 1–3 秒……
+                    </div>
+                  )}
+                  {!listening &&
+                    !transcribing &&
+                    !speechError &&
+                    lastTranscriptionMs !== null && (
+                    <div
+                      className="mt-3 rounded-xl border border-[rgba(20,107,79,0.12)] bg-[var(--accent-soft)] px-3 py-2 text-[11px] text-[var(--accent-ink)]"
+                      role="status"
+                    >
+                      阿里云识别完成，音频时长{" "}
+                      {(lastTranscriptionMs / 1000).toFixed(1)} 秒
                     </div>
                   )}
                   <div className="mt-2 flex justify-between px-1 text-[10px] text-[var(--muted)]">
                     <span>Enter 发送 · Shift + Enter 换行</span>
-                    <span>{input.length}/5000</span>
+                    <span>
+                      {input.length}/{MAX_ANSWER_LENGTH}
+                    </span>
                   </div>
                 </>
               )}
@@ -892,7 +966,7 @@ export default function InterviewRoomPage() {
                 variant="danger"
                 className="w-full"
                 onClick={() => setFinishConfirm(true)}
-                disabled={sending || finishing}
+                disabled={sending || finishing || startingRecording}
               >
                 结束并生成报告
               </Button>
@@ -928,7 +1002,7 @@ export default function InterviewRoomPage() {
               </Dialog.Close>
               <Button
                 onClick={finishInterview}
-                disabled={finishing || sending}
+                disabled={finishing || sending || startingRecording}
               >
                 {finishing && <span className="spinner" />}
                 {finishing ? "正在分析" : "确认生成报告"}

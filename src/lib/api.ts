@@ -7,9 +7,14 @@ import type {
   ProviderSettings,
   ProviderTestResult,
   Role,
+  SaveSpeechSettingsResponse,
   SaveProviderSettingsResponse,
+  SpeechSettings,
+  SpeechTestResult,
+  SpeechTranscription,
   SubmitAnswerRequest,
   SubmitAnswerResponse,
+  UpdateSpeechSettings,
   UpdateProviderSettings,
 } from "@/contracts";
 import {
@@ -20,7 +25,11 @@ import {
   ProviderSettingsSchema,
   ProviderTestResultSchema,
   RoleSchema,
+  SaveSpeechSettingsResponseSchema,
   SaveProviderSettingsResponseSchema,
+  SpeechSettingsSchema,
+  SpeechTestResultSchema,
+  SpeechTranscriptionSchema,
   SubmitAnswerResponseSchema,
 } from "@/contracts";
 import { z } from "zod";
@@ -56,6 +65,57 @@ async function apiFetch<T>(
     },
     cache: "no-store",
   });
+  if (!response.ok) {
+    const payload = (await response.json().catch(() => ({}))) as ApiErrorPayload;
+    throw new ApiClientError(
+      payload.error?.code ?? "REQUEST_FAILED",
+      payload.error?.message ?? `请求失败（${response.status}）`,
+      response.status,
+    );
+  }
+  const payload = await response.json();
+  const parsed = schema.safeParse(payload);
+  if (!parsed.success) {
+    throw new ApiClientError(
+      "CONTRACT_MISMATCH",
+      "接口响应与前端契约不一致",
+      response.status,
+    );
+  }
+  return parsed.data;
+}
+
+async function binaryFetch<T>(
+  path: string,
+  audio: Blob,
+  schema: z.ZodType<T>,
+): Promise<T> {
+  let response: Response;
+  try {
+    response = await fetch(path, {
+      method: "POST",
+      headers: { "Content-Type": audio.type || "audio/wav" },
+      body: audio,
+      cache: "no-store",
+      signal: AbortSignal.timeout(70_000),
+    });
+  } catch (error) {
+    if (
+      error instanceof DOMException &&
+      ["AbortError", "TimeoutError"].includes(error.name)
+    ) {
+      throw new ApiClientError(
+        "REQUEST_TIMEOUT",
+        "语音识别请求超时，请稍后重试。",
+        504,
+      );
+    }
+    throw new ApiClientError(
+      "REQUEST_FAILED",
+      "无法连接语音识别服务。",
+      0,
+    );
+  }
   if (!response.ok) {
     const payload = (await response.json().catch(() => ({}))) as ApiErrorPayload;
     throw new ApiClientError(
@@ -140,5 +200,35 @@ export const api = {
         body: JSON.stringify(input),
       },
       ProviderTestResultSchema,
+    ),
+  speechSettings: () =>
+    apiFetch<SpeechSettings>(
+      "/api/speech/settings",
+      undefined,
+      SpeechSettingsSchema,
+    ),
+  saveSpeechSettings: (input: UpdateSpeechSettings) =>
+    apiFetch<SaveSpeechSettingsResponse>(
+      "/api/speech/settings",
+      {
+        method: "PUT",
+        body: JSON.stringify(input),
+      },
+      SaveSpeechSettingsResponseSchema,
+    ),
+  testSpeechSettings: (input: UpdateSpeechSettings) =>
+    apiFetch<SpeechTestResult>(
+      "/api/speech/settings/test",
+      {
+        method: "POST",
+        body: JSON.stringify(input),
+      },
+      SpeechTestResultSchema,
+    ),
+  transcribeSpeech: (audio: Blob) =>
+    binaryFetch<SpeechTranscription>(
+      "/api/speech/transcribe",
+      audio,
+      SpeechTranscriptionSchema,
     ),
 };

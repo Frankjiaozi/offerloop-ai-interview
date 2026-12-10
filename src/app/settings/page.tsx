@@ -22,6 +22,7 @@ import type {
 } from "@/contracts";
 import { api } from "@/lib/api";
 import { AppShell } from "@/components/app-shell";
+import { SpeechSettingsPanel } from "@/components/speech-settings-panel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
@@ -110,8 +111,8 @@ export default function SettingsPage() {
             </span>
             <h1 className="page-title">模型设置</h1>
             <p className="page-subtitle">
-              在系统内配置离线规则引擎或 OpenAI-compatible 模型。API Key
-              只发送到本机后端，并写入被 Git 忽略的 .env.local。
+              在系统内配置离线规则引擎、OpenAI-compatible 模型和阿里云语音识别。
+              所有密钥只发送到本机后端，并写入被 Git 忽略的 .env.local。
             </p>
           </div>
           {settings?.hasApiKey ? (
@@ -441,6 +442,7 @@ export default function SettingsPage() {
             </aside>
           </div>
         )}
+        <SpeechSettingsPanel />
       </div>
     </AppShell>
   );

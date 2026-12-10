@@ -7,7 +7,15 @@ import {
   saveProviderSettings,
   testProviderSettings,
 } from "@/server/settings/service";
-import { assertLocalSettingsAccess } from "@/server/settings/access";
+import {
+  assertLocalSettingsAccess,
+  assertLocalSpeechAccess,
+} from "@/server/settings/access";
+import {
+  getSpeechSettings,
+  resolveSpeechConfig,
+  saveSpeechSettings,
+} from "@/server/speech/settings";
 
 const directories: string[] = [];
 
@@ -118,5 +126,64 @@ LLM_API_KEY=old-secret
     expect(() =>
       assertLocalSettingsAccess(new Request("https://example.com/api/settings")),
     ).toThrow("只允许在本机访问");
+    expect(() =>
+      assertLocalSettingsAccess(new Request("http://[::1]/api/settings")),
+    ).not.toThrow();
+    expect(() =>
+      assertLocalSpeechAccess(
+        new Request("https://example.com/api/speech/transcribe"),
+      ),
+    ).toThrow("只允许在本机访问");
+  });
+
+  it("阿里云语音配置脱敏保存，并保留未重新提交的密钥", () => {
+    const envPath = createEnvFile("");
+    const saved = saveSpeechSettings(
+      {
+        regionId: "cn-shanghai",
+        appKey: "nls-app-1234",
+        accessKeyId: "access-key-id-1234",
+        accessKeySecret: "access-key-secret-1234",
+        clearCredentials: false,
+      },
+      envPath,
+    );
+    expect(saved).toMatchObject({
+      configured: true,
+      appKeyHint: "••••1234",
+      hasAccessKeyId: true,
+    });
+    expect(JSON.stringify(saved)).not.toContain("access-key-secret-1234");
+
+    saveSpeechSettings(
+      {
+        regionId: "cn-beijing",
+        clearCredentials: false,
+      },
+      envPath,
+    );
+    const content = readFileSync(envPath, "utf8");
+    expect(content).toContain("ALIYUN_NLS_REGION_ID=cn-beijing");
+    expect(content).toContain(
+      "ALIYUN_ACCESS_KEY_SECRET=access-key-secret-1234",
+    );
+    expect(getSpeechSettings(envPath).configured).toBe(true);
+    expect(resolveSpeechConfig(undefined, envPath)?.regionId).toBe(
+      "cn-beijing",
+    );
+  });
+
+  it("缺少必要密钥时拒绝保存阿里云语音配置", () => {
+    const envPath = createEnvFile("");
+    expect(() =>
+      saveSpeechSettings(
+        {
+          regionId: "cn-shanghai",
+          appKey: "app-key",
+          clearCredentials: false,
+        },
+        envPath,
+      ),
+    ).toThrow("请完整填写");
   });
 });

@@ -74,6 +74,31 @@ pnpm build
 - 模型适配测试验证 `max_tokens` 随请求发送。
 - `docker compose config` 通过；`public/` 目录缺失导致的 Dockerfile 问题已修复。
 
+## 模块四：阿里云语音识别
+
+执行：
+
+```bash
+pnpm test:contracts
+pnpm test:settings
+pnpm test:speech
+pnpm typecheck
+pnpm test:e2e
+pnpm build
+docker compose config --quiet
+```
+
+结果：
+
+- 契约与设置 11/11 通过：语音设置脱敏、地域持久化、本机访问限制和缺参拒绝。
+- 语音模块 11/11 通过：Realtek 麦克风默认选择、16k/16bit/单声道 WAV 编码、下采样、伪造 WAV 头拒绝、分块超限 413、远程访问拒绝、地域网关、超时映射和无语音错误。
+- Playwright 2/2 通过：面试主链路及设置页阿里云语音配置入口可见。
+- 类型检查、生产构建和 Docker Compose 语法检查通过。
+
+真实阿里云识别需要在 `/settings#speech` 填写项目凭证，并点击“测试语音链路”。测试按钮会执行一次 Token 获取和官方示例音频识别，用于验证真实账号、权限、AppKey、地域和网络。
+
+现场验证时已使用 RAM 用户 `offerloop-speech` 完成 `AliyunNLSSpeechServiceAccess` 账号级授权；官方示例音频成功返回“北京的天气。”，实测约 915 ms。
+
 ## 接口冒烟
 
 - `GET /api/openapi`：200，响应约 19 KB，含会话和报告 schema。
@@ -89,6 +114,7 @@ pnpm build
 ## 尚未自动化
 
 - 真实麦克风权限拒绝和浏览器兼容矩阵。
+- 阿里云真实账号的现场识别、费用和并发限额验证；自动化测试已覆盖请求与错误契约，但不包含用户私有凭证。
 - 配置真实付费模型的现场联调、费用与时延测试；代码和 HTTP 适配已测试，检查表见 `docs/llm-verification.md`。
 - 多实例部署压力测试。
 

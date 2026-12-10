@@ -7,6 +7,7 @@ import {
   type InterviewReport,
   type Question,
   type QuestionReview,
+  type ReportCompletion,
 } from "@/contracts";
 import { clamp } from "@/lib/utils";
 import type { InterviewPlan } from "@/server/interview/types";
@@ -17,6 +18,7 @@ export interface AnswerGroup {
   question: Question;
   answerText: string;
   turns: QuestionReview["turns"];
+  sources: KnowledgeSnippet[];
 }
 
 const LlmEvaluationSchema = z.object({
@@ -64,7 +66,10 @@ export function buildAnswerGroups(
   plan: InterviewPlan,
 ) {
   const questionMap = new Map(
-    plan.map((item) => [item.question.id, item.question]),
+    plan.map((item) => [
+      item.question.id,
+      { question: item.question, sources: item.sources },
+    ]),
   );
   const latestInterviewerByQuestion = new Map<string, InterviewMessage>();
   const groups = new Map<string, AnswerGroup>();
@@ -77,15 +82,17 @@ export function buildAnswerGroups(
     if (message.role !== "candidate" || !message.questionId) {
       continue;
     }
-    const question = questionMap.get(message.questionId);
+    const questionRecord = questionMap.get(message.questionId);
     const questionMessage = latestInterviewerByQuestion.get(message.questionId);
-    if (!question || !questionMessage) {
+    if (!questionRecord || !questionMessage) {
       continue;
     }
+    const { question, sources } = questionRecord;
     const existing = groups.get(question.id) ?? {
       question,
       answerText: "",
       turns: [],
+      sources,
     };
     existing.answerText = `${existing.answerText}\n${message.content}`.trim();
     existing.turns.push({
@@ -249,6 +256,15 @@ function buildQuestionReviews(
           : "补充一个真实项目或线上场景作为证据。",
       ],
       idealAnswerPoints: group.question.referencePoints,
+      sources: group.sources.map((source) => ({
+        id: source.id,
+        title: source.title,
+        source: source.source,
+        excerpt:
+          source.content.length > 240
+            ? `${source.content.slice(0, 240)}…`
+            : source.content,
+      })),
     };
   });
 }
@@ -266,6 +282,7 @@ export async function evaluateInterview(args: {
   messages: InterviewMessage[];
   plan: InterviewPlan;
   snippets: KnowledgeSnippet[];
+  completion: ReportCompletion;
 }): Promise<InterviewReport> {
   const groups = buildAnswerGroups(args.messages, args.plan);
   const fallbackDimensions = heuristicDimensions(groups);
@@ -378,5 +395,6 @@ ${args.snippets.map((snippet) => `[${snippet.title}] ${snippet.content}`).join("
     questionReviews,
     generatedAt: new Date().toISOString(),
     provider: provider ? "llm" : "mock",
+    completion: args.completion,
   };
 }

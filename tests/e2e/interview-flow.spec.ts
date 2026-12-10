@@ -1,0 +1,31 @@
+import { expect, test } from "@playwright/test";
+
+test("完成一场模拟面试并打开五维报告", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: /把每一次练习/ })).toBeVisible();
+
+  await page.getByRole("link", { name: "开始模拟面试" }).click();
+  await expect(page.getByRole("heading", { name: "配置这次练习" })).toBeVisible();
+
+  const startButton = page.getByRole("button", { name: "进入面试间" });
+  await expect(startButton).toBeEnabled();
+  await startButton.click();
+  await expect(page).toHaveURL(/\/interview\/[^/]+$/);
+
+  const answer = page.getByRole("textbox", { name: "面试回答" });
+  await expect(answer).toBeVisible();
+  await answer.fill(
+    "首先我会基于业务唯一键实现幂等，例如建立去重表或唯一索引；然后检查消息确认时机和重试策略。排查时结合消息 ID、业务 ID 和链路日志定位重复来源，并用补偿任务核对最终状态。",
+  );
+  await page.getByRole("button", { name: "发送回答" }).click();
+  await expect(page.getByText("20% 完成")).toBeVisible();
+
+  await page.getByRole("button", { name: "结束并生成报告" }).click();
+  const dialog = page.getByRole("dialog", { name: "结束这次面试？" });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: "确认生成报告" }).click();
+
+  await expect(page).toHaveURL(/\/report\/[^/]+$/);
+  await expect(page.getByRole("heading", { name: "逐题复盘" })).toBeVisible();
+  await expect(page.getByText("本次评分参考的岗位知识")).toBeVisible();
+});

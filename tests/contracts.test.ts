@@ -75,6 +75,11 @@ describe("API 契约", () => {
       questionReviews: [],
       generatedAt: new Date().toISOString(),
       provider: "mock" as const,
+      completion: {
+        reason: "all_questions" as const,
+        answeredQuestions: 5,
+        totalQuestions: 5,
+      },
     };
 
     expect(InterviewReportSchema.parse(report).overallScore).toBe(87);

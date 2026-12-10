@@ -40,4 +40,5 @@ Docker Compose 会从项目根目录的 `.env` 插值上述变量。`.env` 已�
 
 - `pnpm build` 已生成 `.next/standalone/server.js`。
 - `docker compose config` 已通过语法校验。
+- `public/.gitkeep` 已补齐，Dockerfile 的 `public` 复制路径不会再因目录缺失失败。
 - 本机 Docker Desktop daemon 未运行，因此未执行镜像构建；提交前应在 Docker 可用环境运行一次 `docker compose up --build`。

@@ -74,6 +74,7 @@ LLM_MODEL=gpt-4.1-mini
 - 机器可读 OpenAPI：`GET /api/openapi`
 - 健康检查：`GET /api/health`
 - 定向测试脚本：`pnpm test:contracts`、`test:db`、`test:rag`、`test:interview`、`test:report`、`test:ui`
+- 端到端主链路：`pnpm test:e2e`
 - 类型检查：`pnpm typecheck`
 - 生产构建：`pnpm build`
 
@@ -98,4 +99,6 @@ LLM_MODEL=gpt-4.1-mini
 - 演示脚本：[docs/demo-script.md](docs/demo-script.md)
 - 部署说明：[docs/deployment.md](docs/deployment.md)
 - FoloUp 借鉴边界：[docs/foloup-reference.md](docs/foloup-reference.md)
+- 外部评审整改：[docs/review-remediation.md](docs/review-remediation.md)
+- 真实模型联调：[docs/llm-verification.md](docs/llm-verification.md)
 - 维护清单：[docs/maintenance-backlog.md](docs/maintenance-backlog.md)

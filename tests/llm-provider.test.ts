@@ -7,20 +7,28 @@ const originalProvider = process.env.LLM_PROVIDER;
 const originalBaseUrl = process.env.LLM_BASE_URL;
 const originalApiKey = process.env.LLM_API_KEY;
 const originalModel = process.env.LLM_MODEL;
+const originalMaxTokens = process.env.LLM_MAX_TOKENS;
 
 afterEach(() => {
   process.env.LLM_PROVIDER = originalProvider;
   process.env.LLM_BASE_URL = originalBaseUrl;
   process.env.LLM_API_KEY = originalApiKey;
   process.env.LLM_MODEL = originalModel;
+  process.env.LLM_MAX_TOKENS = originalMaxTokens;
 });
 
 describe("OpenAI-compatible 模型适配", () => {
   it("通过兼容 Chat Completions 的 HTTP 接口完成 JSON 结构化调用", async () => {
     const server = createServer((request, response) => {
       expect(request.url).toBe("/chat/completions");
-      request.resume();
+      let body = "";
+      request.setEncoding("utf8");
+      request.on("data", (chunk) => {
+        body += chunk;
+      });
       request.on("end", () => {
+        const payload = JSON.parse(body) as { max_tokens?: number };
+        expect(payload.max_tokens).toBe(900);
         response.writeHead(200, { "Content-Type": "application/json" });
         response.end(
           JSON.stringify({
@@ -52,6 +60,7 @@ describe("OpenAI-compatible 模型适配", () => {
     process.env.LLM_BASE_URL = `http://127.0.0.1:${address.port}`;
     process.env.LLM_API_KEY = "test-key";
     process.env.LLM_MODEL = "test-model";
+    process.env.LLM_MAX_TOKENS = "900";
 
     const provider = getLlmProvider();
     expect(provider).not.toBeNull();

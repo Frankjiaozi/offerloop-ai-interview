@@ -30,6 +30,7 @@ import {
   listMessages,
   listSessions,
   nextMessageSequence,
+  recoverStaleLocks,
   releaseAnswerProcessing,
   releaseFinishProcessing,
 } from "@/server/repositories/session-repository";
@@ -108,6 +109,12 @@ function currentQuestion(session: StoredSession) {
   return session.plan[session.currentQuestionIndex]?.question ?? null;
 }
 
+function deadlineAt(session: StoredSession) {
+  return new Date(
+    Date.parse(session.startedAt) + session.durationMinutes * 60_000,
+  ).toISOString();
+}
+
 export function toPublicSession(
   session: StoredSession,
   messages?: InterviewMessage[],
@@ -130,6 +137,7 @@ export function toPublicSession(
     startedAt: session.startedAt,
     completedAt: session.completedAt,
     currentQuestion: currentQuestion(session),
+    deadlineAt: deadlineAt(session),
     ...(messages ? { messages } : {}),
   };
 }
@@ -169,6 +177,7 @@ export function createInterview(
       question,
       followUpAsked: false,
       sourceIds: snippets.map((snippet) => snippet.id),
+      sources: snippets,
     };
   });
   const now = new Date().toISOString();
@@ -220,6 +229,7 @@ export function createInterview(
 }
 
 export function getInterview(db: AppDatabase, sessionId: string) {
+  recoverStaleLocks(db);
   const session = findSessionById(db, sessionId);
   if (!session) {
     throw new AppError("SESSION_NOT_FOUND", "面试记录不存在", 404);
@@ -273,6 +283,7 @@ export async function submitAnswer(
     clientMessageId: string;
   },
 ): Promise<SubmitAnswerResponse> {
+  recoverStaleLocks(db);
   let session = findSessionById(db, sessionId);
   if (!session) {
     throw new AppError("SESSION_NOT_FOUND", "面试记录不存在", 404);
@@ -304,6 +315,13 @@ export async function submitAnswer(
     throw new AppError(
       "SESSION_BUSY",
       "上一条回答或报告仍在处理中，请稍后重试",
+      409,
+    );
+  }
+  if (!candidateMessage && Date.now() > Date.parse(deadlineAt(session))) {
+    throw new AppError(
+      "SESSION_TIME_EXPIRED",
+      "本次面试时间已到，请生成能力报告",
       409,
     );
   }
@@ -515,6 +533,7 @@ export async function submitAnswer(
 }
 
 export async function finishInterview(db: AppDatabase, sessionId: string) {
+  recoverStaleLocks(db);
   const existing = findReportBySessionId(db, sessionId);
   if (existing) {
     return existing;
@@ -573,12 +592,29 @@ export async function finishInterview(db: AppDatabase, sessionId: string) {
     }
     const query = answers.map((message) => message.content).join(" ");
     const snippets = retrieveKnowledge(db, session.roleId, query, 5);
+    const allQuestionsAnswered =
+      session.currentQuestionIndex >= session.questionCount;
+    const timedOut = Date.now() > Date.parse(deadlineAt(session));
+    const answeredQuestions = new Set(
+      answers
+        .map((answer) => answer.questionId)
+        .filter((questionId): questionId is string => Boolean(questionId)),
+    ).size;
     const report = await evaluateInterview({
       sessionId,
       roleName: session.roleName,
       messages,
       plan: session.plan,
       snippets,
+      completion: {
+        reason: timedOut
+          ? "timeout"
+          : allQuestionsAnswered
+            ? "all_questions"
+            : "manual",
+        answeredQuestions,
+        totalQuestions: session.questionCount,
+      },
     });
     const completedAt = new Date().toISOString();
     const elapsedSeconds = Math.max(

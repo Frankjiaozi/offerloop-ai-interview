@@ -3,6 +3,7 @@ import {
   DashboardSchema,
   InterviewReportSchema,
   InterviewSessionSchema,
+  KnowledgeSnippetSchema,
   RoleSchema,
   SubmitAnswerRequestSchema,
   SubmitAnswerResponseSchema,
@@ -12,6 +13,12 @@ import { z } from "zod";
 
 export const dynamic = "force-dynamic";
 
+const KnowledgeSearchSchema = z.object({
+  roleSlug: z.string().min(1),
+  query: z.string().trim().min(1).max(1000),
+  limit: z.number().int().min(1).max(8).default(3),
+});
+
 export function GET() {
   const schema = (value: z.ZodType, io: "input" | "output") =>
     z.toJSONSchema(value, {
@@ -19,6 +26,20 @@ export function GET() {
       target: "draft-2020-12",
       unrepresentable: "any",
     });
+  const idParameter = {
+    name: "id",
+    in: "path",
+    required: true,
+    schema: { type: "string" },
+  } as const;
+  const errorResponse = (description: string) => ({
+    description,
+    content: {
+      "application/json": {
+        schema: { $ref: "#/components/schemas/ApiError" },
+      },
+    },
+  });
   return handleApi(() => ({
     openapi: "3.1.0",
     info: {
@@ -36,6 +57,8 @@ export function GET() {
         SubmitAnswerResponse: schema(SubmitAnswerResponseSchema, "output"),
         InterviewReport: schema(InterviewReportSchema, "output"),
         Dashboard: schema(DashboardSchema, "output"),
+        KnowledgeSearchRequest: schema(KnowledgeSearchSchema, "input"),
+        KnowledgeSnippet: schema(KnowledgeSnippetSchema, "output"),
         ApiError: {
           type: "object",
           required: ["error"],
@@ -86,33 +109,46 @@ export function GET() {
             content: {
               "application/json": {
                 schema: {
-                  type: "object",
-                  required: ["roleSlug", "query"],
-                  properties: {
-                    roleSlug: { type: "string" },
-                    query: { type: "string" },
-                    limit: { type: "integer", minimum: 1, maximum: 8 },
-                  },
+                  $ref: "#/components/schemas/KnowledgeSearchRequest",
                 },
               },
             },
           },
           responses: {
-            "200": { description: "匹配的本地知识片段" },
-            "422": {
-              description: "参数错误",
+            "200": {
+              description: "匹配的本地知识片段",
               content: {
                 "application/json": {
-                  schema: { $ref: "#/components/schemas/ApiError" },
+                  schema: {
+                    type: "array",
+                    items: {
+                      $ref: "#/components/schemas/KnowledgeSnippet",
+                    },
+                  },
                 },
               },
             },
+            "404": errorResponse("岗位不存在"),
+            "422": errorResponse("参数错误"),
           },
         },
       },
       "/api/interviews": {
         get: {
           summary: "获取最近面试会话",
+          parameters: [
+            {
+              name: "limit",
+              in: "query",
+              required: false,
+              schema: {
+                type: "integer",
+                minimum: 1,
+                maximum: 50,
+                default: 10,
+              },
+            },
+          ],
           responses: {
             "200": {
               description: "最近会话",
@@ -158,14 +194,7 @@ export function GET() {
       "/api/interviews/{id}": {
         get: {
           summary: "获取会话、当前问题与完整消息流",
-          parameters: [
-            {
-              name: "id",
-              in: "path",
-              required: true,
-              schema: { type: "string" },
-            },
-          ],
+          parameters: [idParameter],
           responses: {
             "200": {
               description: "会话详情",
@@ -184,6 +213,7 @@ export function GET() {
       "/api/interviews/{id}/answers": {
         post: {
           summary: "提交文字或语音转写回答并获取追问/下一题",
+          parameters: [idParameter],
           requestBody: {
             required: true,
             content: {
@@ -205,13 +235,16 @@ export function GET() {
                 },
               },
             },
-            "409": { description: "会话忙或已结束" },
+            "404": errorResponse("会话不存在"),
+            "409": errorResponse("会话忙、超时或已结束"),
+            "422": errorResponse("回答参数错误"),
           },
         },
       },
       "/api/interviews/{id}/finish": {
         post: {
           summary: "结束面试并生成五维能力报告",
+          parameters: [idParameter],
           responses: {
             "200": {
               description: "能力报告",
@@ -223,15 +256,27 @@ export function GET() {
                 },
               },
             },
+            "404": errorResponse("会话不存在"),
+            "409": errorResponse("没有回答或会话正在处理"),
           },
         },
       },
       "/api/interviews/{id}/report": {
         get: {
           summary: "读取已经生成的能力报告",
+          parameters: [idParameter],
           responses: {
-            "200": { description: "能力报告" },
-            "404": { description: "报告尚未生成" },
+            "200": {
+              description: "能力报告",
+              content: {
+                "application/json": {
+                  schema: {
+                    $ref: "#/components/schemas/InterviewReport",
+                  },
+                },
+              },
+            },
+            "404": errorResponse("报告尚未生成"),
           },
         },
       },

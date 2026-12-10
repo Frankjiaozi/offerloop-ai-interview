@@ -91,6 +91,7 @@
 - `currentQuestionIndex`、`progress`、`isComplete`。
 - `usedFollowUp`：本条面试官消息是否属于追问。
 - `nextQuestion`：服务端规范化的下一题；题目不会依赖模型自由文本。
+- 超过 `durationMinutes` 后返回 `409 SESSION_TIME_EXPIRED`，前端应停止输入并生成报告。
 
 回答写入采用两阶段事务：先保存学生回答并获取处理锁，再调用模型生成反馈，最后以会话版本号条件提交追问或下一题。进程中断后，相同 `clientMessageId` 可以安全重试。
 
@@ -103,6 +104,8 @@
 - 五维评分：技术正确性、知识深度、逻辑严谨性、表达沟通、岗位匹配度。
 - 总体总结、亮点、不足和下一步行动计划。
 - 每道题的原文、评分、改进建议、参考要点和 `turns` 消息引用。
+- 每道题命中的岗位知识标题、来源文件和片段摘要。
+- `completion`：`all_questions | manual | timeout`、已答题数和总题数。
 
 重复调用返回同一持久化报告。
 

@@ -45,6 +45,7 @@ pnpm build
 
 ```bash
 pnpm test:ui
+pnpm test:e2e
 pnpm typecheck
 pnpm build
 ```
@@ -61,7 +62,15 @@ pnpm build
 结果：
 
 - 展示和相关工具测试 4/4：分数环、岗位数据、输入法组合态、幂等键复用。
+- Playwright 1/1：首页 → 创建面试 → 回答 → 追问 → 生成报告 → 查看 RAG 依据。
 - 类型检查和生产构建通过。
+
+## 提交前可靠性整改
+
+- 面试测试新增处理锁超时回收、超时拒绝新回答，共 5/5 通过。
+- 报告测试新增超时结束标记和逐题 RAG 来源，共 3/3 通过。
+- 模型适配测试验证 `max_tokens` 随请求发送。
+- `docker compose config` 通过；`public/` 目录缺失导致的 Dockerfile 问题已修复。
 
 ## 接口冒烟
 
@@ -78,7 +87,7 @@ pnpm build
 ## 尚未自动化
 
 - 真实麦克风权限拒绝和浏览器兼容矩阵。
-- 配置真实付费模型的现场联调、费用与时延测试；代码和 HTTP 适配已测试。
+- 配置真实付费模型的现场联调、费用与时延测试；代码和 HTTP 适配已测试，检查表见 `docs/llm-verification.md`。
 - 多实例部署压力测试。
 
 这些项目已列入 `docs/maintenance-backlog.md`，不影响当前单机实训演示。

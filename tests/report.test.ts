@@ -41,6 +41,8 @@ describe("面试报告", () => {
     expect(report.questionReviews.length).toBeGreaterThan(0);
     expect(report.overallScore).toBeGreaterThan(0);
     expect(report.provider).toBe("mock");
+    expect(report.completion.reason).toBe("manual");
+    expect(report.questionReviews[0]?.sources.length).toBeGreaterThan(0);
   });
 
   it("并发结束请求只生成一份报告", async () => {
@@ -72,5 +74,28 @@ describe("面试报告", () => {
       )
       .get(session.id) as { count: number };
     expect(count.count).toBe(1);
+  });
+
+  it("超过计划时长结束会在报告中标记 timeout", async () => {
+    const session = createInterview(db, {
+      roleSlug: "web-frontend",
+      difficulty: "mid",
+      mode: "practice",
+      questionCount: 3,
+      durationMinutes: 5,
+      focusAreas: [],
+    });
+    await submitAnswer(db, session.id, {
+      content:
+        "首先分析事件循环，微任务会在当前调用栈清空后执行，并用浏览器 Performance 面板验证是否存在长任务阻塞。",
+      inputMode: "text",
+      clientMessageId: "7ba708c0-45d1-42b7-86cb-a2c596c131fe",
+    });
+    db.prepare(
+      "UPDATE interview_sessions SET started_at = ? WHERE id = ?",
+    ).run("2020-01-01T00:00:00.000Z", session.id);
+
+    const report = await finishInterview(db, session.id);
+    expect(report.completion.reason).toBe("timeout");
   });
 });

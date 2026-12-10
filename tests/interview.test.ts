@@ -6,6 +6,7 @@ import {
   submitAnswer,
 } from "@/server/interview/service";
 import { seedDatabase } from "@/server/seed";
+import { recoverStaleLocks } from "@/server/repositories/session-repository";
 
 let db: ReturnType<typeof createDatabase>;
 
@@ -94,5 +95,61 @@ describe("多轮面试状态机", () => {
       (message) => message.role === "candidate",
     );
     expect(answers).toHaveLength(1);
+  });
+
+  it("超过十分钟的处理锁会被自动回收", () => {
+    const session = createInterview(db, {
+      roleSlug: "qa-engineer",
+      difficulty: "mid",
+      mode: "practice",
+      questionCount: 3,
+      durationMinutes: 20,
+      focusAreas: [],
+    });
+    db.prepare(`
+      UPDATE interview_sessions
+      SET processing_client_message_id = 'stale-answer',
+          processing_claimed_at = ?,
+          finishing_token = 'stale-finish',
+          finishing_started_at = ?
+      WHERE id = ?
+    `).run(
+      "2020-01-01T00:00:00.000Z",
+      "2020-01-01T00:00:00.000Z",
+      session.id,
+    );
+
+    expect(recoverStaleLocks(db)).toBeGreaterThanOrEqual(1);
+    const row = db.prepare(`
+      SELECT processing_client_message_id, finishing_token
+      FROM interview_sessions WHERE id = ?
+    `).get(session.id) as {
+      processing_client_message_id: string | null;
+      finishing_token: string | null;
+    };
+    expect(row.processing_client_message_id).toBeNull();
+    expect(row.finishing_token).toBeNull();
+  });
+
+  it("超过计划时长后拒绝新的回答", async () => {
+    const session = createInterview(db, {
+      roleSlug: "web-frontend",
+      difficulty: "mid",
+      mode: "practice",
+      questionCount: 3,
+      durationMinutes: 5,
+      focusAreas: [],
+    });
+    db.prepare(
+      "UPDATE interview_sessions SET started_at = ? WHERE id = ?",
+    ).run("2020-01-01T00:00:00.000Z", session.id);
+
+    await expect(
+      submitAnswer(db, session.id, {
+        content: "这是一段已经超过面试时间后才提交的回答。",
+        inputMode: "text",
+        clientMessageId: "f45f8f8a-e6f7-491c-82a3-12bc3abf4be6",
+      }),
+    ).rejects.toMatchObject({ code: "SESSION_TIME_EXPIRED" });
   });
 });

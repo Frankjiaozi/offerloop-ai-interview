@@ -216,6 +216,13 @@ export default function InterviewRoomPage() {
 
   async function sendAnswer() {
     if (!session || !input.trim() || sending) return;
+    const deadlineReached =
+      Date.now() >=
+      Date.parse(session.startedAt) + session.durationMinutes * 60_000;
+    if (deadlineReached) {
+      toast.error("本次面试时间已到，请先生成能力报告");
+      return;
+    }
     const content = input.trim();
     stopRecognition();
     const clientMessageId = getOrCreatePendingAnswerId(
@@ -331,9 +338,13 @@ export default function InterviewRoomPage() {
     );
   }
 
+  const timeExpired =
+    session.status === "in_progress" &&
+    elapsed >= session.durationMinutes * 60;
   const isComplete =
     session.currentQuestionIndex >= session.questionCount ||
-    !session.currentQuestion;
+    !session.currentQuestion ||
+    timeExpired;
   const progress =
     Math.min(1, session.currentQuestionIndex / session.questionCount) * 100;
 
@@ -374,6 +385,7 @@ export default function InterviewRoomPage() {
                 <Badge tone="accent">
                   {Math.round(progress)}% 完成
                 </Badge>
+                {timeExpired && <Badge tone="signal">时间已到</Badge>}
               </div>
             </header>
 
@@ -437,10 +449,12 @@ export default function InterviewRoomPage() {
                 <div className="flex flex-col items-center gap-3 py-3 text-center">
                   <div className="flex items-center gap-2 text-sm font-bold text-[var(--accent)]">
                     <CheckCircle2 size={18} />
-                    已答完本轮问题
+                    {timeExpired ? "面试时间已到" : "已答完本轮问题"}
                   </div>
                   <p className="max-w-lg text-xs leading-5 text-[var(--muted)]">
-                    现在生成报告，系统会逐题分析技术正确性、知识深度、逻辑、表达和岗位匹配度。
+                    {timeExpired
+                      ? "现在生成报告，报告会标记为超时结束，并基于已保存的回答完成评估。"
+                      : "现在生成报告，系统会逐题分析技术正确性、知识深度、逻辑、表达和岗位匹配度。"}
                   </p>
                   <Button onClick={() => setFinishConfirm(true)}>
                     生成能力报告

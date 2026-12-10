@@ -3,13 +3,30 @@ import {
   type InterviewReport,
 } from "@/contracts";
 import type { AppDatabase } from "@/server/db/client";
-import { parseJson } from "@/server/db/helpers";
 
 interface ReportRow {
   id: string;
   session_id: string;
   report_json: string;
   generated_at: string;
+}
+
+function parseReportJson(value: string) {
+  const raw = JSON.parse(value) as Record<string, unknown>;
+  if (raw.completion) {
+    return InterviewReportSchema.parse(raw);
+  }
+  const questionReviews = Array.isArray(raw.questionReviews)
+    ? raw.questionReviews
+    : [];
+  return InterviewReportSchema.parse({
+    ...raw,
+    completion: {
+      reason: "manual",
+      answeredQuestions: questionReviews.length,
+      totalQuestions: Math.max(questionReviews.length, 1),
+    },
+  });
 }
 
 export function findReportBySessionId(db: AppDatabase, sessionId: string) {
@@ -19,7 +36,7 @@ export function findReportBySessionId(db: AppDatabase, sessionId: string) {
   if (!row) {
     return null;
   }
-  return parseJson(row.report_json, InterviewReportSchema);
+  return parseReportJson(row.report_json);
 }
 
 export function insertReport(db: AppDatabase, report: InterviewReport) {
@@ -40,7 +57,5 @@ export function listReports(db: AppDatabase) {
       "SELECT * FROM interview_reports ORDER BY generated_at DESC",
     )
     .all() as unknown as ReportRow[];
-  return rows.map((row) =>
-    parseJson(row.report_json, InterviewReportSchema),
-  );
+  return rows.map((row) => parseReportJson(row.report_json));
 }

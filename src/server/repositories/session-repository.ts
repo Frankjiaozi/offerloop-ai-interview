@@ -364,3 +364,26 @@ export function getSessionAggregates(db: AppDatabase) {
     WHERE status = 'completed'
   `).get() as { completed_count: number; total_seconds: number };
 }
+
+export function recoverStaleLocks(db: AppDatabase, now = new Date()) {
+  const cutoff = new Date(now.getTime() - 10 * 60_000).toISOString();
+  const staleAnswers = db.prepare(`
+    UPDATE interview_sessions
+    SET processing_client_message_id = NULL,
+        processing_claimed_at = NULL,
+        version = version + 1
+    WHERE status = 'in_progress'
+      AND processing_claimed_at IS NOT NULL
+      AND processing_claimed_at < ?
+  `).run(cutoff);
+  const staleFinishes = db.prepare(`
+    UPDATE interview_sessions
+    SET finishing_token = NULL,
+        finishing_started_at = NULL,
+        version = version + 1
+    WHERE status = 'in_progress'
+      AND finishing_started_at IS NOT NULL
+      AND finishing_started_at < ?
+  `).run(cutoff);
+  return Number(staleAnswers.changes) + Number(staleFinishes.changes);
+}

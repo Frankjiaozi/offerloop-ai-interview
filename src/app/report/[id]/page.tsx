@@ -84,6 +84,12 @@ export default function ReportPage() {
     );
   }
 
+  const completionLabels = {
+    all_questions: "按计划完成",
+    manual: "提前结束",
+    timeout: "超时结束",
+  } as const;
+
   return (
     <AppShell>
       <div className="page-container rise-in">
@@ -119,6 +125,11 @@ export default function ReportPage() {
               <Badge tone="accent">{report.roleName}</Badge>
               <Badge tone="signal">{report.level}</Badge>
               <Badge>{report.provider === "llm" ? "AI 深度评估" : "本地规则评估"}</Badge>
+              <Badge>
+                {completionLabels[report.completion.reason]} ·{" "}
+                {report.completion.answeredQuestions}/
+                {report.completion.totalQuestions} 题
+              </Badge>
             </div>
             <h1>这次面试，你已经比开始前更清楚。</h1>
             <p>{report.summary}</p>
@@ -290,6 +301,36 @@ export default function ReportPage() {
                           <Badge key={point}>{point}</Badge>
                         ))}
                       </div>
+                    </div>
+                    <div className="mt-4">
+                      <h4 className="mb-2 flex items-center gap-2 text-xs font-bold text-[var(--ink-soft)]">
+                        <BookOpenCheck size={13} />
+                        本次评分参考的岗位知识
+                      </h4>
+                      {review.sources.length ? (
+                        <div className="space-y-2">
+                          {review.sources.map((source) => (
+                            <div
+                              className="rounded-xl border border-[var(--line)] bg-white/55 p-3"
+                              key={source.id}
+                            >
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <span className="text-xs font-bold">
+                                  {source.title}
+                                </span>
+                                <Badge>{source.source}</Badge>
+                              </div>
+                              <p className="mb-0 mt-2 text-[11px] leading-5 text-[var(--muted)]">
+                                {source.excerpt}
+                              </p>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="text-[11px] text-[var(--muted)]">
+                          该题没有命中的本地知识片段，评分主要依据题目参考要点。
+                        </p>
+                      )}
                     </div>
                   </div>
                 )}

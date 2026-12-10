@@ -79,6 +79,14 @@ export const KnowledgeSnippetSchema = z.object({
 });
 export type KnowledgeSnippet = z.infer<typeof KnowledgeSnippetSchema>;
 
+export const KnowledgeSourceRefSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  source: z.string(),
+  excerpt: z.string(),
+});
+export type KnowledgeSourceRef = z.infer<typeof KnowledgeSourceRefSchema>;
+
 export const InterviewMessageSchema = z.object({
   id: z.string(),
   sessionId: z.string(),
@@ -112,6 +120,7 @@ export const InterviewSessionSchema = z.object({
   completedAt: IsoDateTimeSchema.nullable(),
   currentQuestion: QuestionSchema.nullable(),
   messages: z.array(InterviewMessageSchema).optional(),
+  deadlineAt: IsoDateTimeSchema,
 });
 export type InterviewSession = z.infer<typeof InterviewSessionSchema>;
 
@@ -131,8 +140,16 @@ export const QuestionReviewSchema = z.object({
   strengths: z.array(z.string()),
   improvements: z.array(z.string()),
   idealAnswerPoints: z.array(z.string()),
+  sources: z.array(KnowledgeSourceRefSchema),
 });
 export type QuestionReview = z.infer<typeof QuestionReviewSchema>;
+
+export const ReportCompletionSchema = z.object({
+  reason: z.enum(["all_questions", "manual", "timeout"]),
+  answeredQuestions: z.number().int().min(0),
+  totalQuestions: z.number().int().positive(),
+});
+export type ReportCompletion = z.infer<typeof ReportCompletionSchema>;
 
 export const InterviewReportSchema = z
   .object({
@@ -149,6 +166,7 @@ export const InterviewReportSchema = z
     questionReviews: z.array(QuestionReviewSchema),
     generatedAt: IsoDateTimeSchema,
     provider: z.enum(["mock", "llm"]),
+    completion: ReportCompletionSchema,
   })
   .superRefine((report, context) => {
     const keys = report.dimensions.map((dimension) => dimension.key);

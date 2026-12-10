@@ -1,10 +1,11 @@
 import { z } from "zod";
-import { QuestionSchema } from "@/contracts";
+import { KnowledgeSnippetSchema, QuestionSchema } from "@/contracts";
 
 export const PlanItemSchema = z.object({
   question: QuestionSchema,
   followUpAsked: z.boolean().default(false),
   sourceIds: z.array(z.string()).default([]),
+  sources: z.array(KnowledgeSnippetSchema).default([]),
 });
 export type PlanItem = z.infer<typeof PlanItemSchema>;
 

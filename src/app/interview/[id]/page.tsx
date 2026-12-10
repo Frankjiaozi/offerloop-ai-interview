@@ -57,6 +57,10 @@ interface SpeechRecognitionLike {
 }
 
 type SpeechRecognitionConstructor = new () => SpeechRecognitionLike;
+interface MicrophoneDevice {
+  deviceId: string;
+  label: string;
+}
 const SPEECH_LANGUAGE =
   process.env.NEXT_PUBLIC_SPEECH_LANGUAGE || "zh-CN";
 
@@ -96,13 +100,16 @@ export default function InterviewRoomPage() {
   const [finishing, setFinishing] = useState(false);
   const [finishConfirm, setFinishConfirm] = useState(false);
   const [listening, setListening] = useState(false);
-  const [micStarting, setMicStarting] = useState(false);
+  const [micTesting, setMicTesting] = useState(false);
   const [usedVoice, setUsedVoice] = useState(false);
   const [speechError, setSpeechError] = useState<string | null>(null);
   const [speechErrorCode, setSpeechErrorCode] = useState<string | null>(null);
   const [audioLevel, setAudioLevel] = useState(0);
   const [audioPeak, setAudioPeak] = useState(0);
   const [micReady, setMicReady] = useState(false);
+  const [micLabel, setMicLabel] = useState("");
+  const [microphones, setMicrophones] = useState<MicrophoneDevice[]>([]);
+  const [selectedMicrophoneId, setSelectedMicrophoneId] = useState("");
   const [recognizedChars, setRecognizedChars] = useState(0);
   const [elapsed, setElapsed] = useState(0);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
@@ -112,6 +119,7 @@ export default function InterviewRoomPage() {
   const audioFrameRef = useRef<number | null>(null);
   const audioPeakRef = useRef(0);
   const recognizedCharsRef = useRef(0);
+  const micTestTimerRef = useRef<number | null>(null);
   const speechBaseRef = useRef("");
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const recognitionSupported = useMemo(
@@ -126,6 +134,10 @@ export default function InterviewRoomPage() {
       recognitionRef.current?.stop();
       recognitionRef.current = null;
       speechBaseRef.current = "";
+      if (micTestTimerRef.current !== null) {
+        window.clearTimeout(micTestTimerRef.current);
+        micTestTimerRef.current = null;
+      }
       releaseAudioCapture();
       if (typeof window !== "undefined") {
         window.speechSynthesis?.cancel();
@@ -228,6 +240,77 @@ export default function InterviewRoomPage() {
     }
   }, [session?.messages?.length, sending]);
 
+  async function testMicrophone() {
+    if (micTesting || listening) return;
+    releaseAudioCapture();
+    if (micTestTimerRef.current !== null) {
+      window.clearTimeout(micTestTimerRef.current);
+    }
+    setMicTesting(true);
+    setSpeechError(null);
+    setSpeechErrorCode(null);
+    setAudioLevel(0);
+    setAudioPeak(0);
+    setMicLabel("");
+    audioPeakRef.current = 0;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          ...(selectedMicrophoneId
+            ? { deviceId: { exact: selectedMicrophoneId } }
+            : {}),
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
+        },
+      });
+      const label = stream.getAudioTracks()[0]?.label ?? "";
+      setMicLabel(label || "系统默认输入设备");
+      const deviceId =
+        stream.getAudioTracks()[0]?.getSettings().deviceId ?? "";
+      if (deviceId) {
+        setSelectedMicrophoneId(deviceId);
+      }
+      const devices = await navigator.mediaDevices.enumerateDevices();
+      setMicrophones(
+        devices
+          .filter((device) => device.kind === "audioinput")
+          .map((device) => ({
+            deviceId: device.deviceId,
+            label: device.label || "未命名麦克风",
+          })),
+      );
+      startAudioMeter(stream);
+      micTestTimerRef.current = window.setTimeout(() => {
+        micTestTimerRef.current = null;
+        setMicTesting(false);
+        releaseAudioCapture();
+        if (audioPeakRef.current < 5) {
+          const message =
+            "5 秒内没有检测到有效麦克风声音，请检查输入设备、静音键和系统音量";
+          setSpeechError(message);
+          setSpeechErrorCode("silent-input");
+          toast.error(message);
+        } else {
+          toast.success(
+            `麦克风检测正常，声音峰值 ${audioPeakRef.current}%`,
+          );
+        }
+      }, 5000);
+    } catch (error) {
+      setMicTesting(false);
+      const denied =
+        error instanceof DOMException &&
+        ["NotAllowedError", "PermissionDeniedError"].includes(error.name);
+      const message = denied
+        ? "麦克风权限被拒绝，请在 Edge 地址栏允许麦克风"
+        : "无法打开麦克风，请检查设备是否被占用";
+      setSpeechError(message);
+      setSpeechErrorCode(denied ? "not-allowed" : "audio-capture");
+      toast.error(message);
+    }
+  }
+
   async function startRecognition() {
     const Recognition = getRecognitionConstructor();
     if (!Recognition) {
@@ -244,36 +327,13 @@ export default function InterviewRoomPage() {
     recognitionRef.current = null;
     setSpeechError(null);
     setSpeechErrorCode(null);
-    setMicStarting(true);
-    setAudioLevel(0);
-    setAudioPeak(0);
-    audioPeakRef.current = 0;
     setRecognizedChars(0);
     recognizedCharsRef.current = 0;
-    if (navigator.mediaDevices?.getUserMedia) {
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({
-          audio: {
-            echoCancellation: true,
-            noiseSuppression: true,
-            autoGainControl: true,
-          },
-        });
-        startAudioMeter(stream);
-      } catch (error) {
-        const denied =
-          error instanceof DOMException &&
-          ["NotAllowedError", "PermissionDeniedError"].includes(error.name);
-        const message = denied
-          ? "麦克风权限被拒绝，请在浏览器地址栏允许麦克风后重试"
-          : "无法打开麦克风，请检查设备是否被占用";
-        setSpeechError(message);
-        setSpeechErrorCode(denied ? "not-allowed" : "audio-capture");
-        setMicStarting(false);
-        toast.error(message);
-        return;
-      }
+    if (micTestTimerRef.current !== null) {
+      window.clearTimeout(micTestTimerRef.current);
+      micTestTimerRef.current = null;
     }
+    setMicTesting(false);
     const recognition = new Recognition();
     recognitionTokenRef.current += 1;
     const token = recognitionTokenRef.current;
@@ -304,14 +364,11 @@ export default function InterviewRoomPage() {
     recognition.onend = () => {
       if (token === recognitionTokenRef.current) {
         setListening(false);
-        setMicStarting(false);
-        releaseAudioCapture();
       }
     };
     recognition.onerror = (event) => {
       if (token !== recognitionTokenRef.current) return;
       setListening(false);
-      setMicStarting(false);
       const messages: Record<string, string> = {
         network:
           "当前浏览器无法连接语音识别服务。请改用最新版 Microsoft Edge 打开本页",
@@ -328,21 +385,18 @@ export default function InterviewRoomPage() {
         `语音识别中断（${event.error || "unknown"}），可以继续使用文字回答`;
       const stageMessage =
         audioPeakRef.current >= 5
-          ? `已检测到麦克风声音（峰值 ${audioPeakRef.current}%），问题在语音转文字服务。`
-          : "没有检测到有效麦克风声音，请检查输入设备、音量和系统权限。";
+          ? `最近一次麦克风检测峰值为 ${audioPeakRef.current}%，输入声音正常，但浏览器语音转写没有成功。`
+          : "请先点击“检测麦克风 5 秒”，确认输入设备和音量是否正常。";
       const message = `${baseMessage}。${stageMessage}`;
       setSpeechError(message);
       setSpeechErrorCode(event.error || "unknown");
-      releaseAudioCapture();
       toast.error(message);
     };
     recognitionRef.current = recognition;
     try {
       recognition.start();
       setListening(true);
-      setMicStarting(false);
     } catch (error) {
-      setMicStarting(false);
       releaseAudioCapture();
       const message =
         error instanceof Error
@@ -364,7 +418,11 @@ export default function InterviewRoomPage() {
     recognitionRef.current?.stop();
     recognitionRef.current = null;
     speechBaseRef.current = "";
-    setMicStarting(false);
+    setMicTesting(false);
+    if (micTestTimerRef.current !== null) {
+      window.clearTimeout(micTestTimerRef.current);
+      micTestTimerRef.current = null;
+    }
     releaseAudioCapture();
     setListening(false);
   }
@@ -645,7 +703,7 @@ export default function InterviewRoomPage() {
                             ? stopRecognition
                             : () => void startRecognition()
                         }
-                        disabled={micStarting}
+                        disabled={micTesting}
                         title={
                           recognitionSupported
                             ? listening
@@ -665,6 +723,39 @@ export default function InterviewRoomPage() {
                         {sending ? <span className="spinner" /> : <Send size={17} />}
                       </Button>
                     </div>
+                  </div>
+                  <div className="mt-2 flex flex-wrap items-center gap-2 px-1">
+                    {microphones.length > 0 && (
+                      <select
+                        className="h-8 max-w-[230px] rounded-lg border border-[var(--line)] bg-white px-2 text-[10px] text-[var(--ink-soft)]"
+                        value={selectedMicrophoneId}
+                        disabled={micTesting || listening}
+                        onChange={(event) => {
+                          setSelectedMicrophoneId(event.target.value);
+                          setSpeechError(null);
+                          setSpeechErrorCode(null);
+                        }}
+                        aria-label="麦克风输入设备"
+                      >
+                        {microphones.map((device) => (
+                          <option value={device.deviceId} key={device.deviceId}>
+                            {device.label}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                    <button
+                      type="button"
+                      className="chip cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
+                      onClick={() => void testMicrophone()}
+                      disabled={micTesting || listening}
+                    >
+                      <Mic size={12} />
+                      {micTesting ? "正在检测 5 秒…" : "检测麦克风 5 秒"}
+                    </button>
+                    <span className="text-[10px] text-[var(--muted)]">
+                      先确认输入设备能采到声音，再启动语音转写
+                    </span>
                   </div>
                   {speechError && (
                     <div
@@ -692,10 +783,8 @@ export default function InterviewRoomPage() {
                       )}
                     </div>
                   )}
-                  {(micStarting ||
-                    micReady ||
-                    listening ||
-                    audioPeak > 0) && (
+                  {(micTesting || micReady || audioPeak > 0) &&
+                    !listening && (
                     <div
                       className="mt-3 rounded-xl border border-[var(--line)] bg-white/65 px-3 py-2 text-[11px] text-[var(--ink-soft)]"
                       role="status"
@@ -703,8 +792,8 @@ export default function InterviewRoomPage() {
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="font-bold">
-                          {micStarting
-                            ? "正在连接麦克风…"
+                          {micTesting
+                            ? "正在检测麦克风（请持续说话）…"
                             : micReady
                               ? "麦克风已连接"
                               : "麦克风测试结束"}
@@ -720,12 +809,20 @@ export default function InterviewRoomPage() {
                       </div>
                       <div className="mt-1 flex justify-between text-[10px] text-[var(--muted)]">
                         <span>实时音量 {audioLevel}%</span>
-                        <span>
-                          {recognizedChars > 0
-                            ? `转写已返回 ${recognizedChars} 字`
-                            : "等待转写结果"}
-                        </span>
+                        <span>{micLabel || "正在读取输入设备"}</span>
                       </div>
+                    </div>
+                  )}
+                  {listening && (
+                    <div
+                      className="mt-3 rounded-xl border border-[rgba(20,107,79,0.12)] bg-[var(--accent-soft)] px-3 py-2 text-[11px] leading-5 text-[var(--accent-ink)]"
+                      role="status"
+                      aria-live="polite"
+                    >
+                      语音转写服务监听中
+                      {recognizedChars > 0
+                        ? `，已返回 ${recognizedChars} 字`
+                        : "，尚未返回文字"}
                     </div>
                   )}
                   <div className="mt-2 flex justify-between px-1 text-[10px] text-[var(--muted)]">

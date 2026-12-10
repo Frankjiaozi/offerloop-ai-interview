@@ -48,6 +48,7 @@ docs/                  架构、接口、测试和演示文档
 - `/report/[id]`：五维报告与逐题复盘
 - `/history`：全部练习记录
 - `/knowledge`：本地 RAG 知识库检索
+- `/settings`：可视化模型与 API 配置、连接测试
 
 ## 本地运行
 
@@ -68,6 +69,9 @@ LLM_BASE_URL=https://api.openai.com/v1
 LLM_API_KEY=your-key
 LLM_MODEL=gpt-4.1-mini
 ```
+
+也可以直接打开 `/settings`，在系统页面填写 Base URL、模型、API Key
+并测试连接。保存后写入 `.env.local`，需要重启服务生效。
 
 ## 接口与测试
 

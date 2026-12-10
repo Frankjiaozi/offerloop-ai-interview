@@ -15,6 +15,7 @@ services:
       LLM_MAX_TOKENS: ${LLM_MAX_TOKENS:-1200}
       LLM_TIMEOUT_MS: ${LLM_TIMEOUT_MS:-30000}
       NEXT_PUBLIC_SPEECH_LANGUAGE: ${NEXT_PUBLIC_SPEECH_LANGUAGE:-zh-CN}
+      ALLOW_REMOTE_SETTINGS: ${ALLOW_REMOTE_SETTINGS:-false}
     volumes:
       - ./data:/app/data
     restart: unless-stopped

@@ -4,16 +4,23 @@ import type {
   InterviewReport,
   InterviewSession,
   KnowledgeSnippet,
+  ProviderSettings,
+  ProviderTestResult,
   Role,
+  SaveProviderSettingsResponse,
   SubmitAnswerRequest,
   SubmitAnswerResponse,
+  UpdateProviderSettings,
 } from "@/contracts";
 import {
   DashboardSchema,
   InterviewReportSchema,
   InterviewSessionSchema,
   KnowledgeSnippetSchema,
+  ProviderSettingsSchema,
+  ProviderTestResultSchema,
   RoleSchema,
+  SaveProviderSettingsResponseSchema,
   SubmitAnswerResponseSchema,
 } from "@/contracts";
 import { z } from "zod";
@@ -110,4 +117,28 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ roleSlug, query, limit: 5 }),
     }, z.array(KnowledgeSnippetSchema)),
+  settings: () =>
+    apiFetch<ProviderSettings>(
+      "/api/settings",
+      undefined,
+      ProviderSettingsSchema,
+    ),
+  saveSettings: (input: UpdateProviderSettings) =>
+    apiFetch<SaveProviderSettingsResponse>(
+      "/api/settings",
+      {
+        method: "PUT",
+        body: JSON.stringify(input),
+      },
+      SaveProviderSettingsResponseSchema,
+    ),
+  testSettings: (input: UpdateProviderSettings) =>
+    apiFetch<ProviderTestResult>(
+      "/api/settings/test",
+      {
+        method: "POST",
+        body: JSON.stringify(input),
+      },
+      ProviderTestResultSchema,
+    ),
 };

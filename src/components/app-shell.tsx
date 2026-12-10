@@ -6,6 +6,7 @@ import {
   Clock3,
   LayoutDashboard,
   Mic2,
+  Settings2,
   Sparkles,
 } from "lucide-react";
 import Link from "next/link";
@@ -24,6 +25,7 @@ const navItems: {
   { href: "/interview/new", label: "开始面试", icon: Mic2 },
   { href: "/history", label: "练习记录", icon: Clock3 },
   { href: "/knowledge", label: "知识库", icon: BookOpenText },
+  { href: "/settings", label: "模型设置", icon: Settings2 },
 ] as const;
 
 function NavLinks() {

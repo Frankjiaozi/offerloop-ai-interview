@@ -1164,7 +1164,7 @@ button {
     bottom: 10px;
     z-index: 40;
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(5, 1fr);
     padding: 8px;
     border: 1px solid rgba(199, 201, 189, 0.8);
     border-radius: 20px;

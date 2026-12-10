@@ -4,9 +4,13 @@ import {
   InterviewReportSchema,
   InterviewSessionSchema,
   KnowledgeSnippetSchema,
+  ProviderSettingsSchema,
+  ProviderTestResultSchema,
   RoleSchema,
+  SaveProviderSettingsResponseSchema,
   SubmitAnswerRequestSchema,
   SubmitAnswerResponseSchema,
+  UpdateProviderSettingsSchema,
 } from "@/contracts";
 import { handleApi } from "@/server/http";
 import { z } from "zod";
@@ -59,6 +63,13 @@ export function GET() {
         Dashboard: schema(DashboardSchema, "output"),
         KnowledgeSearchRequest: schema(KnowledgeSearchSchema, "input"),
         KnowledgeSnippet: schema(KnowledgeSnippetSchema, "output"),
+        ProviderSettings: schema(ProviderSettingsSchema, "output"),
+        UpdateProviderSettings: schema(UpdateProviderSettingsSchema, "input"),
+        ProviderTestResult: schema(ProviderTestResultSchema, "output"),
+        SaveProviderSettingsResponse: schema(
+          SaveProviderSettingsResponseSchema,
+          "output",
+        ),
         ApiError: {
           type: "object",
           required: ["error"],
@@ -292,6 +303,77 @@ export function GET() {
                 },
               },
             },
+          },
+        },
+      },
+      "/api/settings": {
+        get: {
+          summary: "读取脱敏后的模型设置",
+          responses: {
+            "200": {
+              description: "当前模型设置",
+              content: {
+                "application/json": {
+                  schema: {
+                    $ref: "#/components/schemas/ProviderSettings",
+                  },
+                },
+              },
+            },
+          },
+        },
+        put: {
+          summary: "保存模型设置到本机 .env.local",
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  $ref: "#/components/schemas/UpdateProviderSettings",
+                },
+              },
+            },
+          },
+          responses: {
+            "200": {
+              description: "设置已保存，需要重启服务",
+              content: {
+                "application/json": {
+                  schema: {
+                    $ref: "#/components/schemas/SaveProviderSettingsResponse",
+                  },
+                },
+              },
+            },
+            "422": errorResponse("设置参数错误"),
+          },
+        },
+      },
+      "/api/settings/test": {
+        post: {
+          summary: "使用当前表单临时测试模型连接，不保存密钥",
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  $ref: "#/components/schemas/UpdateProviderSettings",
+                },
+              },
+            },
+          },
+          responses: {
+            "200": {
+              description: "连接测试结果",
+              content: {
+                "application/json": {
+                  schema: {
+                    $ref: "#/components/schemas/ProviderTestResult",
+                  },
+                },
+              },
+            },
+            "422": errorResponse("设置参数错误"),
           },
         },
       },

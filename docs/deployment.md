@@ -28,6 +28,8 @@ docker compose up --build
 
 Docker Compose 会从项目根目录的 `.env` 插值上述变量。`.env` 已被 Git 忽略。
 
+本地开发也可在 `/settings` 可视化保存到 `.env.local`。该页面定位为单机管理员功能，不应直接暴露在未经认证的公网服务中。
+
 ## 生产检查
 
 - `GET /api/health` 返回 `status=ok`。

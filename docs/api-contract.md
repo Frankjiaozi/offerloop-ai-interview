@@ -125,6 +125,20 @@
 
 统计聚合直接使用全量 SQL `COUNT/SUM`，最近会话列表才限制条数。
 
+## 模型设置
+
+`GET /api/settings`
+
+返回脱敏后的提供方、Base URL、模型、Token 上限、超时和语音语言，以及 `hasApiKey`。接口不会返回 API Key 原文。
+
+`PUT /api/settings`
+
+保存到本机 `.env.local`，返回 `restartRequired=true`。单机模式允许通过页面配置；公网多用户部署应关闭这类写入能力并使用服务端密钥管理。
+
+`POST /api/settings/test`
+
+使用表单当前值临时测试 OpenAI-compatible `/chat/completions` 连接。测试不会保存密钥。
+
 ## 模型提供方
 
 - 默认 `LLM_PROVIDER=mock`：面试追问、报告和评分由本地规则引擎生成，可离线演示。

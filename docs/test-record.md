@@ -45,6 +45,7 @@ pnpm build
 
 ```bash
 pnpm test:ui
+pnpm test:settings
 pnpm test:e2e
 pnpm typecheck
 pnpm build
@@ -62,7 +63,8 @@ pnpm build
 结果：
 
 - 展示和相关工具测试 4/4：分数环、岗位数据、输入法组合态、幂等键复用。
-- Playwright 1/1：首页 → 创建面试 → 回答 → 追问 → 生成报告 → 查看 RAG 依据。
+- 模型设置 3/3：密钥脱敏、保留/清除密钥、mock 连接测试。
+- Playwright 2/2：完整面试主链路；模型设置页离线连接测试。
 - 类型检查和生产构建通过。
 
 ## 提交前可靠性整改

@@ -16,6 +16,7 @@
     "test:interview": "vitest run tests/interview.test.ts",
     "test:llm": "vitest run tests/llm-provider.test.ts",
     "test:report": "vitest run tests/report.test.ts",
+    "test:settings": "vitest run tests/settings.test.ts",
     "test:ui": "vitest run tests/ui.test.tsx"
   },
   "dependencies": {

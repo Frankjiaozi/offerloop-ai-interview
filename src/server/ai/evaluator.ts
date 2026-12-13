@@ -286,6 +286,7 @@ function buildQuestionReviews(
           source.content.length > 240
             ? `${source.content.slice(0, 240)}…`
             : source.content,
+        type: "knowledge" as const,
       })),
     };
   });

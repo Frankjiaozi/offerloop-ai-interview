@@ -1,10 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createDatabase } from "@/server/db/client";
-import {
-  createInterview,
-  finishInterview,
-  submitAnswer,
-} from "@/server/interview/service";
+import { submitAnswer } from "@/server/interview/operations/answer";
+import { createInterview } from "@/server/interview/operations/create";
+import { finishInterview } from "@/server/interview/operations/finish";
 import { seedDatabase } from "@/server/seed";
 import { listReports } from "@/server/repositories/report-repository";
 

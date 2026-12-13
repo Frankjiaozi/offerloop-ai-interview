@@ -1,4 +1,5 @@
-import { QuestionSchema, type Difficulty, type Question } from "@/contracts";
+import type { Difficulty } from "@/contracts/common";
+import { QuestionSchema, type Question } from "@/contracts/role";
 import type { AppDatabase } from "@/server/db/client";
 import { parseJson } from "@/server/db/helpers";
 import { z } from "zod";

@@ -1,4 +1,5 @@
-import type { Dashboard, DimensionKey } from "@/contracts";
+import type { DimensionKey } from "@/contracts/common";
+import type { Dashboard } from "@/contracts/dashboard";
 import type { AppDatabase } from "@/server/db/client";
 import { listReports } from "@/server/repositories/report-repository";
 import { listRoles } from "@/server/repositories/role-repository";
@@ -6,7 +7,7 @@ import {
   getSessionAggregates,
   listSessions,
 } from "@/server/repositories/session-repository";
-import { toPublicSession } from "@/server/interview/service";
+import { toPublicSession } from "@/server/interview/operations/mappers";
 
 const labels: Record<DimensionKey, string> = {
   technical: "技术正确性",

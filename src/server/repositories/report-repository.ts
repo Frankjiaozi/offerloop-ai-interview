@@ -1,7 +1,7 @@
 import {
   InterviewReportSchema,
   type InterviewReport,
-} from "@/contracts";
+} from "@/contracts/report";
 import type { AppDatabase } from "@/server/db/client";
 
 interface ReportRow {

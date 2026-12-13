@@ -1,6 +1,6 @@
 # OfferLoop API 契约
 
-接口的运行时真源为 `src/contracts/api.ts`，在线机器可读入口为 `GET /api/openapi`。前端、后端和测试不得各自维护一份字段定义。
+接口的运行时真源为 `src/contracts/` 下按领域拆分的 Zod Schema；调用方直接导入具体领域文件，在线机器可读入口为 `GET /api/openapi`。前端、后端和测试不得各自维护一份字段定义。
 
 ## 通用约定
 
@@ -31,7 +31,7 @@
 
 `GET /api/roles`
 
-返回四个岗位：Java 后端、Web 前端、Python 算法、测试工程。每个岗位包含能力项、面试关注点和建议时长。
+返回四个岗位：Java 后端、Web 前端、Python 算法、测试工程师。每个岗位包含能力项、面试关注点和建议时长。
 
 ## RAG 检索
 
@@ -137,7 +137,7 @@
 
 `POST /api/settings/test`
 
-使用表单当前值临时测试 OpenAI-compatible `/chat/completions` 连接。测试不会保存密钥。
+使用表单当前值临时测试 OpenAI-compatible 连接。`wireApi=responses` 时请求 `/responses`，`wireApi=chat-completions` 时请求 `/chat/completions`。测试不会保存密钥。
 
 ## 阿里云语音设置
 
@@ -194,5 +194,5 @@
 ## 模型提供方
 
 - 默认 `LLM_PROVIDER=mock`：面试追问、报告和评分由本地规则引擎生成，可离线演示。
-- `LLM_PROVIDER=openai-compatible` 且配置 `LLM_API_KEY` 后，追问与评估使用兼容 Chat Completions 的真实模型。
+- `LLM_PROVIDER=openai-compatible` 且配置 `LLM_API_KEY` 后，追问与评估使用兼容 Responses 或 Chat Completions 的真实模型，具体由 `LLM_WIRE_API` 决定。
 - 模型输出必须通过 Zod 校验。模型失败时自动回退规则引擎，已保存回答不会丢失。

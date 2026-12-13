@@ -2,6 +2,10 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { Toaster } from "sonner";
 import "./globals.css";
+import "./styles/interview.css";
+import "./styles/report.css";
+import "./styles/knowledge.css";
+import "./styles/print.css";
 
 export const metadata: Metadata = {
   title: "OfferLoop | AI 模拟面试",

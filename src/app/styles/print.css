@@ -1,0 +1,35 @@
+@media print {
+  body {
+    background: #fff;
+  }
+
+  .app-frame {
+    display: block;
+  }
+
+  .app-sidebar,
+  .mobile-nav,
+  .print\:hidden {
+    display: none !important;
+  }
+
+  .app-main {
+    padding: 0;
+  }
+
+  .page-container {
+    width: 100%;
+  }
+
+  .panel,
+  .hero-panel {
+    box-shadow: none;
+    break-inside: avoid;
+  }
+
+  .two-col,
+  .three-col,
+  .role-grid {
+    grid-template-columns: 1fr;
+  }
+}

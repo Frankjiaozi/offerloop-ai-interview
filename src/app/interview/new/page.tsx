@@ -13,8 +13,9 @@ import {
   Sparkles,
 } from "lucide-react";
 import { toast } from "sonner";
-import type { Difficulty, InterviewMode, Role } from "@/contracts";
-import { api } from "@/lib/api";
+import type { Difficulty, InterviewMode } from "@/contracts/common";
+import type { Role } from "@/contracts/role";
+import { interviewApi } from "@/lib/api/interview";
 import { cn } from "@/lib/utils";
 import { AppShell } from "@/components/app-shell";
 import { RoleIcon } from "@/components/role-icon";
@@ -47,7 +48,7 @@ function SetupContent() {
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    api
+    interviewApi
       .roles()
       .then((data) => {
         setRoles(data);
@@ -79,7 +80,7 @@ function SetupContent() {
     if (!selectedRole) return;
     setLoading(true);
     try {
-      const session = await api.createInterview({
+      const session = await interviewApi.createInterview({
         roleSlug,
         difficulty,
         mode,

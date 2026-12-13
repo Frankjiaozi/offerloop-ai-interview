@@ -1,4 +1,4 @@
-import { CreateInterviewRequestSchema } from "@/contracts";
+import { CreateInterviewRequestSchema } from "@/contracts/interview";
 import { z } from "zod";
 import { getReadyDatabase } from "@/server/db/runtime";
 import {
@@ -6,10 +6,8 @@ import {
   parseQuery,
   readJsonBody,
 } from "@/server/http";
-import {
-  createInterview,
-  listInterviews,
-} from "@/server/interview/service";
+import { createInterview } from "@/server/interview/operations/create";
+import { listInterviews } from "@/server/interview/operations/queries";
 
 export const dynamic = "force-dynamic";
 

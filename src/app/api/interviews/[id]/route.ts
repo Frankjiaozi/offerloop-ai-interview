@@ -1,6 +1,6 @@
 import { getReadyDatabase } from "@/server/db/runtime";
 import { handleApi } from "@/server/http";
-import { getInterview } from "@/server/interview/service";
+import { getInterview } from "@/server/interview/operations/queries";
 
 export const dynamic = "force-dynamic";
 

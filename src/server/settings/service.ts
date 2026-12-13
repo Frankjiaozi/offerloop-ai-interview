@@ -5,7 +5,7 @@ import {
   UpdateProviderSettingsSchema,
   type ProviderSettings,
   type ProviderTestResult,
-} from "@/contracts";
+} from "@/contracts/settings";
 import {
   DEFAULT_ENV_PATH,
   envValue,

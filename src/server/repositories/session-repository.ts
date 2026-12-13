@@ -1,8 +1,8 @@
 import {
   InterviewMessageSchema,
   type InterviewMessage,
-  type InputMode,
-} from "@/contracts";
+} from "@/contracts/interview";
+import type { InputMode } from "@/contracts/common";
 import type { AppDatabase } from "@/server/db/client";
 import { parseJson } from "@/server/db/helpers";
 import {

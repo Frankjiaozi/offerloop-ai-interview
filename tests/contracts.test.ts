@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
   CreateInterviewRequestSchema,
-  InterviewReportSchema,
+  SubmitAnswerRequestSchema,
+} from "@/contracts/interview";
+import { InterviewReportSchema } from "@/contracts/report";
+import {
   SpeechSettingsSchema,
   SpeechTranscriptionSchema,
-  SubmitAnswerRequestSchema,
   UpdateSpeechSettingsSchema,
-} from "@/contracts";
+} from "@/contracts/speech";
 
 describe("API 契约", () => {
   it("为创建面试请求补齐安全默认值", () => {

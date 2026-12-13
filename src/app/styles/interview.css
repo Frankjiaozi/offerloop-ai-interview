@@ -1,0 +1,232 @@
+/* Owned by the interview experience area. */
+
+.chat-shell {
+  height: calc(100vh - 64px);
+  min-height: 620px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 290px;
+  gap: 18px;
+}
+
+.chat-main {
+  min-height: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.chat-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 18px 22px;
+  border-bottom: 1px solid var(--line);
+}
+
+.chat-topbar h1 {
+  margin: 0;
+  font-family: Georgia, "Songti SC", serif;
+  font-size: 22px;
+  letter-spacing: -0.025em;
+}
+
+.chat-topbar p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.chat-scroll {
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+  padding: 26px 22px;
+  background: radial-gradient(circle at 50% 0, rgba(20, 107, 79, 0.04), transparent 30rem);
+}
+
+.message-row {
+  display: flex;
+  gap: 11px;
+  margin-bottom: 20px;
+}
+
+.message-row.candidate {
+  flex-direction: row-reverse;
+}
+
+.message-avatar {
+  width: 35px;
+  height: 35px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  border-radius: 12px;
+  color: #fff;
+  background: var(--accent);
+}
+
+.message-row.candidate .message-avatar {
+  color: var(--ink);
+  background: var(--signal-soft);
+}
+
+.message-bubble {
+  max-width: min(680px, 78%);
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 5px 17px 17px 17px;
+  background: var(--surface-strong);
+  font-size: 14px;
+  line-height: 1.75;
+  white-space: pre-wrap;
+}
+
+.message-row.candidate .message-bubble {
+  border-color: rgba(20, 107, 79, 0.1);
+  border-radius: 17px 5px 17px 17px;
+  background: var(--accent-soft);
+}
+
+.message-meta {
+  margin-top: 6px;
+  color: #65726a;
+  font-size: 11px;
+}
+
+.chat-composer {
+  padding: 16px 18px 18px;
+  border-top: 1px solid var(--line);
+  background: rgba(255, 253, 247, 0.95);
+}
+
+.composer-box {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 17px;
+  background: #fff;
+}
+
+.composer-box textarea {
+  min-height: 54px;
+  max-height: 180px;
+  flex: 1;
+  padding: 9px 5px;
+  border: 0;
+  outline: 0;
+  resize: none;
+  background: transparent;
+  line-height: 1.65;
+}
+
+.composer-box:focus-within {
+  border-color: rgba(20, 107, 79, 0.68);
+  box-shadow: 0 0 0 4px rgba(20, 107, 79, 0.1);
+}
+
+.composer-tools {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.icon-button {
+  width: 39px;
+  height: 39px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  color: var(--ink-soft);
+  background: #fff;
+  cursor: pointer;
+}
+
+.icon-button.recording {
+  color: #fff;
+  border-color: var(--danger);
+  background: var(--danger);
+  animation: pulse-recording 1.4s ease-in-out infinite;
+}
+
+@keyframes pulse-recording {
+  50% {
+    box-shadow: 0 0 0 7px rgba(181, 73, 63, 0.12);
+  }
+}
+
+.chat-aside {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.aside-card {
+  padding: 19px;
+}
+
+.aside-card h3 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 0 13px;
+  font-size: 13px;
+}
+
+.progress-track {
+  height: 7px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(20, 107, 79, 0.1);
+}
+
+.progress-track > div {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transition: width 280ms ease;
+}
+
+.question-preview {
+  margin-top: 14px;
+  padding: 13px;
+  border: 1px solid rgba(20, 107, 79, 0.1);
+  border-radius: 13px;
+  background: rgba(223, 242, 231, 0.55);
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+@media (max-width: 1050px) {
+  .chat-shell {
+    grid-template-columns: 1fr;
+  }
+
+  .chat-aside {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .chat-aside {
+    grid-template-columns: 1fr;
+  }
+
+  .message-bubble {
+    max-width: 86%;
+  }
+
+  .chat-main {
+    min-height: calc(100vh - 130px);
+  }
+
+  .chat-topbar {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}

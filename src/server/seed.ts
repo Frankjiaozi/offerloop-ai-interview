@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { questions } from "./data/questions";
-import { roles } from "./data/roles";
+import { questions } from "./seed-data/questions";
+import { roles } from "./seed-data/roles";
 import type { AppDatabase } from "./db/client";
 import { transaction } from "./db/helpers";
 

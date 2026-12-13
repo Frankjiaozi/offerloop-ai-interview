@@ -8,8 +8,10 @@ import {
   Sparkles,
 } from "lucide-react";
 import { toast } from "sonner";
-import type { KnowledgeSnippet, Role } from "@/contracts";
-import { api } from "@/lib/api";
+import type { KnowledgeSnippet } from "@/contracts/knowledge";
+import type { Role } from "@/contracts/role";
+import { interviewApi } from "@/lib/api/interview";
+import { knowledgeApi } from "@/lib/api/knowledge";
 import { isImeComposing } from "@/lib/keyboard";
 import { cn } from "@/lib/utils";
 import { AppShell } from "@/components/app-shell";
@@ -34,7 +36,7 @@ export default function KnowledgePage() {
   const requestSequence = useRef(0);
 
   useEffect(() => {
-    api
+    interviewApi
       .roles()
       .then(setRoles)
       .catch((error: Error) => toast.error(error.message));
@@ -49,7 +51,10 @@ export default function KnowledgePage() {
     const requestedRole = roleSlug;
     const requestedQuery = nextQuery;
     try {
-      const nextResults = await api.searchKnowledge(requestedRole, requestedQuery);
+      const nextResults = await knowledgeApi.searchKnowledge(
+        requestedRole,
+        requestedQuery,
+      );
       if (requestSequence.current === requestId) {
         setResults(nextResults);
         setSearched(true);

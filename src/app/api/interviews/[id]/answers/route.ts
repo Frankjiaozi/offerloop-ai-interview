@@ -1,7 +1,7 @@
-import { SubmitAnswerRequestSchema } from "@/contracts";
+import { SubmitAnswerRequestSchema } from "@/contracts/interview";
 import { getReadyDatabase } from "@/server/db/runtime";
 import { handleApi, readJsonBody } from "@/server/http";
-import { submitAnswer } from "@/server/interview/service";
+import { submitAnswer } from "@/server/interview/operations/answer";
 
 export const dynamic = "force-dynamic";
 

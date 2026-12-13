@@ -4,7 +4,7 @@ import {
   UpdateSpeechSettingsSchema,
   type AliyunNlsRegion,
   type SpeechSettings,
-} from "@/contracts";
+} from "@/contracts/speech";
 import { AppError } from "@/server/errors";
 import {
   DEFAULT_ENV_PATH,

@@ -1,5 +1,6 @@
 import { z } from "zod";
-import type { KnowledgeSnippet, Question } from "@/contracts";
+import type { KnowledgeSnippet } from "@/contracts/knowledge";
+import type { Question } from "@/contracts/role";
 import { getLlmProvider } from "./provider";
 
 const ReplySchema = z.object({

@@ -12,8 +12,8 @@ import {
   PlayCircle,
 } from "lucide-react";
 import { toast } from "sonner";
-import type { InterviewSession } from "@/contracts";
-import { api } from "@/lib/api";
+import type { InterviewSession } from "@/contracts/interview";
+import { interviewApi } from "@/lib/api/interview";
 import { formatDuration } from "@/lib/utils";
 import { AppShell } from "@/components/app-shell";
 import { Badge } from "@/components/ui/badge";
@@ -37,7 +37,7 @@ export default function HistoryPage() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    api
+    interviewApi
       .interviews(50)
       .then(setSessions)
       .catch((error: Error) => toast.error(error.message))

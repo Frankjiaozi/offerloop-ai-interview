@@ -32,18 +32,19 @@ OfferLoop 是一个面向计算机专业学生的 AI 模拟面试与能力提升
 - Node.js 24 内置 SQLite
 - OpenAI-compatible LLM 适配层，默认使用可离线演示的规则引擎
 - 阿里云智能语音交互一句话识别 + 浏览器 SpeechSynthesis
-- Vitest 定向测试
+- Vitest 全量与定向测试
 
 ## 目录
 
 ```text
 knowledge/             本地岗位知识库
 src/app/               Next.js 页面和 REST API
-src/components/        业务组件与设计原语
-src/contracts/         前后端共享 Zod 契约
-src/server/            数据层、RAG、AI、面试服务
-tests/                 定向测试
-docs/                  架构、接口、测试和演示文档
+src/components/        业务组件、面试 hooks 与设计原语
+src/contracts/         按领域拆分的前后端共享 Zod 契约
+src/lib/api/           浏览器领域 API 客户端
+src/server/            数据层、RAG、AI、语音和面试服务
+tests/                 单元、集成和端到端测试
+docs/                  当前规范、运行手册和历史证据
 ```
 
 ## 主要页面
@@ -86,14 +87,15 @@ LLM_MODEL=deepseek-v4.1-flash
 语音回答使用阿里云一句话识别。在 `/settings#speech` 填写地域、项目
 AppKey 和 RAM 用户的 AccessKey，随后点击“测试语音链路”验证完整调用。
 AccessKey 只保存在服务端 `.env.local`，详细步骤见
-[docs/speech-aliyun.md](docs/speech-aliyun.md)。
+[运行与外部服务手册](docs/operations.md)。
 面试间录音默认优先选择 `麦克风阵列 (Realtek(R) Audio)`，仍可在输入框下方手动切换设备。
 
 ## 接口与测试
 
 - 机器可读 OpenAPI：`GET /api/openapi`
 - 健康检查：`GET /api/health`
-- 定向测试脚本：`pnpm test:contracts`、`test:settings`、`test:speech`、`test:db`、`test:rag`、`test:interview`、`test:report`、`test:ui`
+- 全量测试：`pnpm test`（当前 10 个测试文件、47 个测试）
+- 定向测试脚本：`pnpm test:contracts`、`test:db`、`test:rag`、`test:interview`、`test:report`、`test:llm`、`test:settings`、`test:speech`、`test:ui`
 - 端到端主链路：`pnpm test:e2e`
 - 类型检查：`pnpm typecheck`
 - 生产构建：`pnpm build`
@@ -104,22 +106,15 @@ AccessKey 只保存在服务端 `.env.local`，详细步骤见
 
 1. 项目源代码：`src/`、`knowledge/`、`tests/`
 2. 本地知识库资料：[knowledge](knowledge)
-3. 工程开发过程文档：[docs](docs)，包括需求追踪、架构、接口、分工、Git 约定、测试记录和演示脚本
+3. 工程开发过程文档：[docs](docs)，包括产品需求与追踪、架构、接口、合作开发、Git 约定、运行手册、测试历史和演示脚本
 4. 项目 Git 远程仓库：团队创建远程仓库后，将实际 URL 填入此处；本地仓库与分阶段提交已建立
 
 ## 文档入口
 
 - 架构与模块边界：[docs/architecture.md](docs/architecture.md)
-- 团队开发约定：[docs/team-workflow.md](docs/team-workflow.md)
+- 产品需求、功能责任与赛题追踪：[docs/product-requirements-and-roadmap.md](docs/product-requirements-and-roadmap.md)
+- 合作开发手册（含分工、时间计划、Git 约定和文件所有权）：[docs/team-collaboration.md](docs/team-collaboration.md)
 - 接口契约：[docs/api-contract.md](docs/api-contract.md)
-- 赛题需求追踪：[docs/requirements-traceability.md](docs/requirements-traceability.md)
-- 四人分工：[docs/team-division.md](docs/team-division.md)
-- 迭代记录：[docs/iteration-log.md](docs/iteration-log.md)
-- 测试记录：[docs/test-record.md](docs/test-record.md)
+- 运行、模型联调、阿里云语音与部署：[docs/operations.md](docs/operations.md)
+- 迭代、测试与外部评审整改历史：[docs/development-history.md](docs/development-history.md)
 - 演示脚本：[docs/demo-script.md](docs/demo-script.md)
-- 部署说明：[docs/deployment.md](docs/deployment.md)
-- FoloUp 借鉴边界：[docs/foloup-reference.md](docs/foloup-reference.md)
-- 外部评审整改：[docs/review-remediation.md](docs/review-remediation.md)
-- 真实模型联调：[docs/llm-verification.md](docs/llm-verification.md)
-- 阿里云语音识别：[docs/speech-aliyun.md](docs/speech-aliyun.md)
-- 维护清单：[docs/maintenance-backlog.md](docs/maintenance-backlog.md)

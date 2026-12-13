@@ -1,4 +1,4 @@
-import type { KnowledgeSnippet } from "@/contracts";
+import type { KnowledgeSnippet } from "@/contracts/knowledge";
 import type { AppDatabase } from "@/server/db/client";
 
 interface KnowledgeRow {

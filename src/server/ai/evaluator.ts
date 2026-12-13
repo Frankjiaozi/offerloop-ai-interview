@@ -1,18 +1,22 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import {
-  type Dimension,
-  type DimensionKey,
-  type InterviewMessage,
-  type InterviewReport,
-  type Question,
-  type QuestionReview,
-  type ReportCompletion,
-} from "@/contracts";
+import type { DimensionKey } from "@/contracts/common";
+import type { InterviewMessage } from "@/contracts/interview";
+import type { KnowledgeSnippet } from "@/contracts/knowledge";
+import type {
+  Dimension,
+  InterviewReport,
+  QuestionReview,
+  ReportCompletion,
+} from "@/contracts/report";
+import type { Question } from "@/contracts/role";
 import { clamp } from "@/lib/utils";
-import type { InterviewPlan } from "@/server/interview/types";
-import type { KnowledgeSnippet } from "@/contracts";
 import { getLlmProvider } from "./provider";
+
+export interface EvaluationPlanItem {
+  question: Question;
+  sources: KnowledgeSnippet[];
+}
 
 export interface AnswerGroup {
   question: Question;
@@ -58,7 +62,7 @@ const dimensionOrder: DimensionKey[] = [
 
 export function buildAnswerGroups(
   messages: InterviewMessage[],
-  plan: InterviewPlan,
+  plan: readonly EvaluationPlanItem[],
 ) {
   const questionMap = new Map(
     plan.map((item) => [
@@ -298,7 +302,7 @@ export async function evaluateInterview(args: {
   sessionId: string;
   roleName: string;
   messages: InterviewMessage[];
-  plan: InterviewPlan;
+  plan: readonly EvaluationPlanItem[];
   snippets: KnowledgeSnippet[];
   completion: ReportCompletion;
 }): Promise<InterviewReport> {

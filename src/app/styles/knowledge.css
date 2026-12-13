@@ -1,0 +1,19 @@
+/* Owned by the knowledge and RAG area. */
+
+.knowledge-result {
+  padding: 20px;
+  margin-bottom: 12px;
+}
+
+.knowledge-result h3 {
+  margin: 0;
+  font-family: Georgia, "Songti SC", serif;
+  font-size: 19px;
+}
+
+.knowledge-result p {
+  margin: 10px 0 0;
+  color: var(--ink-soft);
+  font-size: 13px;
+  line-height: 1.8;
+}

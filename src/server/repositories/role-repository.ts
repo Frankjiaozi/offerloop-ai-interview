@@ -1,4 +1,4 @@
-import { RoleSchema, type Role } from "@/contracts";
+import { RoleSchema, type Role } from "@/contracts/role";
 import type { AppDatabase } from "@/server/db/client";
 import { parseJson } from "@/server/db/helpers";
 import { z } from "zod";

@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { KnowledgeSnippetSchema, QuestionSchema } from "@/contracts";
+import { KnowledgeSnippetSchema } from "@/contracts/knowledge";
+import { QuestionSchema } from "@/contracts/role";
 
 export const PlanItemSchema = z.object({
   question: QuestionSchema,

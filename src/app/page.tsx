@@ -22,8 +22,9 @@ import {
   YAxis,
 } from "recharts";
 import { toast } from "sonner";
-import type { Dashboard, Role } from "@/contracts";
-import { api } from "@/lib/api";
+import type { Dashboard } from "@/contracts/dashboard";
+import type { Role } from "@/contracts/role";
+import { interviewApi } from "@/lib/api/interview";
 import { formatDuration } from "@/lib/utils";
 import { AppShell } from "@/components/app-shell";
 import { RoleIcon } from "@/components/role-icon";
@@ -45,7 +46,7 @@ export default function HomePage() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    Promise.allSettled([api.dashboard(), api.roles()])
+    Promise.allSettled([interviewApi.dashboard(), interviewApi.roles()])
       .then(([dashboardResult, roleResult]) => {
         let loadedDashboard: Dashboard | null = null;
         if (dashboardResult.status === "fulfilled") {

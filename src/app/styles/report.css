@@ -1,0 +1,166 @@
+/* Owned by the report and review area. */
+
+.score-ring {
+  --score: 0;
+  position: relative;
+  width: 144px;
+  height: 144px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  border-radius: 50%;
+  background: radial-gradient(circle at center, var(--surface) 54%, transparent 55%), conic-gradient(var(--accent) calc(var(--score) * 1%), rgba(20, 107, 79, 0.1) 0);
+}
+
+.score-ring::after {
+  content: "";
+  position: absolute;
+  inset: 11px;
+  border: 1px solid rgba(20, 107, 79, 0.08);
+  border-radius: 50%;
+}
+
+.score-ring strong {
+  position: relative;
+  z-index: 1;
+  font-family: Georgia, "Songti SC", serif;
+  font-size: 38px;
+  line-height: 1;
+}
+
+.score-ring small {
+  position: absolute;
+  z-index: 1;
+  bottom: 42px;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.bar-track {
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(20, 107, 79, 0.09);
+}
+
+.bar-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transition: width 500ms ease;
+}
+
+.dimension-row {
+  display: grid;
+  grid-template-columns: 104px minmax(0, 1fr) 46px;
+  align-items: center;
+  gap: 12px;
+  margin: 14px 0;
+}
+
+.dimension-row span {
+  color: var(--ink-soft);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.dimension-row strong {
+  text-align: right;
+  font-family: Georgia, serif;
+  font-size: 16px;
+}
+
+.report-hero {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  padding: clamp(26px, 4vw, 42px);
+}
+
+.report-hero-copy {
+  flex: 1;
+}
+
+.report-hero-copy h1 {
+  max-width: 19ch;
+  margin: 6px 0 12px;
+  font-family: Georgia, "Songti SC", serif;
+  font-size: clamp(30px, 4vw, 47px);
+  letter-spacing: -0.045em;
+  text-wrap: balance;
+}
+
+.report-hero-copy p {
+  max-width: 65ch;
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.8;
+}
+
+.accordion-item {
+  border-top: 1px solid var(--line);
+}
+
+.accordion-item:first-child {
+  border-top: 0;
+}
+
+.accordion-trigger {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 18px 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.accordion-index {
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  border-radius: 9px;
+  color: var(--accent);
+  background: var(--accent-soft);
+  font-family: Georgia, serif;
+  font-weight: 700;
+}
+
+.accordion-title {
+  min-width: 0;
+  flex: 1;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.6;
+}
+
+.accordion-body {
+  padding: 0 0 20px 43px;
+  color: var(--ink-soft);
+  font-size: 13px;
+  line-height: 1.75;
+}
+
+.answer-box {
+  padding: 13px;
+  margin: 12px 0;
+  border-radius: 13px;
+  background: rgba(243, 241, 232, 0.72);
+  white-space: pre-wrap;
+}
+
+@media (max-width: 760px) {
+  .report-hero {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .dimension-row {
+    grid-template-columns: 84px minmax(0, 1fr) 40px;
+  }
+}

@@ -20,8 +20,8 @@ import type {
   SpeechSettings,
   SpeechTestResult,
   UpdateSpeechSettings,
-} from "@/contracts";
-import { api } from "@/lib/api";
+} from "@/contracts/speech";
+import { speechApi } from "@/lib/api/speech";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
@@ -61,7 +61,7 @@ export function SpeechSettingsPanel() {
   const [restartRequired, setRestartRequired] = useState(false);
 
   useEffect(() => {
-    api
+    speechApi
       .speechSettings()
       .then((data) => {
         setSettings(data);
@@ -104,7 +104,7 @@ export function SpeechSettingsPanel() {
     setTesting(true);
     setTestResult(null);
     try {
-      setTestResult(await api.testSpeechSettings(requestPayload()));
+      setTestResult(await speechApi.testSpeechSettings(requestPayload()));
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "语音链路测试失败");
     } finally {
@@ -115,7 +115,7 @@ export function SpeechSettingsPanel() {
   async function saveSettings() {
     setSaving(true);
     try {
-      const result = await api.saveSpeechSettings(requestPayload());
+      const result = await speechApi.saveSpeechSettings(requestPayload());
       setSettings(result.settings);
       setForm({
         regionId: result.settings.regionId,

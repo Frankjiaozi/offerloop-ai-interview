@@ -1,5 +1,9 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import type { InterviewMessage } from "@/contracts/interview";
+import { InterviewComposer } from "@/components/interview/interview-composer";
+import { InterviewMessageList } from "@/components/interview/interview-message-list";
+import type { InterviewAudioController } from "@/components/interview/use-interview-audio";
 import { ScoreRing } from "@/components/score-ring";
 import { isImeComposing } from "@/lib/keyboard";
 import {
@@ -7,7 +11,7 @@ import {
   getOrCreatePendingAnswerId,
   pendingAnswerKey,
 } from "@/lib/pending-answer";
-import { roles } from "@/server/data/roles";
+import { roles } from "@/server/seed-data/roles";
 
 describe("前端基础展示组件", () => {
   it("分数环能够渲染整数分数和语义标签", () => {
@@ -52,5 +56,80 @@ describe("前端基础展示组件", () => {
     expect(retry).toBe("id-1");
     clearPendingAnswerId(storage, "session-1");
     expect(values.has(pendingAnswerKey("session-1"))).toBe(false);
+  });
+
+  it("面试消息流独立渲染回答、追问和等待状态", () => {
+    const messages: InterviewMessage[] = [
+      {
+        id: "message-1",
+        sessionId: "session-1",
+        role: "candidate",
+        content: "我先说明结论。",
+        inputMode: "voice",
+        questionId: "question-1",
+        isFollowUp: false,
+        sequenceNo: 2,
+        clientMessageId: "client-message-1",
+        createdAt: "2026-12-10T00:00:00.000Z",
+      },
+      {
+        id: "message-2",
+        sessionId: "session-1",
+        role: "interviewer",
+        content: "请再补充一个线上证据。",
+        inputMode: null,
+        questionId: "question-1",
+        isFollowUp: true,
+        sequenceNo: 3,
+        clientMessageId: null,
+        createdAt: "2026-12-10T00:00:01.000Z",
+      },
+    ];
+
+    const html = renderToStaticMarkup(
+      <InterviewMessageList messages={messages} sending />,
+    );
+
+    expect(html).toContain("语音转写");
+    expect(html).toContain("追问");
+    expect(html).toContain("正在结合你的回答");
+    expect(html).toContain('aria-label="朗读这条消息"');
+  });
+
+  it("面试输入区保留发送和录音入口", () => {
+    const audio: InterviewAudioController = {
+      listening: false,
+      startingRecording: false,
+      transcribing: false,
+      speechError: null,
+      speechErrorCode: null,
+      audioLevel: 0,
+      audioPeak: 0,
+      micLabel: "",
+      microphones: [],
+      selectedMicrophoneId: "",
+      lastTranscriptionMs: null,
+      setSelectedMicrophoneId: () => undefined,
+      clearSpeechError: () => undefined,
+      startRecording: async () => undefined,
+      finishRecording: async () => undefined,
+      cancelRecording: () => undefined,
+    };
+    const html = renderToStaticMarkup(
+      <InterviewComposer
+        input="准备发送的回答"
+        sending={false}
+        isComplete={false}
+        timeExpired={false}
+        audio={audio}
+        onInputChange={() => undefined}
+        onSend={() => undefined}
+        onRequestFinish={() => undefined}
+      />,
+    );
+
+    expect(html).toContain('aria-label="面试回答"');
+    expect(html).toContain('aria-label="开始录音"');
+    expect(html).toContain('aria-label="发送回答"');
   });
 });

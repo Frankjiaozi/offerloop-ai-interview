@@ -1,10 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createDatabase } from "@/server/db/client";
-import {
-  createInterview,
-  getInterview,
-  submitAnswer,
-} from "@/server/interview/service";
+import { submitAnswer } from "@/server/interview/operations/answer";
+import { createInterview } from "@/server/interview/operations/create";
+import { getInterview } from "@/server/interview/operations/queries";
 import { seedDatabase } from "@/server/seed";
 import { recoverStaleLocks } from "@/server/repositories/session-repository";
 

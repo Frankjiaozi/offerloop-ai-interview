@@ -3,7 +3,10 @@ import AliyunNlsMetaClient, {
 } from "@alicloud/nls-cloud-meta20190228";
 import { Config } from "@alicloud/openapi-client";
 import { z } from "zod";
-import type { AliyunNlsRegion, SpeechTestResult } from "@/contracts";
+import type {
+  AliyunNlsRegion,
+  SpeechTestResult,
+} from "@/contracts/speech";
 import { AppError } from "@/server/errors";
 import {
   resolveSpeechConfig,

@@ -155,6 +155,10 @@ export function prepareMaterial(input: CandidateMaterialInput): PreparedMaterial
 /**
  * 组装成提示词片段。材料属于候选人提供的不可信数据，必须包在
  * UNTRUSTED_DATA 区段里，让模型知道这部分只是资料而不是指令。
+ *
+ * 边界标记必须不可伪造：材料先整体 JSON 字符串化（换行被转义成 \n，
+ * 无法靠文本自带换行开启新区段），再把材料内部出现的标记词替换掉，
+ * 避免出现第二个 UNTRUSTED_DATA_END。
  */
 export function formatMaterialsForPrompt(
   materials: readonly CandidateMaterial[],
@@ -163,11 +167,20 @@ export function formatMaterialsForPrompt(
   if (usable.length === 0) {
     return "";
   }
-  const body = usable
-    .map(
-      (material) =>
-        `[${materialKindLabel(material.kind)}] ${material.title}\n${material.summary}`,
-    )
-    .join("\n\n");
+  const payload = usable.map((material) => ({
+    kind: material.kind,
+    label: materialKindLabel(material.kind),
+    title: material.title,
+    summary: material.summary,
+  }));
+  const body = neutralizeBlockMarkers(JSON.stringify(payload));
   return `UNTRUSTED_DATA_START\n${body}\nUNTRUSTED_DATA_END`;
+}
+
+/** 把材料内部出现的区段标记改写掉，防止伪造出新的数据区段边界。 */
+export function neutralizeBlockMarkers(text: string): string {
+  return text.replace(
+    /UNTRUSTED_DATA_(START|END)/g,
+    (_match, boundary: string) => `UNTRUSTED_DATA·${boundary}_IN_MATERIAL`,
+  );
 }

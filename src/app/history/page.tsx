@@ -14,7 +14,7 @@ import {
 import { toast } from "sonner";
 import type { InterviewSession } from "@/contracts/interview";
 import { interviewApi } from "@/lib/api/interview";
-import { formatDuration } from "@/lib/utils";
+import { cn, formatDuration } from "@/lib/utils";
 import { AppShell } from "@/components/app-shell";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -34,6 +34,7 @@ function formatDate(value: string) {
 export default function HistoryPage() {
   const [sessions, setSessions] = useState<InterviewSession[]>([]);
   const [filter, setFilter] = useState<FilterValue>("all");
+  const [roleFilter, setRoleFilter] = useState("all");
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -44,12 +45,24 @@ export default function HistoryPage() {
       .finally(() => setLoading(false));
   }, []);
 
+  const roleOptions = useMemo(() => {
+    const roles = new Map<string, string>();
+    for (const session of sessions) {
+      if (!roles.has(session.roleSlug)) {
+        roles.set(session.roleSlug, session.roleName);
+      }
+    }
+    return Array.from(roles, ([value, label]) => ({ value, label }));
+  }, [sessions]);
+
   const filtered = useMemo(
     () =>
-      filter === "all"
-        ? sessions
-        : sessions.filter((session) => session.status === filter),
-    [filter, sessions],
+      sessions.filter(
+        (session) =>
+          (filter === "all" || session.status === filter) &&
+          (roleFilter === "all" || session.roleSlug === roleFilter),
+      ),
+    [filter, roleFilter, sessions],
   );
 
   return (
@@ -74,28 +87,66 @@ export default function HistoryPage() {
           </Button>
         </div>
 
-        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-          <div className="segmented">
-            {[
-              { value: "all" as const, label: "全部" },
-              { value: "in_progress" as const, label: "进行中" },
-              { value: "completed" as const, label: "已完成" },
-            ].map((item) => (
+        <div className="mb-5 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="segmented" role="group" aria-label="按状态筛选">
+              {[
+                { value: "all" as const, label: "全部" },
+                { value: "in_progress" as const, label: "进行中" },
+                { value: "completed" as const, label: "已完成" },
+              ].map((item) => (
+                <button
+                  type="button"
+                  key={item.value}
+                  className={`segment ${filter === item.value ? "active" : ""}`}
+                  onClick={() => setFilter(item.value)}
+                  aria-pressed={filter === item.value}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+            <Badge>
+              <Filter size={12} />
+              {filtered.length} 条记录
+            </Badge>
+          </div>
+          {roleOptions.length > 0 && (
+            <div
+              className="flex flex-wrap items-center gap-2"
+              role="group"
+              aria-label="按岗位筛选"
+            >
+              <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--muted)]">
+                岗位
+              </span>
               <button
                 type="button"
-                key={item.value}
-                className={`segment ${filter === item.value ? "active" : ""}`}
-                onClick={() => setFilter(item.value)}
-                aria-pressed={filter === item.value}
+                className={cn(
+                  "chip cursor-pointer",
+                  roleFilter === "all" && "accent",
+                )}
+                onClick={() => setRoleFilter("all")}
+                aria-pressed={roleFilter === "all"}
               >
-                {item.label}
+                全部岗位
               </button>
-            ))}
-          </div>
-          <Badge>
-            <Filter size={12} />
-            {filtered.length} 条记录
-          </Badge>
+              {roleOptions.map((role) => (
+                <button
+                  type="button"
+                  key={role.value}
+                  className={cn(
+                    "chip cursor-pointer",
+                    roleFilter === role.value && "accent",
+                  )}
+                  onClick={() => setRoleFilter(role.value)}
+                  aria-pressed={roleFilter === role.value}
+                >
+                  {role.label}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
         <section className="panel overflow-hidden">

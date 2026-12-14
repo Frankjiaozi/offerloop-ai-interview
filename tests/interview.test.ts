@@ -1,7 +1,8 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createDatabase } from "@/server/db/client";
 import { submitAnswer } from "@/server/interview/operations/answer";
 import { createInterview } from "@/server/interview/operations/create";
+import { finishInterview } from "@/server/interview/operations/finish";
 import { getInterview } from "@/server/interview/operations/queries";
 import { seedDatabase } from "@/server/seed";
 import { recoverStaleLocks } from "@/server/repositories/session-repository";
@@ -10,12 +11,16 @@ let db: ReturnType<typeof createDatabase>;
 
 beforeEach(() => {
   process.env.LLM_PROVIDER = "mock";
+  // 固定随机种子，消除 chooseQuestions 内部 shuffle 带来的随机抖动，
+  // 使选题结果在每次运行时保持稳定，同时保留选题的完整真实逻辑。
+  vi.spyOn(Math, "random").mockReturnValue(0);
   db = createDatabase(":memory:");
   seedDatabase(db);
 });
 
 afterEach(() => {
   db.close();
+  vi.restoreAllMocks();
 });
 
 describe("多轮面试状态机", () => {
@@ -149,5 +154,42 @@ describe("多轮面试状态机", () => {
         clientMessageId: "f45f8f8a-e6f7-491c-82a3-12bc3abf4be6",
       }),
     ).rejects.toMatchObject({ code: "SESSION_TIME_EXPIRED" });
+  });
+
+  it("不传 materials 的完整面试流程（创建→回答→结束）正常生成报告", async () => {
+    // 模拟旧版本用户：创建请求完全不携带 materials 字段。
+    const session = createInterview(db, {
+      roleSlug: "java-backend",
+      difficulty: "mid",
+      mode: "practice",
+      questionCount: 3,
+      durationMinutes: 20,
+      focusAreas: [],
+    });
+
+    // 会话创建成功，第一道问题来自固定题库（随机种子已固定，选题稳定）。
+    expect(session.currentQuestion).not.toBeNull();
+    expect(session.currentQuestion?.prompt.length).toBeGreaterThan(0);
+    expect(session.questionCount).toBe(3);
+
+    // 提交一条短回答，应触发追问而非直接进入下一题。
+    const answer = await submitAnswer(db, session.id, {
+      content: "因为 ArrayList 底层是动态数组，随机访问很快。",
+      inputMode: "text",
+      clientMessageId: "3f1a9c2e-6d4b-4c7a-9e1f-2b8d0a7c5e46",
+    });
+    expect(answer.usedFollowUp).toBe(true);
+    expect(answer.interviewerMessage.content.length).toBeGreaterThan(0);
+
+    // 结束面试并生成报告（至少一条候选回答，mock 模式下走规则评分）。
+    const report = await finishInterview(db, session.id);
+    expect(report.sessionId).toBe(session.id);
+    expect(report.overallScore).toBeGreaterThanOrEqual(0);
+    expect(report.overallScore).toBeLessThanOrEqual(100);
+    expect(report.questionReviews.length).toBeGreaterThan(0);
+
+    // 会话已进入 completed 状态。
+    const finished = getInterview(db, session.id);
+    expect(finished.status).toBe("completed");
   });
 });

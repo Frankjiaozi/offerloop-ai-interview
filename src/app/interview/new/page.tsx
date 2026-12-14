@@ -7,6 +7,7 @@ import {
   ArrowRight,
   Check,
   Clock3,
+  FileText,
   Gauge,
   Layers3,
   Mic2,
@@ -19,6 +20,8 @@ import { interviewApi } from "@/lib/api/interview";
 import { cn } from "@/lib/utils";
 import { AppShell } from "@/components/app-shell";
 import { RoleIcon } from "@/components/role-icon";
+import { MaterialInputSection } from "@/components/interview/material-input-section";
+import { useMaterialDrafts } from "@/components/interview/use-material-drafts";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
@@ -46,6 +49,7 @@ function SetupContent() {
   const [durationMinutes, setDurationMinutes] = useState(25);
   const [focusAreas, setFocusAreas] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
+  const materialDrafts = useMaterialDrafts();
 
   useEffect(() => {
     interviewApi
@@ -78,6 +82,10 @@ function SetupContent() {
 
   async function startInterview() {
     if (!selectedRole) return;
+    if (materialDrafts.validationMessage) {
+      toast.error(materialDrafts.validationMessage);
+      return;
+    }
     setLoading(true);
     try {
       const session = await interviewApi.createInterview({
@@ -87,6 +95,7 @@ function SetupContent() {
         questionCount,
         durationMinutes,
         focusAreas,
+        materials: materialDrafts.materials,
       });
       router.push(`/interview/${session.id}`);
     } catch (error) {
@@ -316,6 +325,11 @@ function SetupContent() {
           </div>
         </section>
 
+        <MaterialInputSection
+          controller={materialDrafts}
+          disabled={loading}
+        />
+
         <section className="panel-strong mt-5 p-5">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex flex-wrap gap-3">
@@ -331,6 +345,12 @@ function SetupContent() {
                 <Mic2 size={12} />
                 支持语音与文字
               </Badge>
+              {materialDrafts.filledCount > 0 && (
+                <Badge tone="signal">
+                  <FileText size={12} />
+                  {materialDrafts.filledCount} 项材料
+                </Badge>
+              )}
             </div>
             <Button
               onClick={startInterview}

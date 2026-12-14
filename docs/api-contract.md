@@ -58,9 +58,23 @@
   "mode": "practice",
   "questionCount": 5,
   "durationMinutes": 30,
-  "focusAreas": ["性能优化", "React"]
+  "focusAreas": ["性能优化", "React"],
+  "materials": [
+    {
+      "kind": "resume",
+      "title": "我的简历",
+      "content": "负责中后台页面性能优化，首屏耗时下降约 40%。"
+    },
+    {
+      "kind": "jd",
+      "title": "目标岗位 JD",
+      "content": "要求熟悉 React、性能优化与工程化。"
+    }
+  ]
 }
 ```
+
+`materials` 为可选字段，默认空数组，最多 3 条；每条 `kind` 取 `resume` / `jd` / `project` 之一，`title` 为 1～60 字符，`content` 为 1～20000 字符。不传 `materials` 时与未提供材料的行为一致。
 
 返回完整会话，包含 `currentQuestion` 和第一条面试官消息。服务端会按岗位、难度和关注点选题，并保存 RAG 来源 ID。
 

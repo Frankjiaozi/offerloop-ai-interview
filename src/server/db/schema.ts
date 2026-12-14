@@ -95,6 +95,13 @@ export const migrations: readonly Migration[] = [
       `ALTER TABLE interview_sessions ADD COLUMN finishing_started_at TEXT;`,
     ],
   },
+  {
+    version: 3,
+    name: "session_candidate_materials",
+    statements: [
+      `ALTER TABLE interview_sessions ADD COLUMN materials_json TEXT NOT NULL DEFAULT '[]';`,
+    ],
+  },
 ];
 
 export const LATEST_SCHEMA_VERSION = Math.max(

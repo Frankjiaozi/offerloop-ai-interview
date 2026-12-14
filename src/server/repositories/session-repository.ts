@@ -7,6 +7,7 @@ import type { AppDatabase } from "@/server/db/client";
 import { parseJson } from "@/server/db/helpers";
 import {
   InterviewPlanSchema,
+  StoredMaterialsSchema,
   type InterviewPlan,
   type StoredSession,
 } from "@/server/interview/types";
@@ -34,6 +35,7 @@ interface SessionRow {
   processing_claimed_at: string | null;
   finishing_token: string | null;
   finishing_started_at: string | null;
+  materials_json: string;
 }
 
 interface MessageRow {
@@ -66,6 +68,7 @@ function mapSession(row: SessionRow): StoredSession {
     elapsedSeconds: row.elapsed_seconds,
     overallScore: row.overall_score,
     plan: parseJson(row.plan_json, InterviewPlanSchema),
+    materials: parseJson(row.materials_json, StoredMaterialsSchema),
     startedAt: row.started_at,
     completedAt: row.completed_at,
     version: row.version,
@@ -124,8 +127,8 @@ export function createSessionRecord(
       question_count, current_question_index, duration_minutes,
       elapsed_seconds, overall_score, plan_json, started_at, completed_at,
       version, processing_client_message_id, processing_claimed_at,
-      finishing_token, finishing_started_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      finishing_token, finishing_started_at, materials_json
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `).run(
     session.id,
     session.roleId,
@@ -147,6 +150,7 @@ export function createSessionRecord(
     session.processingClaimedAt,
     session.finishingToken,
     session.finishingStartedAt,
+    JSON.stringify(session.materials ?? []),
   );
 }
 

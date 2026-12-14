@@ -192,4 +192,59 @@ describe("多轮面试状态机", () => {
     const finished = getInterview(db, session.id);
     expect(finished.status).toBe("completed");
   });
+
+  it("创建面试传入一条材料时，materials 落库且 summary 非空、字段保留", () => {
+    const session = createInterview(db, {
+      roleSlug: "java-backend",
+      difficulty: "mid",
+      mode: "practice",
+      questionCount: 3,
+      durationMinutes: 20,
+      focusAreas: [],
+      materials: [
+        {
+          kind: "resume",
+          title: "我的简历",
+          content: "三年 Java 后端开发经验，负责订单系统的重构与性能优化。",
+        },
+      ],
+    });
+
+    // 公开响应不含 materials，直接查库确认持久化结果。
+    const row = db
+      .prepare("SELECT materials_json FROM interview_sessions WHERE id = ?")
+      .get(session.id) as { materials_json: string };
+    const materials = JSON.parse(row.materials_json) as Array<{
+      id: string;
+      kind: string;
+      title: string;
+      content: string;
+      summary?: string;
+    }>;
+
+    // 材料已被持久化，且 summary 由 prepareMaterial 生成（非空）。
+    expect(materials).toHaveLength(1);
+    expect(materials[0].kind).toBe("resume");
+    expect(materials[0].title).toBe("我的简历");
+    expect(materials[0].content).toContain("Java 后端开发经验");
+    expect(typeof materials[0].summary === "string" && materials[0].summary.length > 0).toBe(
+      true,
+    );
+  });
+
+  it("创建面试不传 materials 时，落库为空数组", () => {
+    const session = createInterview(db, {
+      roleSlug: "java-backend",
+      difficulty: "mid",
+      mode: "practice",
+      questionCount: 3,
+      durationMinutes: 20,
+      focusAreas: [],
+    });
+
+    const row = db
+      .prepare("SELECT materials_json FROM interview_sessions WHERE id = ?")
+      .get(session.id) as { materials_json: string };
+    expect(JSON.parse(row.materials_json)).toEqual([]);
+  });
 });

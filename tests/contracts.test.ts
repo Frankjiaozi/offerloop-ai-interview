@@ -22,7 +22,86 @@ describe("API 契约", () => {
       questionCount: 5,
       durationMinutes: 30,
       focusAreas: [],
+      materials: [],
     });
+  });
+
+  it("创建面试请求不传 materials 时默认空数组", () => {
+    const parsed = CreateInterviewRequestSchema.parse({
+      roleSlug: "java-backend",
+      difficulty: "mid",
+      mode: "practice",
+    });
+
+    expect(parsed.materials).toEqual([]);
+  });
+
+  it("创建面试请求接受 1～3 条合法候选人材料", () => {
+    const validMaterials = [
+      {
+        kind: "resume" as const,
+        title: "我的简历",
+        content: "负责订单模块与缓存优化。",
+      },
+      {
+        kind: "jd" as const,
+        title: "目标岗位 JD",
+        content: "要求熟悉 Java 并发与分布式系统。",
+      },
+      {
+        kind: "project" as const,
+        title: "电商秒杀项目",
+        content: "基于消息队列削峰，QPS 提升 3 倍。",
+      },
+    ];
+
+    const parsed = CreateInterviewRequestSchema.parse({
+      roleSlug: "java-backend",
+      materials: validMaterials,
+    });
+
+    expect(parsed.materials).toHaveLength(3);
+    expect(parsed.materials[0].kind).toBe("resume");
+  });
+
+  it("创建面试请求拒绝材料条数超限、title 超长或 content 越界", () => {
+    const validMaterial = {
+      kind: "resume" as const,
+      title: "我的简历",
+      content: "负责订单模块与缓存优化。",
+    };
+
+    // 超过 3 条
+    expect(() =>
+      CreateInterviewRequestSchema.parse({
+        roleSlug: "java-backend",
+        materials: [validMaterial, validMaterial, validMaterial, validMaterial],
+      }),
+    ).toThrow();
+
+    // title 超过 60 字符
+    expect(() =>
+      CreateInterviewRequestSchema.parse({
+        roleSlug: "java-backend",
+        materials: [{ ...validMaterial, title: "很".repeat(61) }],
+      }),
+    ).toThrow();
+
+    // content 为空（trim 后不足 1 字符）
+    expect(() =>
+      CreateInterviewRequestSchema.parse({
+        roleSlug: "java-backend",
+        materials: [{ ...validMaterial, content: "   " }],
+      }),
+    ).toThrow();
+
+    // content 超过 20000 字符
+    expect(() =>
+      CreateInterviewRequestSchema.parse({
+        roleSlug: "java-backend",
+        materials: [{ ...validMaterial, content: "很".repeat(20001) }],
+      }),
+    ).toThrow();
   });
 
   it("拒绝过短或空白回答", () => {

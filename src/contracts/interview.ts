@@ -6,6 +6,7 @@ import {
   IsoDateTimeSchema,
   SessionStatusSchema,
 } from "./common";
+import { CandidateMaterialsSchema } from "./knowledge";
 import { QuestionSchema } from "./role";
 
 export const InterviewMessageSchema = z.object({
@@ -52,6 +53,7 @@ export const CreateInterviewRequestSchema = z.object({
   questionCount: z.number().int().min(3).max(10).default(5),
   durationMinutes: z.number().int().min(5).max(60).default(30),
   focusAreas: z.array(z.string()).max(5).default([]),
+  materials: CandidateMaterialsSchema,
 });
 export type CreateInterviewRequest = z.input<
   typeof CreateInterviewRequestSchema

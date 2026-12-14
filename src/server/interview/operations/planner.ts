@@ -24,6 +24,7 @@ export function normalizeCreateRequest(input: CreateInterviewRequest) {
     questionCount: input.questionCount ?? 5,
     durationMinutes: input.durationMinutes ?? 30,
     focusAreas: input.focusAreas ?? [],
+    materials: input.materials ?? [],
   } as const;
 }
 

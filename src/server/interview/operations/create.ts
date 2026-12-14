@@ -3,6 +3,7 @@ import type { CreateInterviewRequest } from "@/contracts/interview";
 import type { AppDatabase } from "@/server/db/client";
 import { transaction } from "@/server/db/helpers";
 import { AppError } from "@/server/errors";
+import { prepareMaterial } from "@/server/rag/materials";
 import { retrieveKnowledge } from "@/server/rag/retriever";
 import { listQuestionsForRole } from "@/server/repositories/question-repository";
 import { findRoleBySlug } from "@/server/repositories/role-repository";
@@ -11,7 +12,7 @@ import {
   insertMessage,
   listMessages,
 } from "@/server/repositories/session-repository";
-import type { InterviewPlan, StoredSession } from "../types";
+import type { InterviewPlan, StoredMaterials, StoredSession } from "../types";
 import { openingMessage, toPublicSession } from "./mappers";
 import {
   chooseQuestions,
@@ -48,6 +49,24 @@ export function createInterview(
     };
   });
   const now = new Date().toISOString();
+
+  // 候选人材料：只有用户提交了材料才处理，空数组时完全跳过，保持旧流程零副作用。
+  // prepareMaterial 只接收「单条」输入且为同步纯函数，必须逐条调用（不能传数组、不需要 await），
+  // 由它生成 summary；直接存原始材料会导致 summary 为空，coach 会静默丢弃材料。
+  const materials: StoredMaterials =
+    request.materials.length > 0
+      ? request.materials.map((input) => {
+          const prepared = prepareMaterial(input);
+          return {
+            id: randomUUID(),
+            kind: prepared.kind,
+            title: prepared.title,
+            content: prepared.content,
+            summary: prepared.summary,
+          };
+        })
+      : [];
+
   const stored: StoredSession = {
     id: randomUUID(),
     roleId: role.id,
@@ -67,6 +86,7 @@ export function createInterview(
     elapsedSeconds: 0,
     overallScore: null,
     plan,
+    materials,
     startedAt: now,
     completedAt: null,
     version: 0,

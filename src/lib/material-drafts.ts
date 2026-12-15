@@ -41,7 +41,7 @@ export const MATERIAL_DRAFT_DEFINITIONS: Record<
   },
   jd: {
     label: "目标 JD",
-    description: "系统会结合岗位要求调整关注点、追问和岗位匹配度。",
+    description: "系统会结合岗位要求和你填写的 JD，调整追问重点和岗位匹配度评分。",
     titlePlaceholder: "例如：某公司 Java 后端校招 JD",
     contentPlaceholder:
       "粘贴目标岗位的职责、任职要求、技术栈和加分项。",

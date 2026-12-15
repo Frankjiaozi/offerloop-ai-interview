@@ -55,7 +55,7 @@ export function MaterialInputSection({
             <span className="chip accent">可选</span>
           </div>
           <p>
-            系统会结合岗位公共知识和你填写的材料生成追问与评分。材料只保存在当前浏览器。
+            系统会结合岗位公共知识和你填写的材料生成追问与评分。填写时草稿仅保存在当前浏览器，创建面试后会随本场面试保存。
           </p>
         </div>
         <div className="material-panel-actions">

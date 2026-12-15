@@ -7,7 +7,7 @@
 >
 > 对应需求：产品需求文档第四节 #4「简历、JD 与 RAG 个性化」，主责 C，协作 A、B。
 >
-> 状态（2026-12-15）：本文已按 PR #12 审核意见更新，与 `main`（217aacb）的实际实现对齐。
+> 状态（2026-12-15）：本文已按 PR #12 审核意见更新，并同步 B-3（PR #15）/ B-4（PR #16）合并结果，与 `main`（9b4c214）的实际实现对齐。
 
 ---
 
@@ -116,8 +116,10 @@
 - [x] `CreateInterviewRequest` 增加可选 `materials` 字段：PR #5 已合并
 - [x] 服务端校验上限（content ≤ 20000、数组最多 3 条）：契约中已实施
 - [x] 创建时 `create.ts` 逐条调用 `prepareMaterial`、生成 `id`、写入 `summary`：PR #9 已合并
-- [ ] `answer.ts` 读取 `session.materials` 传给 `coach`：**未完成（B-3）**
-- [ ] `finish.ts` 读取 `session.materials` 传给 `evaluateInterview`：**未完成（B-4）**
+- [x] `answer.ts` 读取 `session.materials` 传给 `coach`：**已完成（B-3，PR #15）**
+- [x] `finish.ts` 读取 `session.materials` 传给 `evaluateInterview`：**已完成（B-3，PR #15）**
+- [x] 读取层 `normalizeStoredMaterials` 归一历史 summary：**已完成（B-3，PR #15）**
+- [x] 透传 / 无材料回归 mock 单测：**已完成（B-4，PR #16）**
 
 ### A 侧
 
@@ -134,7 +136,9 @@
 ### 明确的未实现 / 后续计划
 
 - [ ] "原文按当前问题检索"：当前只注入摘要，未做按题检索材料的实现；如需实现走新需求确认
-- [ ] 端到端验证：等 B-3 / B-4 合并后执行（追问引用项目、报告显示材料来源）
+- [x] 服务端端到端验证（C）：创建带材料面试 → 材料落库（summary 非空）→ 报告逐题出现 `type: "material"` 来源；无材料回归通过。记录见 `.tools/e2e-materials-record.md`，实测会话 `b5ff7bea-73bb-498d-9fd9-9100ea82c649`
+- [ ] 页面级带材料 E2E（D 主责）：在浏览器里填写材料 → 完成面试 → 报告页看到材料来源条目，完成后勾选
+- [ ] 真实模型下追问引用项目 / JD 关键词（可选，需配置 API Key）
 
 ## 十、确认记录
 
@@ -144,7 +148,8 @@
 | 2026-12-14 | B（zihen-wang） | 存储采用 `interview_sessions.materials_json` + v3 迁移 | PR #7 |
 | 2026-12-14 | A | 输入区、localStorage、清空材料 | PR #11 |
 | 2026-12-15 | Frankjiaozi | 文档需与实现对齐（存储方式、OpenAPI 生成方式、注入路径） | PR #12 审核意见，已修订 |
+| 2026-12-15 | B（zihen-wang） | 追问 / 评分透传材料，读取层归一 summary，补 mock 单测 | PR #15（B-3）、PR #16（B-4） |
 
 ---
 
-> 本文档与设计说明一起，作为需求 #4 的协作依据。已按"契约 → 存储 → 注入 → UI → 报告"的顺序完成主体实现，剩余 B-3 / B-4 两处接线与端到端验证。
+> 本文档与设计说明一起，作为需求 #4 的协作依据。主体实现与两处透传均已合并（PR #15 / #16），服务端端到端验证已通过；剩余 D 的页面级 E2E 证据与真实模型追问验证（可选）。

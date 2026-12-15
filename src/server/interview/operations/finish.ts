@@ -101,6 +101,7 @@ export async function finishInterview(db: AppDatabase, sessionId: string) {
         answeredQuestions,
         totalQuestions: session.questionCount,
       },
+      materials: session.materials,
     });
     const completedAt = new Date().toISOString();
     const elapsedSeconds = Math.max(

@@ -221,6 +221,7 @@ export async function submitAnswer(
       answer: answerContent,
       nextQuestion,
       snippets,
+      materials: activeSession.materials,
     });
   } catch (error) {
     releaseAnswerProcessing(db, {

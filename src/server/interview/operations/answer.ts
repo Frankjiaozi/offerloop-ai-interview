@@ -4,7 +4,6 @@ import type {
   SubmitAnswerResponse,
 } from "@/contracts/interview";
 import type { Question } from "@/contracts/role";
-import type { CandidateMaterial } from "@/contracts/knowledge";
 import { generateInterviewerReply } from "@/server/ai/coach";
 import type { AppDatabase } from "@/server/db/client";
 import { transaction } from "@/server/db/helpers";
@@ -222,7 +221,7 @@ export async function submitAnswer(
       answer: answerContent,
       nextQuestion,
       snippets,
-      materials: activeSession.materials as CandidateMaterial[] | undefined,
+      materials: activeSession.materials,
     });
   } catch (error) {
     releaseAnswerProcessing(db, {

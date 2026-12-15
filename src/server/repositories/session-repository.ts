@@ -8,6 +8,7 @@ import { parseJson } from "@/server/db/helpers";
 import {
   InterviewPlanSchema,
   StoredMaterialsSchema,
+  normalizeStoredMaterials,
   type InterviewPlan,
   type StoredSession,
 } from "@/server/interview/types";
@@ -68,7 +69,9 @@ function mapSession(row: SessionRow): StoredSession {
     elapsedSeconds: row.elapsed_seconds,
     overallScore: row.overall_score,
     plan: parseJson(row.plan_json, InterviewPlanSchema),
-    materials: parseJson(row.materials_json, StoredMaterialsSchema),
+    materials: normalizeStoredMaterials(
+      parseJson(row.materials_json, StoredMaterialsSchema),
+    ),
     startedAt: row.started_at,
     completedAt: row.completed_at,
     version: row.version,

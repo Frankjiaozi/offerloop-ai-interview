@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import type { CandidateMaterial } from "@/contracts/knowledge";
 import { evaluateInterview } from "@/server/ai/evaluator";
 import type { AppDatabase } from "@/server/db/client";
 import { transaction } from "@/server/db/helpers";
@@ -101,6 +102,7 @@ export async function finishInterview(db: AppDatabase, sessionId: string) {
         answeredQuestions,
         totalQuestions: session.questionCount,
       },
+      materials: session.materials as CandidateMaterial[] | undefined,
     });
     const completedAt = new Date().toISOString();
     const elapsedSeconds = Math.max(

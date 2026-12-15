@@ -3,9 +3,11 @@
 > 配套文档：[简历 / JD 个性化：设计说明](./materials-personalization-design.md)
 >
 > 用途：四个人并行开发时，先在这些点上达成一致，避免各写各的最后返工。
-> 标注 ★ 的条目**不先定就会返工**，必须在动代码前确认。
+> 标注 ★ 的条目**不先定就会返工**。
 >
 > 对应需求：产品需求文档第四节 #4「简历、JD 与 RAG 个性化」，主责 C，协作 A、B。
+>
+> 状态（2026-12-15）：本文已按 PR #12 审核意见更新，与 `main`（217aacb）的实际实现对齐。
 
 ---
 
@@ -13,27 +15,28 @@
 
 | 项 | 标准 | 为什么 | 拍板 |
 | --- | --- | --- | --- |
-| ★ 材料结构 | `{ kind, title, content, summary }` | 三方共用的唯一数据形状 | B 确认 |
+| ★ 请求输入 | `{ kind, title, content }`（不含 `summary`） | 前端提交的最小结构 | B 确认（PR #5） |
+| ★ 落库结构 | `{ id, kind, title, content, summary }` | `id` 与 `summary` 都由服务端生成 | B 确认（PR #7 #9） |
 | ★ `kind` 取值 | `"resume"` / `"jd"` / `"project"`（小写英文） | 存库、传参、显示都依赖它 | C 提议，B 确认 |
 | ★ 命名风格 | TypeScript 用 camelCase，数据库列用 snake_case | 与项目现有代码一致 | 沿用现状 |
-| ★ 字段可选性 | `materials?` 整体可选；不传或空数组 = 不做个性化 | 保证新旧调用共存 | B |
-| 内容上限 | `content` ≤ 20000 字符，`summary` ≤ 200 字符 | 防请求过大、防提示词爆炸 | C 已定，B 认可 |
-| 切分上限 | 单份材料 ≤ 20 小节，每小节 ≤ 1200 字符 | 控制注入量 | C |
-| 材料数量 | 三类各 1 份，最多 3 份 | 简化 UI 与存储 | B |
-| ID 生成 | 由后端生成（`randomUUID`） | 前端传入的 ID 不可信 | B |
+| ★ 字段可选性 | `materials?` 整体可选；不传或空数组 = 不做个性化 | 保证新旧调用共存 | B（PR #5） |
+| 内容上限 | `content` ≤ 20000 字符，`summary` ≤ 200 字符 | 防请求过大、防提示词爆炸 | 契约中已实施 |
+| 切分上限 | 单份材料 ≤ 20 小节，每小节 ≤ 1200 字符（仅内存结构，不入库） | 控制注入量 | C（`materials.ts`） |
+| 材料数量 | 同一场面试最多 3 条（数组 `max 3`） | 简化 UI 与存储 | 契约中已实施 |
+| ID 生成 | 由后端在 `create.ts` 中生成（`randomUUID`） | 前端传入的 ID 不可信 | B（PR #9） |
 | 时间格式 | ISO 8601 字符串（与现有 `created_at` 一致） | 与既有表一致 | 沿用现状 |
-| 存储方式 | 单独关联表 `interview_materials`，随会话级联删除 | 避免大字段拖慢读会话 | B |
+| 存储方式 | **`interview_sessions.materials_json`**（`TEXT NOT NULL DEFAULT '[]'`，迁移 v3） | 随会话行一起保存/删除；**不单独建表、无外键级联** | B（PR #7） |
 
 ## 二、接口约定
 
 | 项 | 标准 | 拍板 |
 | --- | --- | --- |
-| ★ 创建接口 | `POST /api/interviews` 新增可选 `materials` 数组 | B |
+| ★ 创建接口 | `POST /api/interviews` 新增可选 `materials` 数组 | B（PR #5） |
 | ★ 响应兼容 | 不修改任何现有字段，只做新增 | B |
 | 校验失败 | 统一返回 `422 VALIDATION_ERROR`，附可读中文消息 | B |
 | 超限处理 | 复用现有错误体系，不新造 HTTP 状态码 | B |
-| 接口文档 | 同步更新 `src/server/openapi/paths/interviews.ts`，字段标为可选 | B |
-| 前端调用 | `src/lib/api/interview.ts` 的创建请求同步带上 `materials` | A |
+| 接口文档 | OpenAPI 由 Zod 契约自动生成（`src/server/openapi/document.ts`），无需手工改 `paths/interviews.ts`；`docs/api-contract.md` 示例已随 PR #5 更新 | B |
+| 前端调用 | `src/app/interview/new/page.tsx` 创建请求带上 `materials` | A（PR #11） |
 
 ## 三、提示词与安全
 
@@ -41,21 +44,21 @@
 | --- | --- | --- |
 | ★ 不可信数据包裹 | 材料一律包在 `UNTRUSTED_DATA_START` / `UNTRUSTED_DATA_END` 之间 | 防止"简历里写指令"被执行 |
 | ★ 材料不能改规则 | 系统提示固定，材料只作为资料 | 需求文档明确要求 |
-| 注入路径 | 摘要进整体提示词，原文按当前问题检索 | 控制 token 消耗 |
-| 防护测试 | 任何依赖模型的改动都必须带一条注入用例 | 答辩硬证据 |
-| 空材料行为 | 与改造前完全一致（需回归测试覆盖） | 不破坏已有功能 |
+| 注入路径 | `formatMaterialsForPrompt` 把材料摘要整体做 JSON 序列化并转义边界标记后，注入追问与评分提示词；**未实现**"原文按当前问题检索"（见第九节待确认） | 控制 token 消耗、防止伪造区段 |
+| 防护测试 | 任何依赖模型的改动都必须带一条注入用例（含伪造 `UNTRUSTED_DATA_END` 的场景） | 答辩硬证据 |
+| 空材料行为 | 与改造前完全一致（回归测试覆盖） | 不破坏已有功能 |
 
 ## 四、前端约定
 
 | 项 | 标准 | 拍板 |
 | --- | --- | --- |
-| ★ 输入区位置 | `/interview/new` 表单内新增区块，不另开页面 | A |
-| 字数提示 | 与后端上限一致（20000），超出时前端先拦截 | A |
-| 本地缓存 | `localStorage` 的 key 用 `offerloop:interview-material-drafts:v1` | A |
-| 缓存内容 | 只存材料文本，不存任何面试数据 | A |
-| 清空入口 | 必须提供显式的"清空材料"按钮 | A |
-| 移动端 | 输入区在手机上默认折叠，展开后可编辑 | A |
-| 报告来源样式 | 沿用现有标签体系，前面加"简历 / JD"前缀 | A 评审 |
+| ★ 输入区位置 | `/interview/new` 表单内新增区块，不另开页面 | A（PR #11） |
+| 字数提示 | 与后端上限一致（标题 60 / 正文 20000），超出时前端先拦截 | A |
+| 本地缓存 | `localStorage` 的 key 用 `offerloop:interview-material-drafts:v1` | A（PR #11） |
+| 缓存内容 | 只存材料草稿文本，不存任何面试数据 | A |
+| 清空入口 | 提供显式的"清空材料"按钮（带确认） | A |
+| 移动端 | 三列网格收为单列，可用 | A |
+| 报告来源样式 | 报告页无需改组件：`sources` 中的 `type: "material"` 条目直接渲染，badge 显示"简历 / 目标岗位 JD"等 | C（PR #8） |
 
 ## 五、测试与验收
 
@@ -91,49 +94,57 @@
 
 ## 八、十条速记（发群用）
 
-1. 字段：`kind / title / content / summary`
+1. 请求输入：`kind / title / content`；落库另有 `id / summary`
 2. `kind` 三种取值：`resume` / `jd` / `project`
 3. `materials` 可选，不传等于原行为
-4. 内容上限 2 万字符、摘要 200 字符
-5. 后端生成 ID，时间用 ISO 8601
-6. 单独关联表 + 级联删除
-7. 材料必须包在 `UNTRUSTED_DATA` 区段
+4. 内容上限 2 万字符、摘要 200 字符、最多 3 条
+5. 后端生成 `id`（`randomUUID`），摘要由 `prepareMaterial` 生成
+6. 存于 `interview_sessions.materials_json`（迁移 v3），不单独建表
+7. 材料必须包在 `UNTRUSTED_DATA` 区段，边界标记不可伪造
 8. 每个 PR 必过：定向 + 全量 + tsc + build
 9. 新参数必须有"不传时不变"的回归用例
 10. 分支 `feat/...`、契约单独 PR、main 不直推
 
 ---
 
-## 九、待确认清单
+## 九、确认清单（截至 2026-12-15）
 
-### 需要 B 回答
+### B 侧
 
-- [ ] 材料字段 `kind / title / content / summary` 是否同意
-- [ ] 表结构用单独关联表 `interview_materials`（级联删除）是否同意
-- [ ] `CreateInterviewRequest` 增加可选 `materials` 字段，是否由你提 PR
-- [ ] 服务端校验上限（2 万字符 / 最多 3 份）是否认可
-- [ ] 材料如何传到追问（由 `answer.ts` 读取并传给 `coach`）是否可行
+- [x] 材料字段 `kind / title / content`：PR #5 已合并
+- [x] 存储方式：实际采用 `interview_sessions.materials_json` 列（迁移 v3，非独立表、无级联删除）：PR #7 已合并
+- [x] `CreateInterviewRequest` 增加可选 `materials` 字段：PR #5 已合并
+- [x] 服务端校验上限（content ≤ 20000、数组最多 3 条）：契约中已实施
+- [x] 创建时 `create.ts` 逐条调用 `prepareMaterial`、生成 `id`、写入 `summary`：PR #9 已合并
+- [ ] `answer.ts` 读取 `session.materials` 传给 `coach`：**未完成（B-3）**
+- [ ] `finish.ts` 读取 `session.materials` 传给 `evaluateInterview`：**未完成（B-4）**
 
-### 需要 A 回答
+### A 侧
 
-- [ ] 输入区放在 `/interview/new` 表单内是否同意
-- [x] `localStorage` key `offerloop:interview-material-drafts:v1` + 显式清空按钮（A 已实现，PR #11）
-- [ ] "输入框可编辑即视为确认"，不设额外确认步骤，是否同意
-- [ ] 输入区与 E2E 主链路的排期
+- [x] 输入区放在 `/interview/new` 表单内：PR #11 已合并
+- [x] `localStorage` key `offerloop:interview-material-drafts:v1` + 显式清空按钮：PR #11 已合并
+- [x] "输入框可编辑即视为确认"，不设额外确认步骤：PR #11 已按此实现
+- [x] 输入区排期：已完成
 
-### 需要共同确认
+### 共同确认
 
-- [ ] 出题边界：主问题仍由题库确定，个性化放在追问与评分（B 已确认）
-- [ ] 答辩口径按第七节统一表述
+- [x] 出题边界：主问题仍由题库确定，个性化放在追问与评分（B 已于 2026-12-13 确认）
+- [x] 答辩口径按第七节统一表述
+
+### 明确的未实现 / 后续计划
+
+- [ ] "原文按当前问题检索"：当前只注入摘要，未做按题检索材料的实现；如需实现走新需求确认
+- [ ] 端到端验证：等 B-3 / B-4 合并后执行（追问引用项目、报告显示材料来源）
 
 ## 十、确认记录
 
 | 日期 | 确认人 | 结论 | 备注 |
 | --- | --- | --- | --- |
 | 2026-12-13 | B（zihen-wang） | 出题边界：题库出主问题 + 追问个性化 | 通过 |
-| | | | |
-| | | | |
+| 2026-12-14 | B（zihen-wang） | 存储采用 `interview_sessions.materials_json` + v3 迁移 | PR #7 |
+| 2026-12-14 | A | 输入区、localStorage、清空材料 | PR #11 |
+| 2026-12-15 | Frankjiaozi | 文档需与实现对齐（存储方式、OpenAPI 生成方式、注入路径） | PR #12 审核意见，已修订 |
 
 ---
 
-> 本文档与设计说明一起，作为需求 #4 的协作依据。确认完成后，按"契约 → 存储 → 注入 → UI → 报告"的顺序拆成 PR 推进。
+> 本文档与设计说明一起，作为需求 #4 的协作依据。已按"契约 → 存储 → 注入 → UI → 报告"的顺序完成主体实现，剩余 B-3 / B-4 两处接线与端到端验证。

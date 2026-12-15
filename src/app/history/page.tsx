@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
+  AlertCircle,
   ArrowRight,
   CalendarDays,
   CheckCircle2,
@@ -10,8 +11,8 @@ import {
   Filter,
   Mic2,
   PlayCircle,
+  RefreshCw,
 } from "lucide-react";
-import { toast } from "sonner";
 import type { InterviewSession } from "@/contracts/interview";
 import { interviewApi } from "@/lib/api/interview";
 import { cn, formatDuration } from "@/lib/utils";
@@ -36,14 +37,31 @@ export default function HistoryPage() {
   const [filter, setFilter] = useState<FilterValue>("all");
   const [roleFilter, setRoleFilter] = useState("all");
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
+  const loadSessions = useCallback(() => {
+    setLoading(true);
+    setError(null);
     interviewApi
       .interviews(50)
       .then(setSessions)
-      .catch((error: Error) => toast.error(error.message))
+      .catch((cause: unknown) => {
+        if (cause instanceof TypeError) {
+          setError("网络异常，请检查网络连接后重试。");
+          return;
+        }
+        setError(
+          cause instanceof Error && cause.message
+            ? cause.message
+            : "加载练习记录失败，请稍后重试",
+        );
+      })
       .finally(() => setLoading(false));
   }, []);
+
+  useEffect(() => {
+    loadSessions();
+  }, [loadSessions]);
 
   const roleOptions = useMemo(() => {
     const roles = new Map<string, string>();
@@ -160,6 +178,20 @@ export default function HistoryPage() {
                 </div>
               </div>
             ))
+          ) : error ? (
+            <div className="empty-state" role="alert">
+              <div>
+                <div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-[var(--danger-soft)] text-[var(--danger)]">
+                  <AlertCircle size={21} />
+                </div>
+                <h3>练习记录加载失败</h3>
+                <p>{error}</p>
+                <Button type="button" onClick={loadSessions} className="mt-5">
+                  <RefreshCw size={16} />
+                  重试
+                </Button>
+              </div>
+            </div>
           ) : filtered.length ? (
             filtered.map((session) => (
               <Link

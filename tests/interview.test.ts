@@ -1,11 +1,118 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { CandidateMaterial } from "@/contracts/knowledge";
+import type { InterviewReport, ReportCompletion } from "@/contracts/report";
 import { createDatabase } from "@/server/db/client";
 import { submitAnswer } from "@/server/interview/operations/answer";
 import { createInterview } from "@/server/interview/operations/create";
 import { finishInterview } from "@/server/interview/operations/finish";
 import { getInterview } from "@/server/interview/operations/queries";
+import {
+  StoredMaterialsSchema,
+  normalizeStoredMaterials,
+} from "@/server/interview/types";
 import { seedDatabase } from "@/server/seed";
 import { recoverStaleLocks } from "@/server/repositories/session-repository";
+
+type CoachInput = { materials?: CandidateMaterial[] };
+type EvaluatorInput = {
+  sessionId: string;
+  roleName: string;
+  completion: ReportCompletion;
+  materials?: CandidateMaterial[];
+};
+
+const aiMock = vi.hoisted(() => ({
+  coachCalls: [] as CoachInput[],
+  evaluatorCalls: [] as EvaluatorInput[],
+  coachHandler: null as null | ((context: CoachInput) => string | Promise<string>),
+  evaluatorHandler: null as
+    | null
+    | ((args: EvaluatorInput) => InterviewReport | Promise<InterviewReport>),
+}));
+
+// 模拟 C 维护的 AI 服务导出：默认透传真实实现（保持原有用例行为不变），
+// 新增用例里通过 handler 注入纯内存 mock，全程离线、不依赖模型密钥。
+vi.mock("@/server/ai/coach", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/server/ai/coach")>();
+  return {
+    ...actual,
+    generateInterviewerReply: async (
+      context: Parameters<typeof actual.generateInterviewerReply>[0],
+    ) => {
+      aiMock.coachCalls.push(context);
+      if (aiMock.coachHandler) {
+        return aiMock.coachHandler(context);
+      }
+      return actual.generateInterviewerReply(context);
+    },
+  };
+});
+
+vi.mock("@/server/ai/evaluator", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/server/ai/evaluator")>();
+  return {
+    ...actual,
+    evaluateInterview: async (
+      args: Parameters<typeof actual.evaluateInterview>[0],
+    ) => {
+      aiMock.evaluatorCalls.push(args);
+      if (aiMock.evaluatorHandler) {
+        return aiMock.evaluatorHandler(args);
+      }
+      return actual.evaluateInterview(args);
+    },
+  };
+});
+
+function buildMockReport(args: EvaluatorInput): InterviewReport {
+  return {
+    id: "mock-report-b4",
+    sessionId: args.sessionId,
+    roleName: args.roleName,
+    overallScore: 80,
+    level: "表现良好",
+    summary: "模拟评分报告：回答结构清晰，岗位知识具备基础深度。",
+    dimensions: [
+      {
+        key: "technical",
+        label: "技术正确性",
+        score: 82,
+        feedback: "模拟反馈：技术要点正确。",
+      },
+      {
+        key: "depth",
+        label: "知识深度",
+        score: 78,
+        feedback: "模拟反馈：可补充底层原理。",
+      },
+      {
+        key: "logic",
+        label: "逻辑严谨性",
+        score: 80,
+        feedback: "模拟反馈：结构较清晰。",
+      },
+      {
+        key: "communication",
+        label: "表达沟通",
+        score: 81,
+        feedback: "模拟反馈：表达简洁。",
+      },
+      {
+        key: "roleFit",
+        label: "岗位匹配度",
+        score: 79,
+        feedback: "模拟反馈：与岗位要求较匹配。",
+      },
+    ],
+    strengths: ["模拟优势：回答切中问题。"],
+    improvements: ["模拟改进：补充量化证据。"],
+    actionPlan: ["模拟计划：复述核心机制。"],
+    questionReviews: [],
+    generatedAt: new Date().toISOString(),
+    provider: "mock",
+    completion: args.completion,
+  };
+}
 
 let db: ReturnType<typeof createDatabase>;
 
@@ -21,6 +128,10 @@ beforeEach(() => {
 afterEach(() => {
   db.close();
   vi.restoreAllMocks();
+  aiMock.coachCalls.length = 0;
+  aiMock.evaluatorCalls.length = 0;
+  aiMock.coachHandler = null;
+  aiMock.evaluatorHandler = null;
 });
 
 describe("多轮面试状态机", () => {
@@ -246,5 +357,124 @@ describe("多轮面试状态机", () => {
       .prepare("SELECT materials_json FROM interview_sessions WHERE id = ?")
       .get(session.id) as { materials_json: string };
     expect(JSON.parse(row.materials_json)).toEqual([]);
+  });
+
+  it("传入材料时落库结构完整，追问与评分均向 C 透传归一后的 materials", async () => {
+    aiMock.coachHandler = () => "模拟追问：请结合项目说明优化后的量化指标？";
+    aiMock.evaluatorHandler = (args) => buildMockReport(args);
+
+    const resumeContent =
+      "三年 Java 后端开发经验，负责订单系统的重构与性能优化。";
+    const session = createInterview(db, {
+      roleSlug: "java-backend",
+      difficulty: "mid",
+      mode: "practice",
+      questionCount: 3,
+      durationMinutes: 20,
+      focusAreas: [],
+      // 前端提交格式：只有 kind / title / content，不含 id、summary。
+      materials: [
+        {
+          kind: "resume",
+          title: "我的简历",
+          content: resumeContent,
+        },
+        {
+          kind: "jd",
+          title: "Java 后端 JD",
+          content: "熟悉 Spring Boot、MySQL 与分布式事务。",
+        },
+      ],
+    });
+
+    // 1. 落库结构完整：服务端生成 id（randomUUID）与 summary（prepareMaterial）。
+    const row = db
+      .prepare("SELECT materials_json FROM interview_sessions WHERE id = ?")
+      .get(session.id) as { materials_json: string };
+    const parsedStored = StoredMaterialsSchema.parse(
+      JSON.parse(row.materials_json),
+    );
+    expect(parsedStored).toHaveLength(2);
+    expect(parsedStored[0]).toMatchObject({
+      kind: "resume",
+      title: "我的简历",
+      content: resumeContent,
+    });
+    expect(parsedStored[1]).toMatchObject({
+      kind: "jd",
+      title: "Java 后端 JD",
+    });
+    for (const material of parsedStored) {
+      expect(material.id.length).toBeGreaterThan(0);
+      expect(typeof material.summary).toBe("string");
+      expect((material.summary ?? "").trim().length).toBeGreaterThan(0);
+    }
+
+    // 读取归一后的会话材料，作为 C 服务入参的比对基准。
+    const normalized = normalizeStoredMaterials(parsedStored);
+
+    // 2. 追问链路：answer.ts 调用 coach 时透传归一后的材料。
+    const answer = await submitAnswer(db, session.id, {
+      content: "因为动态数组随机访问更快。",
+      inputMode: "text",
+      clientMessageId: "b4a1c0de-1111-4222-8333-444455556666",
+    });
+    expect(answer.usedFollowUp).toBe(true);
+    expect(aiMock.coachCalls).toHaveLength(1);
+    expect(aiMock.coachCalls[0].materials).toBeDefined();
+    expect(aiMock.coachCalls[0].materials).toEqual(normalized);
+
+    // 3. 评分链路：finish.ts 调用 evaluator 时同样透传归一后的材料。
+    const report = await finishInterview(db, session.id);
+    expect(report.sessionId).toBe(session.id);
+    expect(report.overallScore).toBe(80);
+    expect(aiMock.evaluatorCalls).toHaveLength(1);
+    expect(aiMock.evaluatorCalls[0].materials).toBeDefined();
+    expect(aiMock.evaluatorCalls[0].materials).toEqual(normalized);
+    expect(getInterview(db, session.id).status).toBe("completed");
+  });
+
+  it("不传材料时完整流程回归：C 收到空材料且生成报告无异常", async () => {
+    aiMock.coachHandler = () => "模拟追问：请补充判断依据与极端情况？";
+    aiMock.evaluatorHandler = (args) => buildMockReport(args);
+
+    const session = createInterview(db, {
+      roleSlug: "java-backend",
+      difficulty: "mid",
+      mode: "practice",
+      questionCount: 3,
+      durationMinutes: 20,
+      focusAreas: [],
+    });
+
+    const row = db
+      .prepare("SELECT materials_json FROM interview_sessions WHERE id = ?")
+      .get(session.id) as { materials_json: string };
+    expect(JSON.parse(row.materials_json)).toEqual([]);
+    expect(session.currentQuestion).not.toBeNull();
+    expect(session.questionCount).toBe(3);
+
+    const answer = await submitAnswer(db, session.id, {
+      content: "因为动态数组随机访问更快。",
+      inputMode: "text",
+      clientMessageId: "b4a1c0de-1111-4222-8333-444455556667",
+    });
+    expect(answer.usedFollowUp).toBe(true);
+    expect(answer.interviewerMessage.content.length).toBeGreaterThan(0);
+    expect(aiMock.coachCalls).toHaveLength(1);
+    expect(aiMock.coachCalls[0].materials).toEqual([]);
+
+    const report = await finishInterview(db, session.id);
+    expect(report.sessionId).toBe(session.id);
+    expect(report.overallScore).toBe(80);
+    expect(report.questionReviews).toEqual([]);
+    expect(aiMock.evaluatorCalls).toHaveLength(1);
+    expect(aiMock.evaluatorCalls[0].materials).toEqual([]);
+
+    const finished = getInterview(db, session.id);
+    expect(finished.status).toBe("completed");
+    expect(
+      finished.messages?.filter((message) => message.role === "candidate"),
+    ).toHaveLength(1);
   });
 });

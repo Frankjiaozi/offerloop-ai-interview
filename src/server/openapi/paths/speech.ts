@@ -26,10 +26,106 @@ export const speechPaths = {
           },
         },
         "403": errorResponse("仅允许本机访问"),
-        "404": errorResponse("面试会话不存在"),
-        "409": errorResponse("面试已结束或正在使用语音会话"),
-        "422": errorResponse("会话参数错误"),
-        "503": errorResponse("语音服务尚未配置"),
+        "404": errorResponse("SESSION_NOT_FOUND：面试会话不存在"),
+        "409": errorResponse(
+          "SESSION_FINISHED：面试已结束；VOICE_SESSION_ACTIVE：该面试已有活跃语音会话",
+        ),
+        "422": errorResponse("VOICE_SESSION_INVALID：会话参数错误"),
+        "503": errorResponse("SPEECH_NOT_CONFIGURED：语音服务尚未配置"),
+      },
+    },
+  },
+  "/api/speech/realtime/sessions/{sessionId}/offer": {
+    parameters: [
+      {
+        name: "sessionId",
+        in: "path",
+        required: true,
+        description: "创建实时语音会话时返回的 sessionId",
+        schema: { type: "string", format: "uuid" },
+      },
+    ],
+    post: {
+      summary: "为有效语音会话代投 SmallWebRTC offer",
+      requestBody: {
+        required: true,
+        content: {
+          "application/json": {
+            schema: {
+              $ref: "#/components/schemas/RealtimeVoiceOfferRequest",
+            },
+          },
+        },
+      },
+      responses: {
+        "200": {
+          description: "网关 SDP answer；不包含网关地址或任何密钥",
+          content: {
+            "application/json": {
+              schema: {
+                $ref: "#/components/schemas/RealtimeVoiceOfferResponse",
+              },
+            },
+          },
+        },
+        "403": errorResponse("SPEECH_LOCAL_ONLY：仅允许本机访问"),
+        "404": errorResponse("VOICE_SESSION_NOT_FOUND：实时语音会话不存在"),
+        "409": errorResponse("SESSION_FINISHED：绑定面试已不在进行中"),
+        "410": errorResponse("VOICE_SESSION_EXPIRED：会话已超过 expiresAt"),
+        "422": errorResponse("VOICE_OFFER_INVALID：SDP offer 结构错误"),
+        "502": errorResponse("VOICE_GATEWAY_UNAVAILABLE：语音网关暂不可用"),
+      },
+    },
+    patch: {
+      summary: "为有效语音会话代投 ICE candidate",
+      requestBody: {
+        required: true,
+        content: {
+          "application/json": {
+            schema: {
+              $ref: "#/components/schemas/RealtimeVoiceIcePatchRequest",
+            },
+          },
+        },
+      },
+      responses: {
+        "200": {
+          description: "ICE candidate 已转发",
+          content: {
+            "application/json": {
+              schema: {
+                $ref: "#/components/schemas/RealtimeVoiceIcePatchResponse",
+              },
+            },
+          },
+        },
+        "403": errorResponse("SPEECH_LOCAL_ONLY：仅允许本机访问"),
+        "404": errorResponse("VOICE_SESSION_NOT_FOUND：实时语音会话不存在"),
+        "409": errorResponse("SESSION_FINISHED：绑定面试已不在进行中"),
+        "410": errorResponse("VOICE_SESSION_EXPIRED：会话已超过 expiresAt"),
+        "422": errorResponse("VOICE_ICE_INVALID：ICE candidate 结构错误"),
+        "502": errorResponse("VOICE_GATEWAY_UNAVAILABLE：语音网关暂不可用"),
+      },
+    },
+  },
+  "/api/speech/realtime/sessions/{sessionId}": {
+    parameters: [
+      {
+        name: "sessionId",
+        in: "path",
+        required: true,
+        description: "要释放的实时语音会话 ID",
+        schema: { type: "string", format: "uuid" },
+      },
+    ],
+    delete: {
+      summary: "显式释放实时语音会话并取消当前播报",
+      responses: {
+        "204": {
+          description: "会话已释放；会话已过期或不存在时同样幂等返回",
+        },
+        "403": errorResponse("SPEECH_LOCAL_ONLY：仅允许本机访问"),
+        "422": errorResponse("VOICE_SESSION_INVALID：sessionId 不是 UUID"),
       },
     },
   },

@@ -179,6 +179,8 @@
 
 ## 实时语音会话
 
+### 创建会话
+
 `POST /api/speech/realtime/sessions`
 
 请求体：
@@ -189,7 +191,7 @@
 }
 ```
 
-成功返回 `201`。会话只允许绑定进行中的面试；同一场面试同时只能存在一个实时语音会话。
+成功返回 `201`。创建时会校验本机访问、面试存在且处于 `in_progress`；同一场面试同一时间只能有一个活跃的实时语音会话。
 
 ```json
 {
@@ -201,9 +203,75 @@
 }
 ```
 
-浏览器只使用同源 `offerUrl` 协商 SmallWebRTC，不直接访问 Python Voice Gateway，也不接触阿里云 AccessKey、AppKey 或 `DASHSCOPE_API_KEY`。网关地址、提供方、模型和语速等运行配置留在服务端。
+`offerUrl` 必须是 `/api/speech/realtime/sessions/{sessionId}/offer`，且其中的 UUID 必须与同一响应里的 `sessionId` 严格一致。`expiresAt` 由服务端设置，最晚不晚于绑定面试的 `deadlineAt`。
 
-服务端运行配置的默认契约为：
+生命周期规则：
+
+1. 会话在 `expiresAt` 到期、页面显式释放、网关连接关闭或绑定面试结束时失效；到期后服务端取消当前 TTS 并关闭实时识别连接。
+2. 同一标签页刷新或短暂断线时，可从 `sessionStorage` 取回原 `sessionId` 与 `offerUrl` 继续请求，不重新创建会话。
+3. 同一面试已有活跃会话时，再次创建返回 `409 VOICE_SESSION_ACTIVE`，响应 `details` 给出已有 `sessionId` 和 `expiresAt`；不会静默复用或自动接管。需要替换时必须先调用释放接口，再创建新会话。
+4. 面试已结束或不在 `in_progress` 时返回 `409 SESSION_FINISHED`，与“已有语音会话”的 `VOICE_SESSION_ACTIVE` 明确区分。
+
+`DELETE /api/speech/realtime/sessions/{sessionId}`
+
+显式释放当前语音会话并取消播报、识别与 WebRTC 连接，返回 `204`。会话已过期或不存在时同样幂等返回 `204`。该接口同样要求本机访问。
+
+### 同源 offer 与 ICE 代理
+
+浏览器只访问同源代理，不直接连接 Python Voice Gateway，也不接触网关地址、AppKey、AccessKey 或 `DASHSCOPE_API_KEY`。网关地址、提供方、模型和语速等运行配置留在服务端。
+
+`POST /api/speech/realtime/sessions/{sessionId}/offer`
+
+提交 SmallWebRTC SDP offer：
+
+```json
+{
+  "sdp": "v=0...",
+  "type": "offer",
+  "pc_id": null,
+  "restart_pc": false
+}
+```
+
+成功返回 `200`，响应只包含 SDP answer 与连接标识：
+
+```json
+{
+  "sdp": "v=0...",
+  "type": "answer",
+  "pc_id": "pc-1"
+}
+```
+
+`PATCH /api/speech/realtime/sessions/{sessionId}/offer`
+
+提交 ICE candidate：
+
+```json
+{
+  "pc_id": "pc-1",
+  "candidates": [
+    {
+      "candidate": "candidate:1 1 udp 1 127.0.0.1 9000 typ host",
+      "sdp_mid": "0",
+      "sdp_mline_index": 0
+    }
+  ]
+}
+```
+
+成功返回 `200`：`{"status":"success"}`。
+
+两个代理方法都必须：
+
+1. 调用与创建接口相同的本机访问控制。
+2. 按 `sessionId` 查找服务端会话，不能使用请求中的其他会话或 interview ID 替换绑定关系。
+3. 校验会话未过期，并再次读取其绑定的 `interviewId`，确认面试仍存在且处于 `in_progress`。
+4. 只在服务端向网关转发请求；响应中不得出现网关地址或密钥。
+
+### 运行配置
+
+服务端默认运行配置为：
 
 | 配置项 | 默认值 | 说明 |
 | --- | --- | --- |
@@ -214,18 +282,24 @@
 | `ttsVoice` | `longanhuan_v3` | 欢脱元气女声 |
 | `sampleRate` | `24000` | PCM 输出采样率 |
 
-`ttsProvider=aliyun` 是显式回退配置，使用 NLS `aiyu`；不是前端可切换的模式。配置或密钥变化只由服务端处理。
+这些配置不通过 API 返回，修改默认配置不构成对外字段变更。音色是否符合面试情境由产品确认；当前默认值为 `longanhuan_v3`。`ttsProvider=aliyun` 是显式回退配置，使用 NLS `aiyu`；不是前端可切换的模式。配置或密钥变化只由服务端处理。
+
+### 实时语音消息
 
 实时语音使用 RTVI 自定义消息。Voice Gateway 在一轮用户回答停止并聚合后向页面发送：
 
 ```json
 {
   "type": "offerloop.user-turn",
-  "turnId": "voice-1",
+  "turnId": "8e4c7eb1-b16f-4d28-a561-c55a03f5a9b2",
   "text": "我会先用唯一键保证幂等，再检查事务边界。",
   "timestamp": "2026-12-16T11:00:00.000Z"
 }
 ```
+
+`timestamp` 是可选的 UTC ISO 8601 时间，必须带时区偏移；Pipecat 当前使用毫秒精度格式，例如 `2026-12-16T11:00:00.000+00:00`。
+
+`turnId` 必须是 UUID。页面直接把它作为 `POST /api/interviews/{id}/answers` 的 `clientMessageId`，重试同一回合必须复用同一个 `turnId`，不再生成新的幂等键。`text` 与回答接口保持一致，trim 后长度为 2～5000 个字符；聚合结果不足 2 个字符时，网关不发送该 `user-turn`。
 
 页面调用正式回答接口保存该文本并获得真实面试官回复，再通过当前 RTVI 连接发送：
 
@@ -233,12 +307,37 @@
 {
   "type": "offerloop.speak",
   "data": {
+    "utteranceId": "5d9f3472-15f1-489f-a2a6-83bb9f243fa8",
+    "replyToTurnId": "8e4c7eb1-b16f-4d28-a561-c55a03f5a9b2",
     "text": "你会怎么处理消费失败后的重试？"
   }
 }
 ```
 
-`turnId` 在单次语音会话中唯一，用于避免重复提交。页面断开、会话过期或面试结束时，服务端取消当前合成并关闭实时识别与语音会话。
+`utteranceId` 是 UUID，标识一次可独立追踪的播报；`replyToTurnId` 对应触发本次回复的用户 `turnId`。开场白没有对应用户回合，因此可以省略 `replyToTurnId`，但始终携带新的 `utteranceId`。
+
+播报顺序与替换规则：
+
+1. 同一 `replyToTurnId` 的连续 `speak` 按收到顺序追加，用于长回复分段；每个分段使用新的 `utteranceId`，单段 `text` 最大 5000 字符，不得静默截断。
+2. 新的用户回合开始、页面发送新的 `replyToTurnId`、用户打断或会话释放时，网关立即取消并丢弃旧回合尚未播放的音频；旧 `replyToTurnId` 的迟到 `speak` 不再播放。
+3. 页面收到新回合后不再为旧回合发送播报；旧请求失败或网络迟到时也不能覆盖新回合。
+4. 会话过期、`DELETE` 或断开时，服务端取消当前识别、心跳与合成任务。
+
+### 错误码
+
+- `403 SPEECH_LOCAL_ONLY`：创建、offer、ICE 和释放接口都只允许本机访问。
+- `404 SESSION_NOT_FOUND`：创建时绑定的面试不存在。
+- `404 VOICE_SESSION_NOT_FOUND`：offer、ICE 使用的 `sessionId` 不存在或已释放。
+- `409 SESSION_FINISHED`：绑定的面试已结束或不在进行中。
+- `409 VOICE_SESSION_ACTIVE`：同一面试已有活跃语音会话，重复创建被拒绝；`details` 返回已有 `sessionId` 和 `expiresAt`。
+- `410 VOICE_SESSION_EXPIRED`：会话已超过 `expiresAt`；前端应释放后重新创建。
+- `422 VOICE_SESSION_INVALID`：sessionId 或会话请求参数非法。
+- `422 VOICE_OFFER_INVALID`：SDP offer 结构或类型非法。
+- `422 VOICE_ICE_INVALID`：ICE candidate 结构非法。
+- `502 VOICE_GATEWAY_UNAVAILABLE`：服务端无法连接或代理到语音网关。
+- `503 SPEECH_NOT_CONFIGURED`：实时语音所需服务端凭证或提供方未配置。
+
+仅开发环境可以设置 `ALLOW_REMOTE_SPEECH=true` 放宽本机限制；公网部署必须另行增加登录鉴权、会话归属校验和限流，不能依赖该开发开关。
 
 ## 已弃用：语音转写
 

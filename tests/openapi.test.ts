@@ -18,6 +18,8 @@ describe("OpenAPI 文档", () => {
       "/api/settings",
       "/api/settings/test",
       "/api/speech/realtime/sessions",
+      "/api/speech/realtime/sessions/{sessionId}/offer",
+      "/api/speech/realtime/sessions/{sessionId}",
       "/api/speech/settings",
       "/api/speech/settings/test",
       "/api/speech/transcribe",
@@ -25,6 +27,11 @@ describe("OpenAPI 文档", () => {
     expect(document.components.schemas.InterviewSession).toBeDefined();
     expect(document.components.schemas.KnowledgeSnippet).toBeDefined();
     expect(document.components.schemas.InterviewReport).toBeDefined();
+    expect(document.components.schemas.RealtimeVoiceOfferRequest).toBeDefined();
+    expect(document.components.schemas.RealtimeVoiceOfferResponse).toBeDefined();
+    expect(
+      document.paths["/api/speech/transcribe"].post.deprecated,
+    ).toBe(true);
     expect(document["x-contract-source"]).toBe("src/contracts/*.ts");
   });
 });

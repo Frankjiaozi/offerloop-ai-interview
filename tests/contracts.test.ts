@@ -5,6 +5,9 @@ import {
 } from "@/contracts/interview";
 import { InterviewReportSchema } from "@/contracts/report";
 import {
+  RealtimeVoiceIcePatchRequestSchema,
+  RealtimeVoiceOfferRequestSchema,
+  RealtimeVoiceOfferResponseSchema,
   RealtimeVoiceSessionRequestSchema,
   RealtimeVoiceSessionSchema,
   RealtimeVoiceSpeakMessageSchema,
@@ -266,46 +269,107 @@ describe("API 契约", () => {
     ).toThrow();
   });
 
-  it("实时语音回合只接受稳定 turnId 和非空文本", () => {
+  it("实时语音回合把 UUID turnId 直接用作回答幂等键", () => {
+    const turnId = "8e4c7eb1-b16f-4d28-a561-c55a03f5a9b2";
     expect(
       RealtimeVoiceUserTurnMessageSchema.parse({
         type: "offerloop.user-turn",
-        turnId: "voice-1",
+        turnId,
         text: "我会先用唯一键保证幂等。",
         timestamp: "2026-12-16T11:00:00.000Z",
       }),
-    ).toMatchObject({ turnId: "voice-1" });
+    ).toMatchObject({ turnId });
     expect(() =>
       RealtimeVoiceUserTurnMessageSchema.parse({
         type: "offerloop.user-turn",
-        turnId: "",
-        text: "",
+        turnId: "voice-1",
+        text: "测试",
       }),
     ).toThrow();
     expect(() =>
       RealtimeVoiceUserTurnMessageSchema.parse({
         type: "offerloop.user-turn",
-        turnId: "voice-2",
+        turnId,
+        text: "啊",
+      }),
+    ).toThrow();
+    expect(() =>
+      RealtimeVoiceUserTurnMessageSchema.parse({
+        type: "offerloop.user-turn",
+        turnId: "5d9f3472-15f1-489f-a2a6-83bb9f243fa8",
         text: "测试",
         timestamp: "not-an-iso-time",
       }),
     ).toThrow();
   });
 
-  it("实时播报命令要求携带面试官回复文本", () => {
+  it("实时播报命令关联用户回合并支持首题无来源回合", () => {
+    const turnId = "8e4c7eb1-b16f-4d28-a561-c55a03f5a9b2";
     expect(
       RealtimeVoiceSpeakMessageSchema.parse({
         type: "offerloop.speak",
-        data: { text: "下一题，请解释缓存击穿。" },
+        data: {
+          utteranceId: "5d9f3472-15f1-489f-a2a6-83bb9f243fa8",
+          replyToTurnId: turnId,
+          text: "下一题，请解释缓存击穿。",
+        },
       }),
     ).toMatchObject({
       type: "offerloop.speak",
-      data: { text: "下一题，请解释缓存击穿。" },
+      data: { replyToTurnId: turnId },
     });
+    expect(
+      RealtimeVoiceSpeakMessageSchema.parse({
+        type: "offerloop.speak",
+        data: {
+          utteranceId: "43c5932d-d9e0-4b5c-b66a-f25edc593690",
+          text: "这是开场问题。",
+        },
+      }),
+    ).toMatchObject({ data: { text: "这是开场问题。" } });
     expect(() =>
       RealtimeVoiceSpeakMessageSchema.parse({
         type: "offerloop.speak",
-        data: { text: "   " },
+        data: {
+          utteranceId: "not-a-uuid",
+          text: "   ",
+        },
+      }),
+    ).toThrow();
+  });
+
+  it("SmallWebRTC offer、answer 与 ICE 补偿载荷可验证", () => {
+    expect(
+      RealtimeVoiceOfferRequestSchema.parse({
+        sdp: "v=0\r\n",
+        type: "offer",
+        pc_id: null,
+        restart_pc: false,
+      }),
+    ).toMatchObject({ type: "offer", pc_id: null });
+    expect(
+      RealtimeVoiceOfferResponseSchema.parse({
+        sdp: "v=0\r\n",
+        type: "answer",
+        pc_id: "pc-1",
+      }),
+    ).toMatchObject({ type: "answer", pc_id: "pc-1" });
+    expect(
+      RealtimeVoiceIcePatchRequestSchema.parse({
+        pc_id: "pc-1",
+        candidates: [
+          {
+            candidate: "candidate:1 1 udp 1 127.0.0.1 9000 typ host",
+            sdp_mid: "0",
+            sdp_mline_index: 0,
+          },
+        ],
+      }),
+    ).toMatchObject({ pc_id: "pc-1" });
+    expect(() =>
+      RealtimeVoiceOfferRequestSchema.parse({
+        sdp: "",
+        type: "answer",
       }),
     ).toThrow();
   });

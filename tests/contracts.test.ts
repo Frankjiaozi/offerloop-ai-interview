@@ -5,6 +5,10 @@ import {
 } from "@/contracts/interview";
 import { InterviewReportSchema } from "@/contracts/report";
 import {
+  RealtimeVoiceSessionRequestSchema,
+  RealtimeVoiceSessionSchema,
+  RealtimeVoiceSpeakMessageSchema,
+  RealtimeVoiceUserTurnMessageSchema,
   SpeechSettingsSchema,
   SpeechTranscriptionSchema,
   UpdateSpeechSettingsSchema,
@@ -222,6 +226,65 @@ describe("API 契约", () => {
         provider: "aliyun",
         durationMs: 1200,
         taskId: null,
+      }),
+    ).toThrow();
+  });
+
+  it("实时语音会话绑定面试并限制为同源 offer 地址", () => {
+    const interviewId = "2f3cb13c-8fc4-41e2-8f16-3e1d420e1c06";
+    expect(
+      RealtimeVoiceSessionRequestSchema.parse({ interviewId }),
+    ).toEqual({ interviewId });
+
+    const session = RealtimeVoiceSessionSchema.parse({
+      sessionId: "8e4c7eb1-b16f-4d28-a561-c55a03f5a9b2",
+      interviewId,
+      transport: "small-webrtc",
+      offerUrl:
+        "/api/speech/realtime/sessions/8e4c7eb1-b16f-4d28-a561-c55a03f5a9b2/offer",
+      expiresAt: "2026-12-16T12:00:00.000Z",
+    });
+    expect(session.transport).toBe("small-webrtc");
+    expect(() =>
+      RealtimeVoiceSessionSchema.parse({
+        ...session,
+        offerUrl: "https://external.example/api/offer",
+      }),
+    ).toThrow();
+  });
+
+  it("实时语音回合只接受稳定 turnId 和非空文本", () => {
+    expect(
+      RealtimeVoiceUserTurnMessageSchema.parse({
+        type: "offerloop.user-turn",
+        turnId: "voice-1",
+        text: "我会先用唯一键保证幂等。",
+        timestamp: "2026-12-16T11:00:00.000Z",
+      }),
+    ).toMatchObject({ turnId: "voice-1" });
+    expect(() =>
+      RealtimeVoiceUserTurnMessageSchema.parse({
+        type: "offerloop.user-turn",
+        turnId: "",
+        text: "",
+      }),
+    ).toThrow();
+  });
+
+  it("实时播报命令要求携带面试官回复文本", () => {
+    expect(
+      RealtimeVoiceSpeakMessageSchema.parse({
+        type: "offerloop.speak",
+        data: { text: "下一题，请解释缓存击穿。" },
+      }),
+    ).toMatchObject({
+      type: "offerloop.speak",
+      data: { text: "下一题，请解释缓存击穿。" },
+    });
+    expect(() =>
+      RealtimeVoiceSpeakMessageSchema.parse({
+        type: "offerloop.speak",
+        data: { text: "   " },
       }),
     ).toThrow();
   });

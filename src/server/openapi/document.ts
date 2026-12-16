@@ -16,6 +16,10 @@ import {
   UpdateProviderSettingsSchema,
 } from "@/contracts/settings";
 import {
+  RealtimeVoiceSessionRequestSchema,
+  RealtimeVoiceSessionSchema,
+  RealtimeVoiceSpeakMessageSchema,
+  RealtimeVoiceUserTurnMessageSchema,
   SaveSpeechSettingsResponseSchema,
   SpeechSettingsSchema,
   SpeechTestResultSchema,
@@ -80,6 +84,22 @@ export function buildOpenApiDocument() {
         UpdateSpeechSettings: toSchema(UpdateSpeechSettingsSchema, "input"),
         SpeechTestResult: toSchema(SpeechTestResultSchema, "output"),
         SpeechTranscription: toSchema(SpeechTranscriptionSchema, "output"),
+        RealtimeVoiceSessionRequest: toSchema(
+          RealtimeVoiceSessionRequestSchema,
+          "input",
+        ),
+        RealtimeVoiceSession: toSchema(
+          RealtimeVoiceSessionSchema,
+          "output",
+        ),
+        RealtimeVoiceUserTurnMessage: toSchema(
+          RealtimeVoiceUserTurnMessageSchema,
+          "output",
+        ),
+        RealtimeVoiceSpeakMessage: toSchema(
+          RealtimeVoiceSpeakMessageSchema,
+          "input",
+        ),
         SaveSpeechSettingsResponse: toSchema(
           SaveSpeechSettingsResponseSchema,
           "output",

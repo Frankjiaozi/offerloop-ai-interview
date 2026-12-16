@@ -177,9 +177,74 @@
 
 请求体同 `PUT`。服务端获取 Token，并使用阿里云官方示例音频执行一次真实一句话识别。返回 `ok`、端到端耗时和可操作错误；测试不会保存配置。
 
-## 语音转写
+## 实时语音会话
+
+`POST /api/speech/realtime/sessions`
+
+请求体：
+
+```json
+{
+  "interviewId": "2f3cb13c-8fc4-41e2-8f16-3e1d420e1c06"
+}
+```
+
+成功返回 `201`。会话只允许绑定进行中的面试；同一场面试同时只能存在一个实时语音会话。
+
+```json
+{
+  "sessionId": "8e4c7eb1-b16f-4d28-a561-c55a03f5a9b2",
+  "interviewId": "2f3cb13c-8fc4-41e2-8f16-3e1d420e1c06",
+  "transport": "small-webrtc",
+  "offerUrl": "/api/speech/realtime/sessions/8e4c7eb1-b16f-4d28-a561-c55a03f5a9b2/offer",
+  "expiresAt": "2026-12-16T12:00:00.000Z"
+}
+```
+
+浏览器只使用同源 `offerUrl` 协商 SmallWebRTC，不直接访问 Python Voice Gateway，也不接触阿里云 AccessKey、AppKey 或 `DASHSCOPE_API_KEY`。网关地址、提供方、模型和语速等运行配置留在服务端。
+
+服务端运行配置的默认契约为：
+
+| 配置项 | 默认值 | 说明 |
+| --- | --- | --- |
+| `transport` | `small-webrtc` | 浏览器只访问 Next.js 同源代理 |
+| `sttProvider` | `aliyun` | 阿里云实时语音识别 |
+| `ttsProvider` | `cosyvoice` | 面试官语音合成提供方 |
+| `ttsModel` | `cosyvoice-v3-flash` | CosyVoice 模型 |
+| `ttsVoice` | `longanhuan_v3` | 欢脱元气女声 |
+| `sampleRate` | `24000` | PCM 输出采样率 |
+
+`ttsProvider=aliyun` 是显式回退配置，使用 NLS `aiyu`；不是前端可切换的模式。配置或密钥变化只由服务端处理。
+
+实时语音使用 RTVI 自定义消息。Voice Gateway 在一轮用户回答停止并聚合后向页面发送：
+
+```json
+{
+  "type": "offerloop.user-turn",
+  "turnId": "voice-1",
+  "text": "我会先用唯一键保证幂等，再检查事务边界。",
+  "timestamp": "2026-12-16T11:00:00.000Z"
+}
+```
+
+页面调用正式回答接口保存该文本并获得真实面试官回复，再通过当前 RTVI 连接发送：
+
+```json
+{
+  "type": "offerloop.speak",
+  "data": {
+    "text": "你会怎么处理消费失败后的重试？"
+  }
+}
+```
+
+`turnId` 在单次语音会话中唯一，用于避免重复提交。页面断开、会话过期或面试结束时，服务端取消当前合成并关闭实时识别与语音会话。
+
+## 已弃用：语音转写
 
 `POST /api/speech/transcribe`
+
+该接口已标记为弃用，兼容期内保留，正式面试页面不再调用。实时语音改用 `POST /api/speech/realtime/sessions` 建立持续会话。
 
 请求体为 `audio/wav`（也接受 `application/octet-stream`）的 16 kHz、16 bit、单声道 WAV 二进制，单次不超过 60 秒（面试页自动在 55 秒停止）。浏览器不接触 AccessKey 或 NLS Token。默认只允许本机访问。
 

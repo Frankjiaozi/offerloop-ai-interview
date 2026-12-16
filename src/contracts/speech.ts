@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { IsoDateTimeSchema } from "./common";
 
 export const AliyunNlsRegionSchema = z.enum([
   "cn-shanghai",
@@ -54,4 +55,45 @@ export const SpeechTranscriptionSchema = z.object({
 });
 export type SpeechTranscription = z.infer<
   typeof SpeechTranscriptionSchema
+>;
+
+export const RealtimeVoiceSessionRequestSchema = z.object({
+  interviewId: z.uuid(),
+});
+export type RealtimeVoiceSessionRequest = z.infer<
+  typeof RealtimeVoiceSessionRequestSchema
+>;
+
+export const RealtimeVoiceSessionSchema = z.object({
+  sessionId: z.uuid(),
+  interviewId: z.uuid(),
+  transport: z.literal("small-webrtc"),
+  offerUrl: z
+    .string()
+    .trim()
+    .regex(/^\/api\/speech\/realtime\/sessions\/[^/]+\/offer$/),
+  expiresAt: IsoDateTimeSchema,
+});
+export type RealtimeVoiceSession = z.infer<
+  typeof RealtimeVoiceSessionSchema
+>;
+
+export const RealtimeVoiceUserTurnMessageSchema = z.object({
+  type: z.literal("offerloop.user-turn"),
+  turnId: z.string().trim().min(1).max(128),
+  text: z.string().trim().min(1).max(5000),
+  timestamp: z.string().trim().min(1).max(64).optional(),
+});
+export type RealtimeVoiceUserTurnMessage = z.infer<
+  typeof RealtimeVoiceUserTurnMessageSchema
+>;
+
+export const RealtimeVoiceSpeakMessageSchema = z.object({
+  type: z.literal("offerloop.speak"),
+  data: z.object({
+    text: z.string().trim().min(1).max(5000),
+  }),
+});
+export type RealtimeVoiceSpeakMessage = z.infer<
+  typeof RealtimeVoiceSpeakMessageSchema
 >;

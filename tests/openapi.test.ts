@@ -17,6 +17,7 @@ describe("OpenAPI 文档", () => {
       "/api/knowledge/search",
       "/api/settings",
       "/api/settings/test",
+      "/api/speech/realtime/sessions",
       "/api/speech/settings",
       "/api/speech/settings/test",
       "/api/speech/transcribe",

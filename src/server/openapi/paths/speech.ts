@@ -1,6 +1,38 @@
 import { errorResponse } from "../helpers";
 
 export const speechPaths = {
+  "/api/speech/realtime/sessions": {
+    post: {
+      summary: "创建与面试会话绑定的实时语音连接",
+      requestBody: {
+        required: true,
+        content: {
+          "application/json": {
+            schema: {
+              $ref: "#/components/schemas/RealtimeVoiceSessionRequest",
+            },
+          },
+        },
+      },
+      responses: {
+        "201": {
+          description: "实时语音会话已创建",
+          content: {
+            "application/json": {
+              schema: {
+                $ref: "#/components/schemas/RealtimeVoiceSession",
+              },
+            },
+          },
+        },
+        "403": errorResponse("仅允许本机访问"),
+        "404": errorResponse("面试会话不存在"),
+        "409": errorResponse("面试已结束或正在使用语音会话"),
+        "422": errorResponse("会话参数错误"),
+        "503": errorResponse("语音服务尚未配置"),
+      },
+    },
+  },
   "/api/speech/settings": {
     get: {
       summary: "读取脱敏后的阿里云语音设置",
@@ -73,7 +105,8 @@ export const speechPaths = {
   },
   "/api/speech/transcribe": {
     post: {
-      summary: "上传 16 kHz 单声道 WAV 并返回阿里云一句话识别文本",
+      deprecated: true,
+      summary: "已弃用：上传 WAV 并返回阿里云一句话识别文本",
       requestBody: {
         required: true,
         content: {

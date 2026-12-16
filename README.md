@@ -107,7 +107,7 @@ AccessKey 只保存在服务端 `.env.local`，详细步骤见
 1. 项目源代码：`src/`、`knowledge/`、`tests/`
 2. 本地知识库资料：[knowledge](knowledge)
 3. 工程开发过程文档：[docs](docs)，包括产品需求与追踪、架构、接口、合作开发、Git 约定、运行手册、测试历史和演示脚本
-4. 项目 Git 远程仓库：团队创建远程仓库后，将实际 URL 填入此处；本地仓库与分阶段提交已建立
+4. 项目 Git 远程仓库：https://github.com/Frankjiaozi/offerloop-ai-interview
 
 ## 文档入口
 

@@ -310,7 +310,7 @@ describe("API 契约", () => {
       RealtimeVoiceSpeakMessageSchema.parse({
         type: "offerloop.speak",
         data: {
-          utteranceId: "5d9f3472-15f1-489f-a2a6-83bb9f243fa8",
+          utteranceId: "message-1",
           replyToTurnId: turnId,
           text: "下一题，请解释缓存击穿。",
         },
@@ -323,7 +323,7 @@ describe("API 契约", () => {
       RealtimeVoiceSpeakMessageSchema.parse({
         type: "offerloop.speak",
         data: {
-          utteranceId: "43c5932d-d9e0-4b5c-b66a-f25edc593690",
+          utteranceId: "message-2",
           text: "这是开场问题。",
         },
       }),
@@ -332,7 +332,7 @@ describe("API 契约", () => {
       RealtimeVoiceSpeakMessageSchema.parse({
         type: "offerloop.speak",
         data: {
-          utteranceId: "not-a-uuid",
+          utteranceId: "",
           text: "   ",
         },
       }),
@@ -340,7 +340,7 @@ describe("API 契约", () => {
   });
 
   it("播报状态事件为旧音频丢弃提供可关联、可断言的终态", () => {
-    const utteranceId = "5d9f3472-15f1-489f-a2a6-83bb9f243fa8";
+    const utteranceId = "message-1";
     const replyToTurnId = "8e4c7eb1-b16f-4d28-a561-c55a03f5a9b2";
 
     expect(
@@ -351,6 +351,14 @@ describe("API 契约", () => {
         state: "started",
       }),
     ).toMatchObject({ state: "started" });
+    expect(
+      RealtimeVoicePlaybackEventSchema.parse({
+        type: "offerloop.playback",
+        utteranceId,
+        replyToTurnId,
+        state: "completed",
+      }),
+    ).toMatchObject({ state: "completed" });
     expect(
       RealtimeVoicePlaybackEventSchema.parse({
         type: "offerloop.playback",
@@ -370,6 +378,14 @@ describe("API 契约", () => {
         reason: "stale-turn",
       }),
     ).toMatchObject({ state: "discarded", reason: "stale-turn" });
+    expect(
+      RealtimeVoicePlaybackEventSchema.parse({
+        type: "offerloop.playback",
+        utteranceId,
+        state: "interrupted",
+        reason: "connection-lost",
+      }),
+    ).toMatchObject({ state: "interrupted", reason: "connection-lost" });
     expect(() =>
       RealtimeVoicePlaybackEventSchema.parse({
         type: "offerloop.playback",
@@ -383,6 +399,30 @@ describe("API 契约", () => {
         utteranceId,
         state: "started",
         reason: "user-speech",
+      }),
+    ).toThrow();
+    expect(() =>
+      RealtimeVoicePlaybackEventSchema.parse({
+        type: "offerloop.playback",
+        utteranceId,
+        state: "completed",
+        reason: "user-speech",
+      }),
+    ).toThrow();
+    expect(() =>
+      RealtimeVoicePlaybackEventSchema.parse({
+        type: "offerloop.playback",
+        utteranceId,
+        state: "interrupted",
+        reason: "stale-turn",
+      }),
+    ).toThrow();
+    expect(() =>
+      RealtimeVoicePlaybackEventSchema.parse({
+        type: "offerloop.playback",
+        utteranceId,
+        state: "discarded",
+        reason: "new-turn",
       }),
     ).toThrow();
   });

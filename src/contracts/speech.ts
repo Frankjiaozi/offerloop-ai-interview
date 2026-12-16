@@ -102,7 +102,7 @@ export type RealtimeVoiceUserTurnMessage = z.infer<
 export const RealtimeVoiceSpeakMessageSchema = z.object({
   type: z.literal("offerloop.speak"),
   data: z.object({
-    utteranceId: z.uuid(),
+    utteranceId: z.string().trim().min(1).max(128),
     replyToTurnId: z.uuid().optional(),
     text: z.string().trim().min(1).max(5000),
   }),
@@ -127,38 +127,48 @@ export const RealtimeVoicePlaybackReasonSchema = z.enum([
   "session-released",
   "session-expired",
   "stale-turn",
+  "connection-lost",
 ]);
 export type RealtimeVoicePlaybackReason = z.infer<
   typeof RealtimeVoicePlaybackReasonSchema
 >;
 
-export const RealtimeVoicePlaybackEventSchema = z
-  .object({
-    type: z.literal("offerloop.playback"),
-    utteranceId: z.uuid(),
-    replyToTurnId: z.uuid().optional(),
-    state: RealtimeVoicePlaybackStateSchema,
-    reason: RealtimeVoicePlaybackReasonSchema.optional(),
-    timestamp: IsoDateTimeSchema.optional(),
-  })
-  .superRefine((event, context) => {
-    const terminalFailure =
-      event.state === "interrupted" || event.state === "discarded";
-    if (terminalFailure && !event.reason) {
-      context.addIssue({
-        code: "custom",
-        path: ["reason"],
-        message: "interrupted 或 discarded 事件必须说明原因",
-      });
-    }
-    if (!terminalFailure && event.reason) {
-      context.addIssue({
-        code: "custom",
-        path: ["reason"],
-        message: "started 或 completed 事件不能携带终止原因",
-      });
-    }
-  });
+const RealtimeVoicePlaybackBaseSchema = z.object({
+  type: z.literal("offerloop.playback"),
+  utteranceId: z.string().trim().min(1).max(128),
+  replyToTurnId: z.uuid().optional(),
+  timestamp: IsoDateTimeSchema.optional(),
+});
+
+export const RealtimeVoicePlaybackEventSchema = z.discriminatedUnion(
+  "state",
+  [
+    RealtimeVoicePlaybackBaseSchema.extend({
+      state: z.literal("started"),
+    }).strict(),
+    RealtimeVoicePlaybackBaseSchema.extend({
+      state: z.literal("completed"),
+    }).strict(),
+    RealtimeVoicePlaybackBaseSchema.extend({
+      state: z.literal("interrupted"),
+      reason: z.enum([
+        "user-speech",
+        "new-turn",
+        "session-released",
+        "session-expired",
+        "connection-lost",
+      ]),
+    }).strict(),
+    RealtimeVoicePlaybackBaseSchema.extend({
+      state: z.literal("discarded"),
+      reason: z.enum([
+        "stale-turn",
+        "session-released",
+        "session-expired",
+      ]),
+    }).strict(),
+  ],
+);
 export type RealtimeVoicePlaybackEvent = z.infer<
   typeof RealtimeVoicePlaybackEventSchema
 >;

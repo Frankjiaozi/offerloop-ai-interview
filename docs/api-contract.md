@@ -315,7 +315,13 @@
 }
 ```
 
-`utteranceId` 必须直接使用待播报的 `InterviewMessage.id`，在单次语音会话内保持稳定。页面失败重试或重连重发同一条消息时必须复用相同 `utteranceId`；网关在同一会话内对重复 `utteranceId` 做幂等忽略，不重复播放，也不再次发送 `started` 或 `completed` 事件。`replyToTurnId` 对应触发本次回复的用户 `turnId`；开场白没有对应用户回合，因此省略该字段。
+`utteranceId` 必须直接使用待播报的 `InterviewMessage.id`（非空字符串，最长 128 字符），在单次语音会话内保持稳定。`replyToTurnId` 对应触发本次回复的用户 `turnId`；开场白没有对应用户回合，因此省略该字段。
+
+同一 `utteranceId` 的去重与重试规则：
+
+1. 正在排队或播放中的重复 `speak` 直接忽略，不产生新的状态事件。
+2. 已经 `completed`、因用户打断/新回合/会话释放而结束，或因 `stale-turn` 被拒后，迟到的重复 `speak` 也直接忽略，不重新播放。
+3. 唯一例外是上一条为 `interrupted` 且 `reason="connection-lost"`：页面在同一会话重连后可按原 `utteranceId` 重试播放；重试期间再次收到重复 `speak` 仍忽略。其他重复投递不得重播。
 
 V1 采用“一条面试官消息一条 `speak`”的规则，不支持客户端分段。单条 `text` 必须与完整的面试官消息一致且不超过 5000 字符；超过上限时页面不得静默截断或拆分发送，应记录协议错误并保留文字消息。如果后续需要长文本分段，必须通过新契约版本增加明确的 `segmentIndex`、`segmentCount` 和缺段处理规则。
 
@@ -338,13 +344,15 @@ V1 采用“一条面试官消息一条 `speak`”的规则，不支持客户端
 
 状态与因果关系：
 
-1. 被接受的播报在首个音频块发送前发出 `started`，随后只能进入 `completed` 或 `interrupted` 之一。
-2. 因新回合、用户开口、会话释放或会话到期而被取消的已开始播报发送 `interrupted`；`reason` 分别使用 `new-turn`、`user-speech`、`session-released`、`session-expired`。发送 `interrupted` 后不得再发送该 `utteranceId` 的音频。
-3. 尚未开始播放就因迟到回合或会话结束被拒绝的消息只发送 `discarded`，`reason` 使用 `stale-turn`、`session-released` 或 `session-expired`，不得出现 `started`。
-4. `started` 与 `completed` 不携带 `reason`。重复提交的 `utteranceId` 是幂等 no-op，不产生新的状态事件。
-5. 页面收到新回合后不再为旧回合发送播报；旧请求失败或网络迟到时也不能覆盖新回合。
+1. `started` 表示网关已开始向输出媒体队列提交该 `utteranceId` 的音频，不携带 `reason`；每个成功开始的可播放尝试只能进入 `completed` 或 `interrupted` 之一。
+2. `completed` 表示该消息的全部音频已从网关合成并提交到输出队列，网关不会再为该 `utteranceId` 合成或提交新音频，不携带 `reason`。
+3. `interrupted` 仅可在以下原因出现：`user-speech`、`new-turn`、`session-released`、`session-expired`、`connection-lost`。网关必须先停止该 `utteranceId` 的 TTS、取消媒体队列中的后续帧，再发送 `interrupted`；发送后不得再向浏览器输出该 `utteranceId` 的音频帧。
+4. 尚未开始播放就被拒绝的消息只发送 `discarded`，原因仅允许 `stale-turn`、`session-released`、`session-expired`，且此前不得出现该尝试的 `started`。
+5. `started`/`completed` 不得携带 `reason`；`interrupted`/`discarded` 必须携带 `reason`。状态与原因的合法组合由判别联合 Schema 强制。
+6. 页面收到新回合后不再为旧回合发送播报；旧请求失败或网络迟到时也不能覆盖新回合。浏览器收到 `interrupted` 后必须把它作为终态，立即中止并清空该 `utteranceId` 的本地播放队列，不得恢复残留缓冲。
+7. 在会话仍连接时，`session-released` 和 `session-expired` 终态必须先发送，再关闭 WebRTC。由 `connection-lost` 导致的中断无法在原连接上送达，网关记录待发终态，并在同一会话重连后、接受任何新 `speak` 之前重新发送。
 
-E2E 用例通过 `offerloop.playback` 断言：旧回合被替换时没有新的 `started`，已播放的旧音频收到 `interrupted` 后没有继续输出；正常播放最终收到 `completed`。
+E2E 用例通过 `offerloop.playback` 断言：旧回合被替换时没有新的 `started`；已开始的旧音频收到 `interrupted` 后网关不再提交该 `utteranceId` 的音频，浏览器端不再恢复该音频队列；正常播放最终收到 `completed`。状态事件证明网关状态与浏览器队列状态，不等同于测量扬声器物理余振或硬件缓冲；若产品要求声学层面的静音验收，应另行记录输出设备音频并设置可接受误差。
 
 ### 错误码
 

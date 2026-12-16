@@ -32,6 +32,36 @@ describe("OpenAPI 文档", () => {
     expect(
       document.components.schemas.RealtimeVoicePlaybackEvent,
     ).toBeDefined();
+    const playbackSchema = document.components.schemas
+      .RealtimeVoicePlaybackEvent as unknown as {
+      oneOf: Array<{
+        properties: {
+          state: { const: string };
+          reason?: { enum: string[] };
+        };
+        required: string[];
+      }>;
+    };
+    const playbackBranches = Object.fromEntries(
+      playbackSchema.oneOf.map((branch) => [
+        branch.properties.state.const,
+        branch,
+      ]),
+    );
+    expect(playbackBranches.started.required).not.toContain("reason");
+    expect(playbackBranches.completed.required).not.toContain("reason");
+    expect(playbackBranches.interrupted.properties.reason?.enum).toEqual([
+      "user-speech",
+      "new-turn",
+      "session-released",
+      "session-expired",
+      "connection-lost",
+    ]);
+    expect(playbackBranches.discarded.properties.reason?.enum).toEqual([
+      "stale-turn",
+      "session-released",
+      "session-expired",
+    ]);
     expect(
       document.paths["/api/speech/transcribe"].post.deprecated,
     ).toBe(true);

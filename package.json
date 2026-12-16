@@ -11,7 +11,7 @@
     "test": "vitest run",
     "test:contracts": "vitest run tests/contracts.test.ts",
     "test:db": "vitest run tests/db.test.ts",
-    "test:e2e": "playwright test tests/e2e/interview-flow.spec.ts",
+    "test:e2e": "playwright test",
     "test:rag": "vitest run tests/rag.test.ts",
     "test:interview": "vitest run tests/interview.test.ts",
     "test:llm": "vitest run tests/llm-provider.test.ts",

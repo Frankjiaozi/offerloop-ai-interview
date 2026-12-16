@@ -8,6 +8,7 @@ import {
   RealtimeVoiceIcePatchRequestSchema,
   RealtimeVoiceOfferRequestSchema,
   RealtimeVoiceOfferResponseSchema,
+  RealtimeVoicePlaybackEventSchema,
   RealtimeVoiceSessionRequestSchema,
   RealtimeVoiceSessionSchema,
   RealtimeVoiceSpeakMessageSchema,
@@ -334,6 +335,54 @@ describe("API 契约", () => {
           utteranceId: "not-a-uuid",
           text: "   ",
         },
+      }),
+    ).toThrow();
+  });
+
+  it("播报状态事件为旧音频丢弃提供可关联、可断言的终态", () => {
+    const utteranceId = "5d9f3472-15f1-489f-a2a6-83bb9f243fa8";
+    const replyToTurnId = "8e4c7eb1-b16f-4d28-a561-c55a03f5a9b2";
+
+    expect(
+      RealtimeVoicePlaybackEventSchema.parse({
+        type: "offerloop.playback",
+        utteranceId,
+        replyToTurnId,
+        state: "started",
+      }),
+    ).toMatchObject({ state: "started" });
+    expect(
+      RealtimeVoicePlaybackEventSchema.parse({
+        type: "offerloop.playback",
+        utteranceId,
+        replyToTurnId,
+        state: "interrupted",
+        reason: "user-speech",
+        timestamp: "2026-12-16T11:00:00.000+00:00",
+      }),
+    ).toMatchObject({ state: "interrupted", reason: "user-speech" });
+    expect(
+      RealtimeVoicePlaybackEventSchema.parse({
+        type: "offerloop.playback",
+        utteranceId,
+        replyToTurnId,
+        state: "discarded",
+        reason: "stale-turn",
+      }),
+    ).toMatchObject({ state: "discarded", reason: "stale-turn" });
+    expect(() =>
+      RealtimeVoicePlaybackEventSchema.parse({
+        type: "offerloop.playback",
+        utteranceId,
+        state: "interrupted",
+      }),
+    ).toThrow();
+    expect(() =>
+      RealtimeVoicePlaybackEventSchema.parse({
+        type: "offerloop.playback",
+        utteranceId,
+        state: "started",
+        reason: "user-speech",
       }),
     ).toThrow();
   });

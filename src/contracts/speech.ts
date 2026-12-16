@@ -111,6 +111,58 @@ export type RealtimeVoiceSpeakMessage = z.infer<
   typeof RealtimeVoiceSpeakMessageSchema
 >;
 
+export const RealtimeVoicePlaybackStateSchema = z.enum([
+  "started",
+  "completed",
+  "interrupted",
+  "discarded",
+]);
+export type RealtimeVoicePlaybackState = z.infer<
+  typeof RealtimeVoicePlaybackStateSchema
+>;
+
+export const RealtimeVoicePlaybackReasonSchema = z.enum([
+  "user-speech",
+  "new-turn",
+  "session-released",
+  "session-expired",
+  "stale-turn",
+]);
+export type RealtimeVoicePlaybackReason = z.infer<
+  typeof RealtimeVoicePlaybackReasonSchema
+>;
+
+export const RealtimeVoicePlaybackEventSchema = z
+  .object({
+    type: z.literal("offerloop.playback"),
+    utteranceId: z.uuid(),
+    replyToTurnId: z.uuid().optional(),
+    state: RealtimeVoicePlaybackStateSchema,
+    reason: RealtimeVoicePlaybackReasonSchema.optional(),
+    timestamp: IsoDateTimeSchema.optional(),
+  })
+  .superRefine((event, context) => {
+    const terminalFailure =
+      event.state === "interrupted" || event.state === "discarded";
+    if (terminalFailure && !event.reason) {
+      context.addIssue({
+        code: "custom",
+        path: ["reason"],
+        message: "interrupted 或 discarded 事件必须说明原因",
+      });
+    }
+    if (!terminalFailure && event.reason) {
+      context.addIssue({
+        code: "custom",
+        path: ["reason"],
+        message: "started 或 completed 事件不能携带终止原因",
+      });
+    }
+  });
+export type RealtimeVoicePlaybackEvent = z.infer<
+  typeof RealtimeVoicePlaybackEventSchema
+>;
+
 export const RealtimeVoiceOfferRequestSchema = z.object({
   sdp: z.string().min(1).max(1_000_000),
   type: z.literal("offer"),

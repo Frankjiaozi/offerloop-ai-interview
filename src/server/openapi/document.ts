@@ -20,6 +20,7 @@ import {
   RealtimeVoiceIcePatchResponseSchema,
   RealtimeVoiceOfferRequestSchema,
   RealtimeVoiceOfferResponseSchema,
+  RealtimeVoicePlaybackEventSchema,
   RealtimeVoiceSessionRequestSchema,
   RealtimeVoiceSessionSchema,
   RealtimeVoiceSpeakMessageSchema,
@@ -103,6 +104,10 @@ export function buildOpenApiDocument() {
         RealtimeVoiceSpeakMessage: toSchema(
           RealtimeVoiceSpeakMessageSchema,
           "input",
+        ),
+        RealtimeVoicePlaybackEvent: toSchema(
+          RealtimeVoicePlaybackEventSchema,
+          "output",
         ),
         RealtimeVoiceOfferRequest: toSchema(
           RealtimeVoiceOfferRequestSchema,

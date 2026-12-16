@@ -30,6 +30,9 @@ describe("OpenAPI 文档", () => {
     expect(document.components.schemas.RealtimeVoiceOfferRequest).toBeDefined();
     expect(document.components.schemas.RealtimeVoiceOfferResponse).toBeDefined();
     expect(
+      document.components.schemas.RealtimeVoicePlaybackEvent,
+    ).toBeDefined();
+    expect(
       document.paths["/api/speech/transcribe"].post.deprecated,
     ).toBe(true);
     expect(document["x-contract-source"]).toBe("src/contracts/*.ts");

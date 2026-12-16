@@ -315,14 +315,36 @@
 }
 ```
 
-`utteranceId` 是 UUID，在单次语音会话内全局唯一，用于独立追踪与去重；网关必须丢弃同一会话内重复收到的 `utteranceId`，不得重复播放。`replyToTurnId` 对应触发本次回复的用户 `turnId`。开场白没有对应用户回合，因此可以省略 `replyToTurnId`，但始终携带新的 `utteranceId`。
+`utteranceId` 必须直接使用待播报的 `InterviewMessage.id`，在单次语音会话内保持稳定。页面失败重试或重连重发同一条消息时必须复用相同 `utteranceId`；网关在同一会话内对重复 `utteranceId` 做幂等忽略，不重复播放，也不再次发送 `started` 或 `completed` 事件。`replyToTurnId` 对应触发本次回复的用户 `turnId`；开场白没有对应用户回合，因此省略该字段。
 
-播报顺序与替换规则：
+V1 采用“一条面试官消息一条 `speak`”的规则，不支持客户端分段。单条 `text` 必须与完整的面试官消息一致且不超过 5000 字符；超过上限时页面不得静默截断或拆分发送，应记录协议错误并保留文字消息。如果后续需要长文本分段，必须通过新契约版本增加明确的 `segmentIndex`、`segmentCount` 和缺段处理规则。
 
-1. 同一 `replyToTurnId` 的连续 `speak` 按收到顺序追加，用于长回复分段；每个分段使用新的 `utteranceId`，单段 `text` 最大 5000 字符，不得静默截断。
-2. 新的用户回合开始、页面发送新的 `replyToTurnId`、用户打断或会话释放时，网关立即取消并丢弃旧回合尚未播放的音频；旧 `replyToTurnId` 的迟到 `speak` 不再播放。
-3. 页面收到新回合后不再为旧回合发送播报；旧请求失败或网络迟到时也不能覆盖新回合。
-4. 会话过期、`DELETE` 或断开时，服务端取消当前识别、心跳与合成任务。
+页面收到新的 `user-turn` 后，不再为旧回合提交新的播报；新回合开始、用户开口或会话结束时，网关立即取消旧播报并按以下状态事件报告结果。
+
+### 播报状态事件
+
+网关通过 RTVI server message 发送 `offerloop.playback`，用于关联播放结果和 E2E 断言：
+
+```json
+{
+  "type": "offerloop.playback",
+  "utteranceId": "5d9f3472-15f1-489f-a2a6-83bb9f243fa8",
+  "replyToTurnId": "8e4c7eb1-b16f-4d28-a561-c55a03f5a9b2",
+  "state": "interrupted",
+  "reason": "user-speech",
+  "timestamp": "2026-12-16T11:00:02.000+00:00"
+}
+```
+
+状态与因果关系：
+
+1. 被接受的播报在首个音频块发送前发出 `started`，随后只能进入 `completed` 或 `interrupted` 之一。
+2. 因新回合、用户开口、会话释放或会话到期而被取消的已开始播报发送 `interrupted`；`reason` 分别使用 `new-turn`、`user-speech`、`session-released`、`session-expired`。发送 `interrupted` 后不得再发送该 `utteranceId` 的音频。
+3. 尚未开始播放就因迟到回合或会话结束被拒绝的消息只发送 `discarded`，`reason` 使用 `stale-turn`、`session-released` 或 `session-expired`，不得出现 `started`。
+4. `started` 与 `completed` 不携带 `reason`。重复提交的 `utteranceId` 是幂等 no-op，不产生新的状态事件。
+5. 页面收到新回合后不再为旧回合发送播报；旧请求失败或网络迟到时也不能覆盖新回合。
+
+E2E 用例通过 `offerloop.playback` 断言：旧回合被替换时没有新的 `started`，已播放的旧音频收到 `interrupted` 后没有继续输出；正常播放最终收到 `completed`。
 
 ### 错误码
 

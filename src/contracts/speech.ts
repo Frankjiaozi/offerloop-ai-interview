@@ -73,6 +73,15 @@ export const RealtimeVoiceSessionSchema = z.object({
     .trim()
     .regex(/^\/api\/speech\/realtime\/sessions\/[^/]+\/offer$/),
   expiresAt: IsoDateTimeSchema,
+}).superRefine((session, context) => {
+  const expectedOfferUrl = `/api/speech/realtime/sessions/${session.sessionId}/offer`;
+  if (session.offerUrl !== expectedOfferUrl) {
+    context.addIssue({
+      code: "custom",
+      path: ["offerUrl"],
+      message: "offerUrl 必须与 sessionId 对应",
+    });
+  }
 });
 export type RealtimeVoiceSession = z.infer<
   typeof RealtimeVoiceSessionSchema
@@ -82,7 +91,7 @@ export const RealtimeVoiceUserTurnMessageSchema = z.object({
   type: z.literal("offerloop.user-turn"),
   turnId: z.string().trim().min(1).max(128),
   text: z.string().trim().min(1).max(5000),
-  timestamp: z.string().trim().min(1).max(64).optional(),
+  timestamp: IsoDateTimeSchema.optional(),
 });
 export type RealtimeVoiceUserTurnMessage = z.infer<
   typeof RealtimeVoiceUserTurnMessageSchema

@@ -251,6 +251,19 @@ describe("API 契约", () => {
         offerUrl: "https://external.example/api/offer",
       }),
     ).toThrow();
+    expect(() =>
+      RealtimeVoiceSessionSchema.parse({
+        ...session,
+        offerUrl:
+          "/api/speech/realtime/sessions/2f3cb13c-8fc4-41e2-8f16-3e1d420e1c06/offer",
+      }),
+    ).toThrow("offerUrl 必须与 sessionId 对应");
+    expect(() =>
+      RealtimeVoiceSessionSchema.parse({
+        ...session,
+        offerUrl: "/api/speech/realtime/sessions/../offer",
+      }),
+    ).toThrow();
   });
 
   it("实时语音回合只接受稳定 turnId 和非空文本", () => {
@@ -267,6 +280,14 @@ describe("API 契约", () => {
         type: "offerloop.user-turn",
         turnId: "",
         text: "",
+      }),
+    ).toThrow();
+    expect(() =>
+      RealtimeVoiceUserTurnMessageSchema.parse({
+        type: "offerloop.user-turn",
+        turnId: "voice-2",
+        text: "测试",
+        timestamp: "not-an-iso-time",
       }),
     ).toThrow();
   });

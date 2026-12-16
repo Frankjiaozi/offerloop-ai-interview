@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { InterviewMessage } from "@/contracts/interview";
 import { InterviewComposer } from "@/components/interview/interview-composer";
 import { InterviewMessageList } from "@/components/interview/interview-message-list";
-import type { InterviewAudioController } from "@/components/interview/use-interview-audio";
+import type { RealtimeInterviewVoiceController } from "@/components/interview/use-realtime-interview-voice";
 import { ScoreRing } from "@/components/score-ring";
 import { isImeComposing } from "@/lib/keyboard";
 import {
@@ -93,27 +93,28 @@ describe("前端基础展示组件", () => {
     expect(html).toContain("语音转写");
     expect(html).toContain("追问");
     expect(html).toContain("正在结合你的回答");
-    expect(html).toContain('aria-label="朗读这条消息"');
+    expect(html).not.toContain('aria-label="朗读这条消息"');
   });
 
-  it("面试输入区保留发送和录音入口", () => {
-    const audio: InterviewAudioController = {
-      listening: false,
-      startingRecording: false,
-      transcribing: false,
+  it("面试输入区提供文字发送和实时语音入口", () => {
+    const voice: RealtimeInterviewVoiceController = {
+      status: "disconnected",
+      connected: false,
+      botSpeaking: false,
+      userSpeaking: false,
+      submitting: false,
+      interimTranscript: "",
       speechError: null,
-      speechErrorCode: null,
-      audioLevel: 0,
-      audioPeak: 0,
-      micLabel: "",
       microphones: [],
+      speakers: [],
       selectedMicrophoneId: "",
-      lastTranscriptionMs: null,
-      setSelectedMicrophoneId: () => undefined,
+      selectedSpeakerId: "",
+      connect: async () => undefined,
+      disconnect: async () => undefined,
+      setMicrophone: () => undefined,
+      setSpeaker: () => undefined,
       clearSpeechError: () => undefined,
-      startRecording: async () => undefined,
-      finishRecording: async () => undefined,
-      cancelRecording: () => undefined,
+      speak: () => true,
     };
     const html = renderToStaticMarkup(
       <InterviewComposer
@@ -121,7 +122,7 @@ describe("前端基础展示组件", () => {
         sending={false}
         isComplete={false}
         timeExpired={false}
-        audio={audio}
+        voice={voice}
         onInputChange={() => undefined}
         onSend={() => undefined}
         onRequestFinish={() => undefined}
@@ -129,7 +130,8 @@ describe("前端基础展示组件", () => {
     );
 
     expect(html).toContain('aria-label="面试回答"');
-    expect(html).toContain('aria-label="开始录音"');
+    expect(html).toContain('aria-label="开始实时语音面试"');
+    expect(html).not.toContain('aria-label="开始录音"');
     expect(html).toContain('aria-label="发送回答"');
   });
 });

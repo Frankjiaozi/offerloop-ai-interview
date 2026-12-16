@@ -1,0 +1,370 @@
+#
+# Copyright (c) 2024-2025, Daily
+#
+# SPDX-License-Identifier: BSD 2-Clause License
+#
+
+"""OfferLoop realtime voice gateway.
+
+The gateway handles realtime transport, recognition, interruption and speech:
+
+    SmallWebRTC -> Silero VAD -> Aliyun realtime STT
+    -> Next.js interview turn (triggered by browser)
+    -> CosyVoice TTS
+
+Run with:
+
+    uv run bot.py
+"""
+
+import os
+from pathlib import Path
+
+from dotenv import load_dotenv
+from loguru import logger
+from pipecat.audio.vad.silero import SileroVADAnalyzer
+from pipecat.audio.vad.vad_analyzer import VADParams
+from pipecat.frames.frames import (
+    Frame,
+    LLMContextFrame,
+    LLMFullResponseEndFrame,
+    LLMFullResponseStartFrame,
+    LLMTextFrame,
+)
+from pipecat.pipeline.pipeline import Pipeline
+from pipecat.pipeline.worker import PipelineParams, PipelineWorker
+from pipecat.processors.aggregators.llm_context import LLMContext
+from pipecat.processors.aggregators.llm_response_universal import (
+    AssistantTurnStoppedMessage,
+    LLMContextAggregatorPair,
+    LLMUserAggregatorParams,
+    UserTurnStoppedMessage,
+)
+from pipecat.processors.frame_processor import FrameDirection
+from pipecat.runner.types import RunnerArguments
+from pipecat.runner.utils import create_transport
+from pipecat.services.funasr.stt import FunASRSTTService
+from pipecat.services.kokoro.tts import KokoroTTSService
+from pipecat.services.llm_service import LLMService
+from pipecat.services.settings import LLMSettings
+from pipecat.transcriptions.language import Language
+from pipecat.transports.base_transport import BaseTransport, TransportParams
+from pipecat.workers.runner import WorkerRunner
+
+from offerloop_voice.aliyun_config import AliyunNlsConfig, AliyunNlsTokenProvider
+from offerloop_voice.aliyun_stt import AliyunRealtimeSTTService
+from offerloop_voice.aliyun_tts import AliyunTTSService
+from offerloop_voice.cosyvoice_config import CosyVoiceConfig
+from offerloop_voice.cosyvoice_tts import CosyVoiceTTSService
+
+SERVER_DIR = Path(__file__).resolve().parent
+REPO_ROOT = Path(__file__).resolve().parents[3]
+load_dotenv(SERVER_DIR / ".env", override=False)
+load_dotenv(REPO_ROOT / ".env.local", override=False)
+
+
+def _env_float(
+    name: str,
+    default: float,
+    minimum: float,
+    maximum: float,
+) -> float:
+    try:
+        value = float(os.getenv(name, str(default)))
+    except ValueError as error:
+        raise RuntimeError(f"{name} must be a number.") from error
+    if not minimum <= value <= maximum:
+        raise RuntimeError(f"{name} must be between {minimum} and {maximum}.")
+    return value
+
+
+def _env_int(
+    name: str,
+    default: int,
+    minimum: int,
+    maximum: int,
+) -> int:
+    try:
+        value = int(os.getenv(name, str(default)))
+    except ValueError as error:
+        raise RuntimeError(f"{name} must be an integer.") from error
+    if not minimum <= value <= maximum:
+        raise RuntimeError(f"{name} must be between {minimum} and {maximum}.")
+    return value
+
+
+def _env_bool(name: str, default: bool) -> bool:
+    raw = os.getenv(name)
+    if raw is None or not raw.strip():
+        return default
+    return raw.strip().lower() not in {"0", "false", "no", "off"}
+
+
+def create_stt_service(
+    config: AliyunNlsConfig,
+    token_provider: AliyunNlsTokenProvider,
+) -> AliyunRealtimeSTTService | FunASRSTTService:
+    provider = os.getenv("VOICE_STT_PROVIDER", "aliyun").strip().lower()
+
+    if provider == "sensevoice":
+        return FunASRSTTService(
+            device=os.getenv("SENSEVOICE_DEVICE", "cpu"),
+            settings=FunASRSTTService.Settings(
+                model=os.getenv("SENSEVOICE_MODEL", "iic/SenseVoiceSmall"),
+                language=Language.ZH,
+                use_itn=True,
+            ),
+        )
+
+    if provider != "aliyun":
+        raise RuntimeError(
+            f"Unsupported VOICE_STT_PROVIDER={provider!r}. Use 'aliyun' or 'sensevoice'."
+        )
+
+    return AliyunRealtimeSTTService(
+        config=config,
+        token_provider=token_provider,
+        sample_rate=_env_int("ALIYUN_STT_SAMPLE_RATE", 16000, 8000, 48000),
+        enable_intermediate_result=_env_bool(
+            "ALIYUN_STT_ENABLE_INTERMEDIATE_RESULT",
+            True,
+        ),
+        enable_punctuation_prediction=_env_bool(
+            "ALIYUN_STT_ENABLE_PUNCTUATION",
+            True,
+        ),
+        enable_inverse_text_normalization=_env_bool(
+            "ALIYUN_STT_ENABLE_ITN",
+            True,
+        ),
+        start_timeout_seconds=_env_int("ALIYUN_STT_START_TIMEOUT_SECONDS", 10, 1, 60),
+        stop_timeout_seconds=_env_int("ALIYUN_STT_STOP_TIMEOUT_SECONDS", 2, 1, 30),
+    )
+
+
+def create_tts_service(
+    config: AliyunNlsConfig,
+    token_provider: AliyunNlsTokenProvider,
+) -> KokoroTTSService | AliyunTTSService | CosyVoiceTTSService:
+    provider = os.getenv("VOICE_TTS_PROVIDER", "aliyun").strip().lower()
+
+    if provider == "kokoro":
+        return KokoroTTSService(
+            settings=KokoroTTSService.Settings(
+                voice=os.getenv("KOKORO_VOICE", "zf_xiaoxiao"),
+                language=Language.ZH_CN,
+            ),
+        )
+
+    if provider == "cosyvoice":
+        return CosyVoiceTTSService(
+            config=CosyVoiceConfig.from_env(),
+            model=os.getenv("COSYVOICE_MODEL", "cosyvoice-v3-flash"),
+            voice=os.getenv("COSYVOICE_VOICE", "longanhuan_v3"),
+            sample_rate=_env_int("COSYVOICE_SAMPLE_RATE", 24000, 8000, 48000),
+            volume=_env_int("COSYVOICE_VOLUME", 50, 0, 100),
+            speech_rate=_env_float("COSYVOICE_SPEECH_RATE", 1.0, 0.5, 2.0),
+            pitch_rate=_env_float("COSYVOICE_PITCH_RATE", 1.0, 0.5, 2.0),
+            timeout_seconds=_env_float("COSYVOICE_TIMEOUT_SECONDS", 15.0, 1.0, 300.0),
+            cancel_timeout_seconds=_env_float(
+                "COSYVOICE_CANCEL_TIMEOUT_SECONDS",
+                3.0,
+                0.1,
+                30.0,
+            ),
+        )
+
+    if provider != "aliyun":
+        raise RuntimeError(
+            f"Unsupported VOICE_TTS_PROVIDER={provider!r}. Use 'aliyun', 'cosyvoice', or 'kokoro'."
+        )
+
+    return AliyunTTSService(
+        config=config,
+        token_provider=token_provider,
+        voice=os.getenv("ALIYUN_TTS_VOICE", "aiyu"),
+        sample_rate=_env_int("ALIYUN_TTS_SAMPLE_RATE", 24000, 8000, 48000),
+        volume=_env_int("ALIYUN_TTS_VOLUME", 50, 0, 100),
+        speech_rate=_env_int("ALIYUN_TTS_SPEECH_RATE", 0, -500, 500),
+        pitch_rate=_env_int("ALIYUN_TTS_PITCH_RATE", 0, -500, 500),
+        start_timeout_seconds=_env_int("ALIYUN_TTS_START_TIMEOUT_SECONDS", 10, 1, 60),
+        complete_timeout_seconds=_env_int(
+            "ALIYUN_TTS_COMPLETE_TIMEOUT_SECONDS",
+            60,
+            1,
+            300,
+        ),
+    )
+
+
+class VoiceRelayService(LLMService):
+    """Pass real interviewer replies into the TTS stage without a demo LLM."""
+
+    def __init__(self):
+        super().__init__(
+            settings=LLMSettings(
+                model="echo",
+                system_instruction=None,
+                temperature=None,
+                max_tokens=None,
+                top_p=None,
+                top_k=None,
+                frequency_penalty=None,
+                presence_penalty=None,
+                seed=None,
+                filter_incomplete_user_turns=None,
+                user_turn_completion_config=None,
+                extensions=[],
+            )
+        )
+
+    async def process_frame(self, frame: Frame, direction: FrameDirection):
+        await super().process_frame(frame, direction)
+
+        # The browser submits the aggregated user turn to Next.js. The real
+        # interviewer reply comes back through offerloop.speak below.
+        if isinstance(frame, LLMContextFrame):
+            return
+
+        await self.push_frame(frame, direction)
+
+    async def speak(self, text: str) -> None:
+        """Push one complete interviewer reply through the TTS pipeline."""
+        await self.push_frame(LLMFullResponseStartFrame())
+        await self.push_frame(LLMTextFrame(text))
+        await self.push_frame(LLMFullResponseEndFrame())
+
+
+def _extract_speak_text(data: object) -> str:
+    if not isinstance(data, dict):
+        return ""
+    text = data.get("text")
+    return text.strip() if isinstance(text, str) else ""
+
+
+async def run_voice_pipeline(
+    transport: BaseTransport,
+    runner_args: RunnerArguments,
+) -> None:
+    logger.info("Starting OfferLoop voice gateway")
+
+    aliyun_config = AliyunNlsConfig.from_env()
+    token_provider = AliyunNlsTokenProvider.from_env()
+    stt = create_stt_service(aliyun_config, token_provider)
+    logger.info(f"Using STT provider: {os.getenv('VOICE_STT_PROVIDER', 'aliyun')}")
+
+    tts = create_tts_service(aliyun_config, token_provider)
+    logger.info(f"Using TTS provider: {os.getenv('VOICE_TTS_PROVIDER', 'aliyun')}")
+
+    relay = VoiceRelayService()
+    turn_number = 0
+
+    context = LLMContext()
+    vad_params = VADParams(
+        confidence=_env_float("VOICE_VAD_CONFIDENCE", 0.7, 0.0, 1.0),
+        start_secs=_env_float("VOICE_VAD_START_SECS", 0.2, 0.0, 5.0),
+        stop_secs=_env_float("VOICE_VAD_STOP_SECS", 0.8, 0.1, 10.0),
+        min_volume=_env_float("VOICE_VAD_MIN_VOLUME", 0.6, 0.0, 1.0),
+    )
+    user_aggregator, assistant_aggregator = LLMContextAggregatorPair(
+        context,
+        user_params=LLMUserAggregatorParams(
+            vad_analyzer=SileroVADAnalyzer(params=vad_params),
+            # Noise-only interruptions should not replay the previous reply.
+            empty_user_turn=None,
+        ),
+    )
+
+    pipeline = Pipeline(
+        [
+            transport.input(),
+            stt,
+            user_aggregator,
+            relay,
+            tts,
+            transport.output(),
+            assistant_aggregator,
+        ]
+    )
+
+    worker = PipelineWorker(
+        pipeline,
+        params=PipelineParams(
+            enable_metrics=True,
+            enable_usage_metrics=True,
+        ),
+        observers=[],
+    )
+
+    runner = WorkerRunner(handle_sigint=runner_args.handle_sigint)
+    await runner.add_workers(worker)
+
+    @worker.rtvi.event_handler("on_client_message")
+    async def on_client_message(rtvi, message):
+        if message.type != "offerloop.speak":
+            return
+        text = _extract_speak_text(message.data)
+        if text:
+            await relay.speak(text)
+
+    @transport.event_handler("on_client_connected")
+    async def on_client_connected(transport, client):
+        logger.info("Client connected")
+
+    @transport.event_handler("on_client_disconnected")
+    async def on_client_disconnected(transport, client):
+        logger.info("Client disconnected")
+        await runner.cancel()
+
+    @user_aggregator.event_handler("on_user_turn_stopped")
+    async def on_user_turn_stopped(
+        aggregator,
+        strategy,
+        message: UserTurnStoppedMessage,
+    ):
+        nonlocal turn_number
+        text = (message.content or "").strip()
+        logger.info("User voice turn stopped ({} characters)", len(text))
+        if not text:
+            return
+        turn_number += 1
+        await worker.rtvi.send_server_message(
+            {
+                "type": "offerloop.user-turn",
+                "turnId": f"voice-{turn_number}",
+                "text": text,
+                "timestamp": message.timestamp,
+            }
+        )
+
+    @assistant_aggregator.event_handler("on_assistant_turn_stopped")
+    async def on_assistant_turn_stopped(
+        aggregator,
+        message: AssistantTurnStoppedMessage,
+    ):
+        content = message.content or ""
+        logger.info("Interviewer voice turn stopped ({} characters)", len(content))
+
+    await runner.run()
+
+
+async def run_bot(transport: BaseTransport, runner_args: RunnerArguments) -> None:
+    await run_voice_pipeline(transport, runner_args)
+
+
+async def bot(runner_args: RunnerArguments):
+    transport_params = {
+        "webrtc": lambda: TransportParams(
+            audio_in_enabled=True,
+            audio_out_enabled=True,
+        ),
+    }
+
+    transport = await create_transport(runner_args, transport_params)
+    await run_bot(transport, runner_args)
+
+
+if __name__ == "__main__":
+    from pipecat.runner.run import main
+
+    main()

@@ -9,6 +9,11 @@ import {
   getOrCreatePendingAnswerId,
 } from "@/lib/pending-answer";
 
+export interface SubmitAnswerOutcome {
+  applied: boolean;
+  interviewerText: string | null;
+}
+
 export function useInterviewSession(sessionId: string) {
   const router = useRouter();
   const [session, setSession] = useState<InterviewSession | null>(null);
@@ -67,7 +72,7 @@ export function useInterviewSession(sessionId: string) {
   async function submitAnswer(
     content: string,
     inputMode: "text" | "voice",
-  ) {
+  ): Promise<SubmitAnswerOutcome> {
     const activeSession = session;
     if (
       !activeSession ||
@@ -75,7 +80,7 @@ export function useInterviewSession(sessionId: string) {
       sendingRef.current ||
       finishingRef.current
     ) {
-      return false;
+      return { applied: false, interviewerText: null };
     }
 
     const clientMessageId = getOrCreatePendingAnswerId(
@@ -106,9 +111,13 @@ export function useInterviewSession(sessionId: string) {
           : current,
       );
       clearPendingAnswerId(window.sessionStorage, activeSession.id);
-      return true;
+      return {
+        applied: true,
+        interviewerText: result.interviewerMessage.content,
+      };
     } catch (error) {
       let recovered = false;
+      let interviewerText: string | null = null;
       if (
         error instanceof ApiClientError &&
         ["SESSION_BUSY", "SESSION_VERSION_CONFLICT"].includes(error.code)
@@ -117,15 +126,24 @@ export function useInterviewSession(sessionId: string) {
         try {
           const refreshed = await interviewApi.interview(activeSession.id);
           setSession(refreshed);
-          recovered = Boolean(
-            refreshed.messages?.some(
-              (message) =>
-                message.role === "candidate" &&
-                message.clientMessageId === clientMessageId,
-            ),
+          const recoveredCandidate = refreshed.messages?.find(
+            (message) =>
+              message.role === "candidate" &&
+              message.clientMessageId === clientMessageId,
           );
+          recovered = Boolean(recoveredCandidate);
           if (recovered) {
             clearPendingAnswerId(window.sessionStorage, activeSession.id);
+            interviewerText =
+              refreshed.messages
+                ?.filter(
+                  (message) =>
+                    message.role === "interviewer" &&
+                    recoveredCandidate &&
+                    message.sequenceNo > recoveredCandidate.sequenceNo,
+                )
+                .sort((left, right) => left.sequenceNo - right.sequenceNo)[0]
+                ?.content ?? null;
           }
         } catch {
           // The original actionable error below is more useful.
@@ -134,7 +152,7 @@ export function useInterviewSession(sessionId: string) {
       if (!recovered) {
         toast.error(error instanceof Error ? error.message : "回答提交失败");
       }
-      return recovered;
+      return { applied: recovered, interviewerText };
     } finally {
       sendingRef.current = false;
       setSending(false);

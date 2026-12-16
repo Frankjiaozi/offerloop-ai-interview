@@ -8,7 +8,7 @@ interface InterviewSidebarProps {
   questionNumber: number;
   sending: boolean;
   finishing: boolean;
-  startingRecording: boolean;
+  voiceConnecting: boolean;
   onRequestFinish: () => void;
 }
 
@@ -18,7 +18,7 @@ export function InterviewSidebar({
   questionNumber,
   sending,
   finishing,
-  startingRecording,
+  voiceConnecting,
   onRequestFinish,
 }: InterviewSidebarProps) {
   return (
@@ -79,7 +79,7 @@ export function InterviewSidebar({
           variant="danger"
           className="w-full"
           onClick={onRequestFinish}
-          disabled={sending || finishing || startingRecording}
+          disabled={sending || finishing || voiceConnecting}
         >
           结束并生成报告
         </Button>

@@ -33,6 +33,6 @@ export function assertLocalSpeechAccess(request: Request) {
     request,
     "ALLOW_REMOTE_SPEECH",
     "SPEECH_LOCAL_ONLY",
-    "语音转写只允许在本机访问；公网部署请先增加登录鉴权和限流。",
+    "语音设置只允许在本机访问；公网部署请先增加登录鉴权和限流。",
   );
 }

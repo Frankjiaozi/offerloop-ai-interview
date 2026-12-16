@@ -1,0 +1,23 @@
+[project]
+name = "offerloop-voice-gateway"
+version = "0.1.0"
+description = "Pipecat realtime voice gateway for OfferLoop"
+requires-python = ">=3.11,<3.15"
+dependencies = [
+    "alibabacloud-nls-python-sdk==1.0.2",
+    "dashscope==2.1.6",
+    "pipecat-ai[funasr,kokoro,runner,silero,webrtc]==1.18.0",
+]
+
+[dependency-groups]
+dev = [
+    "pyright>=1.1.404,<2",
+    "ruff>=0.12.11,<1",
+]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["I", "UP"]
+

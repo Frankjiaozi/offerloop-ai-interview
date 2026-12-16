@@ -131,7 +131,7 @@ LLM_API_KEY=old-secret
     ).not.toThrow();
     expect(() =>
       assertLocalSpeechAccess(
-        new Request("https://example.com/api/speech/transcribe"),
+        new Request("https://example.com/api/speech/settings"),
       ),
     ).toThrow("只允许在本机访问");
   });

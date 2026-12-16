@@ -207,10 +207,11 @@
 
 生命周期规则：
 
-1. 会话在 `expiresAt` 到期、页面显式释放、网关连接关闭或绑定面试结束时失效；到期后服务端取消当前 TTS 并关闭实时识别连接。
-2. 同一标签页刷新或短暂断线时，可从 `sessionStorage` 取回原 `sessionId` 与 `offerUrl` 继续请求，不重新创建会话。
-3. 同一面试已有活跃会话时，再次创建返回 `409 VOICE_SESSION_ACTIVE`，响应 `details` 给出已有 `sessionId` 和 `expiresAt`；不会静默复用或自动接管。需要替换时必须先调用释放接口，再创建新会话。
-4. 面试已结束或不在 `in_progress` 时返回 `409 SESSION_FINISHED`，与“已有语音会话”的 `VOICE_SESSION_ACTIVE` 明确区分。
+1. 短暂网络或 WebRTC 中断在 `expiresAt` 前不会释放会话；页面可在恢复后继续用同一 `offerUrl` 重连。只有显式 `DELETE`、`expiresAt` 到期、绑定面试结束，或服务端确认心跳超过宽限时间后主动释放，会话才失效；释放时服务端取消当前 TTS 并关闭实时识别连接。
+2. 同一标签页刷新或短暂断线时，先从 `sessionStorage` 取回原 `sessionId` 与 `offerUrl` 继续请求，不重新创建会话。
+3. 同一面试已有活跃会话时，再次创建返回 `409 VOICE_SESSION_ACTIVE`，响应 `details` 给出已有 `sessionId` 和 `expiresAt`，不会静默复用或自动接管。
+4. 页面收到 `409 VOICE_SESSION_ACTIVE` 时：若 `sessionStorage` 中存在本次面试且未过期的会话，直接复用该会话；若没有，页面展示已有会话的过期时间，仅在用户确认“结束旧会话并重新连接”后调用 `DELETE`，成功后重新创建。不得后台自动释放旧会话。
+5. 面试已结束或不在 `in_progress` 时返回 `409 SESSION_FINISHED`，与“已有语音会话”的 `VOICE_SESSION_ACTIVE` 明确区分。
 
 `DELETE /api/speech/realtime/sessions/{sessionId}`
 
@@ -299,7 +300,7 @@
 
 `timestamp` 是可选的 UTC ISO 8601 时间，必须带时区偏移；Pipecat 当前使用毫秒精度格式，例如 `2026-12-16T11:00:00.000+00:00`。
 
-`turnId` 必须是 UUID。页面直接把它作为 `POST /api/interviews/{id}/answers` 的 `clientMessageId`，重试同一回合必须复用同一个 `turnId`，不再生成新的幂等键。`text` 与回答接口保持一致，trim 后长度为 2～5000 个字符；聚合结果不足 2 个字符时，网关不发送该 `user-turn`。
+`turnId` 必须是 UUID。页面直接把它作为 `POST /api/interviews/{id}/answers` 的 `clientMessageId`，并以 `inputMode: "voice"` 提交；重试同一回合必须复用同一个 `turnId`，不再生成新的幂等键。`text` 与回答接口保持一致，trim 后长度为 2～5000 个字符；聚合结果不足 2 个字符时，网关不发送该 `user-turn`。
 
 页面调用正式回答接口保存该文本并获得真实面试官回复，再通过当前 RTVI 连接发送：
 
@@ -314,7 +315,7 @@
 }
 ```
 
-`utteranceId` 是 UUID，标识一次可独立追踪的播报；`replyToTurnId` 对应触发本次回复的用户 `turnId`。开场白没有对应用户回合，因此可以省略 `replyToTurnId`，但始终携带新的 `utteranceId`。
+`utteranceId` 是 UUID，在单次语音会话内全局唯一，用于独立追踪与去重；网关必须丢弃同一会话内重复收到的 `utteranceId`，不得重复播放。`replyToTurnId` 对应触发本次回复的用户 `turnId`。开场白没有对应用户回合，因此可以省略 `replyToTurnId`，但始终携带新的 `utteranceId`。
 
 播报顺序与替换规则：
 

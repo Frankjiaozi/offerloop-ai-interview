@@ -276,7 +276,7 @@ describe("API 契约", () => {
         type: "offerloop.user-turn",
         turnId,
         text: "我会先用唯一键保证幂等。",
-        timestamp: "2026-12-16T11:00:00.000Z",
+        timestamp: "2026-12-16T11:00:00.000+00:00",
       }),
     ).toMatchObject({ turnId });
     expect(() =>

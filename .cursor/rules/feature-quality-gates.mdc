@@ -1,0 +1,30 @@
+---
+description: Mandatory quality gates before implementation and PR readiness
+alwaysApply: true
+---
+
+# Feature Quality Gates
+
+Before implementing any feature, fix, or refactor, read
+`docs/team-collaboration.md` section 6 and
+`docs/feature-delivery-checklist.md`.
+
+- Contract changes require a separate contract PR before feature code.
+- Write a risk matrix before coding: input bounds, failure paths, retry and
+  idempotency, concurrency, cancellation and cleanup, permissions and secrets,
+  and restart or multi-instance limits.
+- Every risk needs an implementation point and automated test; manual testing
+  does not replace repeatable tests.
+- Browser-visible flows require Playwright or equivalent browser E2E. External
+  cloud credentials use a separate controlled smoke test and deterministic test
+  doubles for UI automation.
+- Validate asynchronous state machines for success, failure, duplicates,
+  concurrency, response loss, and cleanup without blocking the primary request.
+- OpenAPI, docs, implementation, and tests must agree on fields, status codes,
+  and errors. Invalid input must not be silently dropped.
+- Disclose in-process state, single-instance assumptions, production switches,
+  compatibility behavior, and remaining independent review evidence.
+- Before review, run the targeted tests plus contracts, typecheck, full tests,
+  build, and required E2E on the latest synchronized commit.
+- Keep PRs Draft until code, tests, evidence, and affected-owner signoff are
+  complete. New commits after review require rerunning affected gates.

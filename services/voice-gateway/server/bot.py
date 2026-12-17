@@ -53,6 +53,8 @@ from pipecat.services.llm_service import LLMService
 from pipecat.services.settings import LLMSettings
 from pipecat.transcriptions.language import Language
 from pipecat.transports.base_transport import BaseTransport, TransportParams
+from pipecat.turns.user_stop import SpeechTimeoutUserTurnStopStrategy
+from pipecat.turns.user_turn_strategies import UserTurnStrategies
 from pipecat.workers.runner import WorkerRunner
 
 from offerloop_voice.aliyun_config import AliyunNlsConfig, AliyunNlsTokenProvider
@@ -333,10 +335,26 @@ async def run_voice_pipeline(
         stop_secs=_env_float("VOICE_VAD_STOP_SECS", 0.8, 0.1, 10.0),
         min_volume=_env_float("VOICE_VAD_MIN_VOLUME", 0.6, 0.0, 1.0),
     )
+    user_turn_pause_secs = _env_float(
+        "VOICE_USER_TURN_PAUSE_SECS",
+        1.4,
+        0.1,
+        10.0,
+    )
     user_aggregator, assistant_aggregator = LLMContextAggregatorPair(
         context,
         user_params=LLMUserAggregatorParams(
             vad_analyzer=SileroVADAnalyzer(params=vad_params),
+            # Smart Turn can treat a short mid-answer pause as a complete
+            # interview answer. Use a silence timer instead: after VAD confirms
+            # the user is quiet, wait another 1.4 seconds for them to resume.
+            user_turn_strategies=UserTurnStrategies(
+                stop=[
+                    SpeechTimeoutUserTurnStopStrategy(
+                        user_speech_timeout=user_turn_pause_secs,
+                    )
+                ],
+            ),
             # Noise-only interruptions should not replay the previous reply.
             empty_user_turn=None,
         ),

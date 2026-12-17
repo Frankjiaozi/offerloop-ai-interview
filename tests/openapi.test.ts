@@ -17,6 +17,9 @@ describe("OpenAPI 文档", () => {
       "/api/knowledge/search",
       "/api/settings",
       "/api/settings/test",
+      "/api/speech/realtime/sessions",
+      "/api/speech/realtime/sessions/{sessionId}/offer",
+      "/api/speech/realtime/sessions/{sessionId}",
       "/api/speech/settings",
       "/api/speech/settings/test",
       "/api/speech/transcribe",
@@ -24,6 +27,44 @@ describe("OpenAPI 文档", () => {
     expect(document.components.schemas.InterviewSession).toBeDefined();
     expect(document.components.schemas.KnowledgeSnippet).toBeDefined();
     expect(document.components.schemas.InterviewReport).toBeDefined();
+    expect(document.components.schemas.RealtimeVoiceOfferRequest).toBeDefined();
+    expect(document.components.schemas.RealtimeVoiceOfferResponse).toBeDefined();
+    expect(
+      document.components.schemas.RealtimeVoicePlaybackEvent,
+    ).toBeDefined();
+    const playbackSchema = document.components.schemas
+      .RealtimeVoicePlaybackEvent as unknown as {
+      oneOf: Array<{
+        properties: {
+          state: { const: string };
+          reason?: { enum: string[] };
+        };
+        required: string[];
+      }>;
+    };
+    const playbackBranches = Object.fromEntries(
+      playbackSchema.oneOf.map((branch) => [
+        branch.properties.state.const,
+        branch,
+      ]),
+    );
+    expect(playbackBranches.started.required).not.toContain("reason");
+    expect(playbackBranches.completed.required).not.toContain("reason");
+    expect(playbackBranches.interrupted.properties.reason?.enum).toEqual([
+      "user-speech",
+      "new-turn",
+      "session-released",
+      "session-expired",
+      "connection-lost",
+    ]);
+    expect(playbackBranches.discarded.properties.reason?.enum).toEqual([
+      "stale-turn",
+      "session-released",
+      "session-expired",
+    ]);
+    expect(
+      document.paths["/api/speech/transcribe"].post.deprecated,
+    ).toBe(true);
     expect(document["x-contract-source"]).toBe("src/contracts/*.ts");
   });
 });

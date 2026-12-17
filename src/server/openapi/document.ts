@@ -16,6 +16,15 @@ import {
   UpdateProviderSettingsSchema,
 } from "@/contracts/settings";
 import {
+  RealtimeVoiceIcePatchRequestSchema,
+  RealtimeVoiceIcePatchResponseSchema,
+  RealtimeVoiceOfferRequestSchema,
+  RealtimeVoiceOfferResponseSchema,
+  RealtimeVoicePlaybackEventSchema,
+  RealtimeVoiceSessionRequestSchema,
+  RealtimeVoiceSessionSchema,
+  RealtimeVoiceSpeakMessageSchema,
+  RealtimeVoiceUserTurnMessageSchema,
   SaveSpeechSettingsResponseSchema,
   SpeechSettingsSchema,
   SpeechTestResultSchema,
@@ -80,6 +89,42 @@ export function buildOpenApiDocument() {
         UpdateSpeechSettings: toSchema(UpdateSpeechSettingsSchema, "input"),
         SpeechTestResult: toSchema(SpeechTestResultSchema, "output"),
         SpeechTranscription: toSchema(SpeechTranscriptionSchema, "output"),
+        RealtimeVoiceSessionRequest: toSchema(
+          RealtimeVoiceSessionRequestSchema,
+          "input",
+        ),
+        RealtimeVoiceSession: toSchema(
+          RealtimeVoiceSessionSchema,
+          "output",
+        ),
+        RealtimeVoiceUserTurnMessage: toSchema(
+          RealtimeVoiceUserTurnMessageSchema,
+          "output",
+        ),
+        RealtimeVoiceSpeakMessage: toSchema(
+          RealtimeVoiceSpeakMessageSchema,
+          "input",
+        ),
+        RealtimeVoicePlaybackEvent: toSchema(
+          RealtimeVoicePlaybackEventSchema,
+          "output",
+        ),
+        RealtimeVoiceOfferRequest: toSchema(
+          RealtimeVoiceOfferRequestSchema,
+          "input",
+        ),
+        RealtimeVoiceOfferResponse: toSchema(
+          RealtimeVoiceOfferResponseSchema,
+          "output",
+        ),
+        RealtimeVoiceIcePatchRequest: toSchema(
+          RealtimeVoiceIcePatchRequestSchema,
+          "input",
+        ),
+        RealtimeVoiceIcePatchResponse: toSchema(
+          RealtimeVoiceIcePatchResponseSchema,
+          "output",
+        ),
         SaveSpeechSettingsResponse: toSchema(
           SaveSpeechSettingsResponseSchema,
           "output",

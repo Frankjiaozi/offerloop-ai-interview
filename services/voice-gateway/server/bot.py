@@ -17,19 +17,23 @@ Run with:
     uv run bot.py
 """
 
+import asyncio
 import os
 from pathlib import Path
 
 from dotenv import load_dotenv
+from fastapi import Request
 from loguru import logger
 from pipecat.audio.vad.silero import SileroVADAnalyzer
 from pipecat.audio.vad.vad_analyzer import VADParams
 from pipecat.frames.frames import (
     Frame,
+    InterruptionFrame,
     LLMContextFrame,
     LLMFullResponseEndFrame,
     LLMFullResponseStartFrame,
     LLMTextFrame,
+    TTSAudioRawFrame,
 )
 from pipecat.pipeline.pipeline import Pipeline
 from pipecat.pipeline.worker import PipelineParams, PipelineWorker
@@ -40,7 +44,7 @@ from pipecat.processors.aggregators.llm_response_universal import (
     LLMUserAggregatorParams,
     UserTurnStoppedMessage,
 )
-from pipecat.processors.frame_processor import FrameDirection
+from pipecat.processors.frame_processor import FrameDirection, FrameProcessor
 from pipecat.runner.types import RunnerArguments
 from pipecat.runner.utils import create_transport
 from pipecat.services.funasr.stt import FunASRSTTService
@@ -56,6 +60,7 @@ from offerloop_voice.aliyun_stt import AliyunRealtimeSTTService
 from offerloop_voice.aliyun_tts import AliyunTTSService
 from offerloop_voice.cosyvoice_config import CosyVoiceConfig
 from offerloop_voice.cosyvoice_tts import CosyVoiceTTSService
+from offerloop_voice.realtime_sessions import realtime_sessions
 
 SERVER_DIR = Path(__file__).resolve().parent
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -76,6 +81,11 @@ def _env_float(
     if not minimum <= value <= maximum:
         raise RuntimeError(f"{name} must be between {minimum} and {maximum}.")
     return value
+
+
+realtime_sessions.set_grace_seconds(
+    _env_float("VOICE_SESSION_GRACE_SECONDS", 30.0, 5.0, 300.0)
+)
 
 
 def _env_int(
@@ -235,11 +245,67 @@ class VoiceRelayService(LLMService):
         await self.push_frame(LLMFullResponseEndFrame())
 
 
-def _extract_speak_text(data: object) -> str:
-    if not isinstance(data, dict):
-        return ""
-    text = data.get("text")
-    return text.strip() if isinstance(text, str) else ""
+class PlaybackActivityObserver(FrameProcessor):
+    """Report when audio for the current interviewer reply reaches output."""
+
+    def __init__(self, on_audio_started) -> None:
+        super().__init__()
+        self._on_audio_started = on_audio_started
+
+    async def process_frame(self, frame: Frame, direction: FrameDirection):
+        await super().process_frame(frame, direction)
+        if direction == FrameDirection.DOWNSTREAM and isinstance(frame, TTSAudioRawFrame):
+            await self._on_audio_started()
+        await self.push_frame(frame, direction)
+
+
+class VoiceSessionController:
+    def __init__(self, worker, runner, relay: VoiceRelayService, output) -> None:
+        self._worker = worker
+        self._runner = runner
+        self._relay = relay
+        self._output = output
+
+    async def send_message(self, payload: dict[str, object]) -> None:
+        await self._worker.rtvi.send_server_message(payload)
+
+    async def stop_playback(self) -> None:
+        processed = asyncio.get_running_loop().create_future()
+
+        async def mark_processed(*_args) -> None:
+            if not processed.done():
+                processed.set_result(None)
+
+        await self._output.queue_frame(
+            InterruptionFrame(),
+            callback=mark_processed,
+        )
+        try:
+            await asyncio.wait_for(processed, timeout=2.0)
+        except TimeoutError:
+            logger.warning("Timed out while draining the previous audio output")
+
+    async def start_playback(self, text: str) -> None:
+        await self._relay.speak(text)
+
+    async def cancel_worker(self) -> None:
+        try:
+            await self._runner.cancel()
+        except Exception:
+            logger.warning("Voice worker was already closed")
+
+
+def _gateway_session_id(runner_args: RunnerArguments) -> str:
+    body = getattr(runner_args, "body", None)
+    if isinstance(body, dict):
+        offerloop_session_id = body.get("offerloopSessionId")
+        if (
+            isinstance(offerloop_session_id, str)
+            and 1 <= len(offerloop_session_id.strip()) <= 128
+        ):
+            return offerloop_session_id.strip()
+    session_id = getattr(runner_args, "session_id", None)
+    return session_id if isinstance(session_id, str) and session_id else "local-session"
 
 
 async def run_voice_pipeline(
@@ -257,9 +323,10 @@ async def run_voice_pipeline(
     logger.info(f"Using TTS provider: {os.getenv('VOICE_TTS_PROVIDER', 'aliyun')}")
 
     relay = VoiceRelayService()
-    turn_number = 0
-
     context = LLMContext()
+    session_id = _gateway_session_id(runner_args)
+    playback = realtime_sessions.playback(session_id)
+    playback_observer = PlaybackActivityObserver(playback.mark_audio_started)
     vad_params = VADParams(
         confidence=_env_float("VOICE_VAD_CONFIDENCE", 0.7, 0.0, 1.0),
         start_secs=_env_float("VOICE_VAD_START_SECS", 0.2, 0.0, 5.0),
@@ -275,6 +342,7 @@ async def run_voice_pipeline(
         ),
     )
 
+    transport_output = transport.output()
     pipeline = Pipeline(
         [
             transport.input(),
@@ -282,7 +350,8 @@ async def run_voice_pipeline(
             user_aggregator,
             relay,
             tts,
-            transport.output(),
+            playback_observer,
+            transport_output,
             assistant_aggregator,
         ]
     )
@@ -298,23 +367,29 @@ async def run_voice_pipeline(
 
     runner = WorkerRunner(handle_sigint=runner_args.handle_sigint)
     await runner.add_workers(worker)
+    controller = VoiceSessionController(worker, runner, relay, transport_output)
 
     @worker.rtvi.event_handler("on_client_message")
     async def on_client_message(rtvi, message):
         if message.type != "offerloop.speak":
             return
-        text = _extract_speak_text(message.data)
-        if text:
-            await relay.speak(text)
+        await realtime_sessions.handle_speak(session_id, message.data)
 
     @transport.event_handler("on_client_connected")
     async def on_client_connected(transport, client):
         logger.info("Client connected")
+        await realtime_sessions.attach(session_id, controller)
 
     @transport.event_handler("on_client_disconnected")
     async def on_client_disconnected(transport, client):
         logger.info("Client disconnected")
-        await runner.cancel()
+        # WebRTC may disappear during a page refresh or short network loss.
+        # Keep the logical session until reconnect or the gateway grace timer.
+        await realtime_sessions.disconnected(session_id, controller)
+
+    @user_aggregator.event_handler("on_user_turn_started")
+    async def on_user_turn_started(aggregator, strategy):
+        await playback.user_turn_started()
 
     @user_aggregator.event_handler("on_user_turn_stopped")
     async def on_user_turn_stopped(
@@ -322,17 +397,17 @@ async def run_voice_pipeline(
         strategy,
         message: UserTurnStoppedMessage,
     ):
-        nonlocal turn_number
         text = (message.content or "").strip()
         logger.info("User voice turn stopped ({} characters)", len(text))
-        if not text:
+        turn = playback.user_turn_stopped(text)
+        if turn is None:
             return
-        turn_number += 1
+        turn_id, content = turn
         await worker.rtvi.send_server_message(
             {
                 "type": "offerloop.user-turn",
-                "turnId": f"voice-{turn_number}",
-                "text": text,
+                "turnId": turn_id,
+                "text": content,
                 "timestamp": message.timestamp,
             }
         )
@@ -344,6 +419,7 @@ async def run_voice_pipeline(
     ):
         content = message.content or ""
         logger.info("Interviewer voice turn stopped ({} characters)", len(content))
+        await playback.assistant_turn_completed()
 
     await runner.run()
 
@@ -362,6 +438,22 @@ async def bot(runner_args: RunnerArguments):
 
     transport = await create_transport(runner_args, transport_params)
     await run_bot(transport, runner_args)
+
+
+from pipecat.runner.run import app
+
+
+@app.post("/internal/sessions/{session_id}/close")
+async def close_internal_session(session_id: str, request: Request):
+    try:
+        payload = await request.json()
+    except Exception:
+        payload = {}
+    reason = payload.get("reason") if isinstance(payload, dict) else None
+    if reason not in {"session-released", "session-expired"}:
+        return {"status": "invalid_reason"}
+    await realtime_sessions.release(session_id, reason)
+    return {"status": "success"}
 
 
 if __name__ == "__main__":

@@ -4,6 +4,7 @@ interface ApiErrorPayload {
   error?: {
     code?: string;
     message?: string;
+    details?: unknown;
   };
 }
 
@@ -12,6 +13,7 @@ export class ApiClientError extends Error {
     public readonly code: string,
     message: string,
     public readonly status: number,
+    public readonly details?: unknown,
   ) {
     super(message);
     this.name = "ApiClientError";
@@ -41,6 +43,7 @@ export async function apiFetch<T>(
       payload.error?.code ?? "REQUEST_FAILED",
       payload.error?.message ?? `请求失败（${response.status}）`,
       response.status,
+      payload.error?.details,
     );
   }
   const payload = await response.json();
@@ -92,6 +95,7 @@ export async function binaryFetch<T>(
       payload.error?.code ?? "REQUEST_FAILED",
       payload.error?.message ?? `请求失败（${response.status}）`,
       response.status,
+      payload.error?.details,
     );
   }
   const payload = await response.json();

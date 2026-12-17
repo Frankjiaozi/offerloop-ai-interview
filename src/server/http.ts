@@ -28,18 +28,31 @@ export async function handleApi<T>(
   try {
     return NextResponse.json(await operation(), { status });
   } catch (error) {
-    const normalized = normalizeUnknownError(error);
-    return NextResponse.json(
-      {
-        error: {
-          code: normalized.code,
-          message: normalized.message,
-          ...(normalized.details === undefined
-            ? {}
-            : { details: normalized.details }),
-        },
-      },
-      { status: normalized.status },
-    );
+    return errorJson(error);
   }
+}
+
+export async function handleNoContent(operation: () => void | Promise<void>) {
+  try {
+    await operation();
+    return new NextResponse(null, { status: 204 });
+  } catch (error) {
+    return errorJson(error);
+  }
+}
+
+function errorJson(error: unknown) {
+  const normalized = normalizeUnknownError(error);
+  return NextResponse.json(
+    {
+      error: {
+        code: normalized.code,
+        message: normalized.message,
+        ...(normalized.details === undefined
+          ? {}
+          : { details: normalized.details }),
+      },
+    },
+    { status: normalized.status },
+  );
 }

@@ -22,16 +22,27 @@ export default function InterviewRoomPage() {
   const [input, setInput] = useState("");
   const [finishConfirm, setFinishConfirm] = useState(false);
   const room = useInterviewSession(id);
-  const latestInterviewerText =
+  const latestInterviewerMessage =
     [...(room.session?.messages ?? [])]
       .reverse()
-      .find((message) => message.role === "interviewer")?.content ?? "";
+      .find((message) => message.role === "interviewer") ?? null;
   const voice = useRealtimeInterviewVoice({
-    initialAssistantText: latestInterviewerText,
-    async onFinalTranscript(text) {
+    interviewId: id,
+    initialAssistantMessage: latestInterviewerMessage
+      ? {
+          id: latestInterviewerMessage.id,
+          text: latestInterviewerMessage.content,
+        }
+      : null,
+    async onFinalTranscript(text, turnId) {
       if (room.isComplete) return null;
-      const outcome = await room.submitAnswer(text, "voice");
-      return outcome.applied ? outcome.interviewerText : null;
+      const outcome = await room.submitAnswer(text, "voice", turnId);
+      if (!outcome.applied || !outcome.interviewerMessage) return null;
+      return {
+        utteranceId: outcome.interviewerMessage.id,
+        replyToTurnId: turnId,
+        text: outcome.interviewerMessage.content,
+      };
     },
   });
 
@@ -62,8 +73,11 @@ export default function InterviewRoomPage() {
     const outcome = await room.submitAnswer(content, "text");
     if (outcome.applied) {
       setInput("");
-      if (outcome.interviewerText) {
-        voice.speak(outcome.interviewerText);
+      if (outcome.interviewerMessage) {
+        voice.speak({
+          utteranceId: outcome.interviewerMessage.id,
+          text: outcome.interviewerMessage.content,
+        });
       }
     }
   }

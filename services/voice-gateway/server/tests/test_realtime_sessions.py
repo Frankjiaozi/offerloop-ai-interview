@@ -1,0 +1,116 @@
+import unittest
+from uuid import uuid4
+
+from offerloop_voice.realtime_sessions import (
+    PlaybackController,
+    SpeakRequest,
+    parse_speak_message,
+)
+
+
+class PlaybackHarness:
+    def __init__(self) -> None:
+        self.events: list[dict[str, object]] = []
+        self.started: list[str] = []
+        self.stops = 0
+
+    async def send(self, payload: dict[str, object]) -> None:
+        self.events.append(payload)
+
+    async def stop(self) -> None:
+        self.stops += 1
+
+    async def start(self, text: str) -> None:
+        self.started.append(text)
+
+    async def attach(self, playback: PlaybackController) -> None:
+        await playback.attach(send=self.send, stop=self.stop, start=self.start)
+
+
+class RealtimePlaybackTests(unittest.IsolatedAsyncioTestCase):
+    async def test_emits_started_and_completed_once_for_one_utterance(self) -> None:
+        playback = PlaybackController()
+        harness = PlaybackHarness()
+        await harness.attach(playback)
+        request = SpeakRequest("message-1", "请讲一下你的项目。")
+
+        self.assertTrue(await playback.accept_speak(request))
+        await playback.mark_audio_started()
+        self.assertFalse(await playback.accept_speak(request))
+        await playback.assistant_turn_completed()
+
+        self.assertEqual(harness.started, ["请讲一下你的项目。"])
+        self.assertEqual(
+            [event["state"] for event in harness.events],
+            ["started", "completed"],
+        )
+        self.assertEqual(harness.events[0]["utteranceId"], "message-1")
+
+    async def test_user_speech_stops_before_interrupted_event(self) -> None:
+        playback = PlaybackController()
+        harness = PlaybackHarness()
+        await harness.attach(playback)
+        await playback.accept_speak(SpeakRequest("message-1", "正在播报"))
+        await playback.mark_audio_started()
+
+        await playback.user_turn_started()
+
+        self.assertEqual(harness.stops, 1)
+        self.assertEqual(harness.events[-1]["state"], "interrupted")
+        self.assertEqual(harness.events[-1]["reason"], "user-speech")
+        turn = playback.user_turn_stopped("我的回答")
+        self.assertIsNotNone(turn)
+        self.assertEqual(turn[1], "我的回答")
+
+    async def test_rejects_stale_reply_turn(self) -> None:
+        playback = PlaybackController()
+        harness = PlaybackHarness()
+        await harness.attach(playback)
+        await playback.user_turn_started()
+        old_turn = playback.user_turn_stopped("上一轮回答")
+        self.assertIsNotNone(old_turn)
+        await playback.user_turn_started()
+        playback.user_turn_stopped("更新的回答")
+
+        accepted = await playback.accept_speak(
+            SpeakRequest("old-message", "旧回答", old_turn[0])
+        )
+        self.assertFalse(accepted)
+
+    async def test_connection_lost_event_is_replayed_before_retry(self) -> None:
+        playback = PlaybackController()
+        first = PlaybackHarness()
+        await first.attach(playback)
+        request = SpeakRequest("message-1", "正在播报")
+        await playback.accept_speak(request)
+        await playback.mark_audio_started()
+
+        await playback.detach()
+
+        self.assertEqual(first.events[-1]["state"], "started")
+        second = PlaybackHarness()
+        await second.attach(playback)
+        self.assertEqual(second.events[-1]["state"], "interrupted")
+        self.assertEqual(second.events[-1]["reason"], "connection-lost")
+        self.assertTrue(await playback.accept_speak(request))
+        self.assertEqual(second.started, ["正在播报"])
+
+    async def test_parse_speak_enforces_frozen_contract(self) -> None:
+        self.assertIsNone(parse_speak_message({"utteranceId": "", "text": "播报"}))
+        self.assertIsNone(
+            parse_speak_message(
+                {"utteranceId": "message-1", "text": "播报", "replyToTurnId": "voice-1"}
+            )
+        )
+        parsed = parse_speak_message(
+            {
+                "utteranceId": "message-1",
+                "replyToTurnId": str(uuid4()),
+                "text": " 播报 ",
+            }
+        )
+        self.assertEqual(parsed.text, "播报")
+
+
+if __name__ == "__main__":
+    unittest.main()

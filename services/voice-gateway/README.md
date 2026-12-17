@@ -54,8 +54,9 @@ COSYVOICE_VOICE=longanhuan_v3
 ./services/voice-gateway/scripts/run.ps1
 ```
 
-网关监听 `http://localhost:7860`。面试页面通过
-`NEXT_PUBLIC_VOICE_GATEWAY_URL` 连接它的 `/api/offer`。
+网关监听 `http://localhost:7860`。浏览器不直接访问网关；Next.js 服务端用
+`VOICE_GATEWAY_URL` 代理创建会话、SDP offer 和 ICE candidate，并在显式释放、
+到期或面试结束时通知网关停止播报和关闭会话。
 
 脚本使用以下 ASCII 路径虚拟环境，避免中文路径影响本地模型依赖：
 
@@ -80,13 +81,13 @@ services/voice-gateway/server/artifacts/cosyvoice-longanhuan-v3-smoke.wav
 ## 浏览器协议
 
 浏览器通过 Pipecat SmallWebRTC 连接并监听标准转写事件。正式面试回合由网关
-通过自定义 RTVI 消息通知前端：
+通过已冻结的自定义 RTVI 消息通知前端：
 
 ```json
 {
   "type": "offerloop.user-turn",
-  "turnId": "voice-1",
-  "text": "聚合后的用户最终转写"
+  "turnId": "8e4c7eb1-b16f-4d28-a561-c55a03f5a9b2",
+  "text": "聚合后的用户最终转写（至少两个字符）"
 }
 ```
 
@@ -96,13 +97,17 @@ services/voice-gateway/server/artifacts/cosyvoice-longanhuan-v3-smoke.wav
 {
   "type": "offerloop.speak",
   "data": {
+    "utteranceId": "面试消息 ID",
+    "replyToTurnId": "8e4c7eb1-b16f-4d28-a561-c55a03f5a9b2",
     "text": "真实面试官回复"
   }
 }
 ```
 
-这些消息名称是本地重构阶段的临时内部协议；体验验证完成后会先冻结正式
-契约，再合并契约 PR。
+网关还会发送 `offerloop.playback` 的 `started`、`completed`、`interrupted`
+或 `discarded` 事件。同一 `utteranceId` 的重复消息会被忽略；唯一例外是断线
+期间为 `interrupted/connection-lost` 的播报，可在同一 OfferLoop 会话重连后
+重试。新回合、用户开口和会话释放都会先停止 TTS 和输出队列，再发送终态事件。
 
 ## 当前测试
 

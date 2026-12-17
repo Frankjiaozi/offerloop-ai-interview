@@ -1,4 +1,5 @@
 import { Mic, PhoneOff, TriangleAlert } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import type { RealtimeInterviewVoiceController } from "./use-realtime-interview-voice";
 
 interface InterviewVoiceControlsProps {
@@ -118,6 +119,25 @@ export function InterviewVoiceDetails({
         >
           <TriangleAlert size={14} className="mt-0.5 shrink-0" />
           <span>{voice.speechError}</span>
+        </div>
+      )}
+
+      {voice.sessionConflict && (
+        <div
+          className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[rgba(181,73,63,0.18)] bg-[var(--danger-soft)] px-3 py-2 text-[11px] leading-5 text-[var(--danger)]"
+          role="alert"
+        >
+          <span>
+            已有一个活跃语音会话（到期时间：
+            {new Date(voice.sessionConflict.expiresAt).toLocaleString()}）。
+            不会自动接管；确认释放后才能重新创建。
+          </span>
+          <Button
+            variant="secondary"
+            onClick={() => void voice.replaceConflictSession()}
+          >
+            释放旧会话并重连
+          </Button>
         </div>
       )}
 

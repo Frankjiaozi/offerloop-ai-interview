@@ -4,6 +4,7 @@ import type { AppDatabase } from "@/server/db/client";
 import { transaction } from "@/server/db/helpers";
 import { AppError } from "@/server/errors";
 import { retrieveKnowledge } from "@/server/rag/retriever";
+import { releaseRealtimeVoiceSessionForInterview } from "@/server/speech/realtime-sessions";
 import {
   findReportBySessionId,
   insertReport,
@@ -22,6 +23,7 @@ export async function finishInterview(db: AppDatabase, sessionId: string) {
   recoverStaleLocks(db);
   const existing = findReportBySessionId(db, sessionId);
   if (existing) {
+    await releaseRealtimeVoiceSessionForInterview(sessionId);
     return existing;
   }
   let session = findSessionById(db, sessionId);
@@ -133,6 +135,7 @@ export async function finishInterview(db: AppDatabase, sessionId: string) {
       }
       insertReport(db, report);
     });
+    await releaseRealtimeVoiceSessionForInterview(sessionId);
     return findReportBySessionId(db, sessionId) ?? report;
   } catch (error) {
     if (!findReportBySessionId(db, sessionId)) {

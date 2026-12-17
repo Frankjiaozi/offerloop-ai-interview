@@ -1,30 +1,88 @@
+import {
+  RealtimeVoicePlaybackEventSchema,
+  RealtimeVoiceSessionSchema,
+  RealtimeVoiceSpeakMessageSchema,
+  RealtimeVoiceUserTurnMessageSchema,
+  type RealtimeVoicePlaybackEvent,
+  type RealtimeVoiceSession,
+  type RealtimeVoiceSpeakMessage,
+  type RealtimeVoiceUserTurnMessage,
+} from "@/contracts/speech";
+
 export const VOICE_USER_TURN_MESSAGE = "offerloop.user-turn";
 export const VOICE_SPEAK_MESSAGE = "offerloop.speak";
+export const VOICE_SESSION_STORAGE_PREFIX = "offerloop:voice-session:";
 
-const configuredVoiceGatewayUrl =
-  process.env.NEXT_PUBLIC_VOICE_GATEWAY_URL || "http://localhost:7860";
-
-export function getVoiceGatewayOfferUrl(baseUrl = configuredVoiceGatewayUrl) {
-  return `${baseUrl.replace(/\/+$/, "")}/api/offer`;
+export interface RealtimeVoiceSpeakInput {
+  utteranceId: string;
+  replyToTurnId?: string;
+  text: string;
 }
 
-export interface VoiceUserTurn {
-  turnId: string;
-  text: string;
+export function buildVoiceSpeakMessage(
+  input: RealtimeVoiceSpeakInput,
+): RealtimeVoiceSpeakMessage | null {
+  const parsed = RealtimeVoiceSpeakMessageSchema.safeParse({
+    type: VOICE_SPEAK_MESSAGE,
+    data: input,
+  });
+  return parsed.success ? parsed.data : null;
+}
+
+export function voiceSessionStorageKey(interviewId: string) {
+  return `${VOICE_SESSION_STORAGE_PREFIX}${interviewId}`;
+}
+
+export function readStoredVoiceSession(
+  storage: Pick<Storage, "getItem">,
+  interviewId: string,
+): RealtimeVoiceSession | null {
+  const raw = storage.getItem(voiceSessionStorageKey(interviewId));
+  if (!raw) return null;
+  try {
+    const parsed = RealtimeVoiceSessionSchema.safeParse(JSON.parse(raw));
+    if (
+      !parsed.success ||
+      parsed.data.interviewId !== interviewId ||
+      Date.parse(parsed.data.expiresAt) <= Date.now()
+    ) {
+      return null;
+    }
+    return parsed.data;
+  } catch {
+    return null;
+  }
+}
+
+export function writeStoredVoiceSession(
+  storage: Pick<Storage, "setItem">,
+  session: RealtimeVoiceSession,
+) {
+  storage.setItem(
+    voiceSessionStorageKey(session.interviewId),
+    JSON.stringify(session),
+  );
+}
+
+export function clearStoredVoiceSession(
+  storage: Pick<Storage, "removeItem">,
+  interviewId: string,
+) {
+  storage.removeItem(voiceSessionStorageKey(interviewId));
 }
 
 export function parseVoiceUserTurnMessage(
   value: unknown,
-): VoiceUserTurn | null {
-  if (!value || typeof value !== "object") return null;
-  const message = value as Record<string, unknown>;
-  if (message.type !== VOICE_USER_TURN_MESSAGE) return null;
-  if (typeof message.turnId !== "string") return null;
-  if (typeof message.text !== "string") return null;
+): RealtimeVoiceUserTurnMessage | null {
+  const parsed = RealtimeVoiceUserTurnMessageSchema.safeParse(value);
+  return parsed.success ? parsed.data : null;
+}
 
-  const turnId = message.turnId.trim();
-  const text = message.text.trim();
-  return turnId && text ? { turnId, text } : null;
+export function parseRealtimeVoicePlaybackEvent(
+  value: unknown,
+): RealtimeVoicePlaybackEvent | null {
+  const parsed = RealtimeVoicePlaybackEventSchema.safeParse(value);
+  return parsed.success ? parsed.data : null;
 }
 
 export function readRealtimeVoiceError(

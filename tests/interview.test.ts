@@ -29,6 +29,11 @@ const aiMock = vi.hoisted(() => ({
     | null
     | ((args: EvaluatorInput) => InterviewReport | Promise<InterviewReport>),
 }));
+const releaseVoiceSessionMock = vi.hoisted(() => vi.fn());
+
+vi.mock("@/server/speech/realtime-sessions", () => ({
+  releaseRealtimeVoiceSessionForInterview: releaseVoiceSessionMock,
+}));
 
 // 模拟 C 维护的 AI 服务导出：默认透传真实实现（保持原有用例行为不变），
 // 新增用例里通过 handler 注入纯内存 mock，全程离线、不依赖模型密钥。
@@ -123,6 +128,7 @@ beforeEach(() => {
   vi.spyOn(Math, "random").mockReturnValue(0);
   db = createDatabase(":memory:");
   seedDatabase(db);
+  releaseVoiceSessionMock.mockClear();
 });
 
 afterEach(() => {
@@ -178,6 +184,49 @@ describe("多轮面试状态机", () => {
     expect(first.currentQuestionIndex).toBe(0);
     expect(duplicate.candidateMessage.id).toBe(first.candidateMessage.id);
     expect(getInterview(db, session.id).messages).toHaveLength(3);
+  });
+
+  it("同一回合仍在处理中时拒绝并发重试，避免生成两份回答", async () => {
+    let releaseReply: () => void = () => undefined;
+    const replyGate = new Promise<void>((resolve) => {
+      releaseReply = resolve;
+    });
+    aiMock.coachHandler = async () => {
+      await replyGate;
+      return "请继续补充你的判断依据？";
+    };
+    const session = createInterview(db, {
+      roleSlug: "java-backend",
+      difficulty: "mid",
+      mode: "practice",
+      questionCount: 3,
+      durationMinutes: 20,
+      focusAreas: [],
+    });
+    const clientMessageId = "dd5a7344-ec25-4b28-9c1e-e3e4c514cc54";
+    const first = submitAnswer(db, session.id, {
+      content: "我会先定位重复消费发生在哪个确认边界。",
+      inputMode: "voice",
+      clientMessageId,
+    });
+    await vi.waitFor(() => expect(aiMock.coachCalls).toHaveLength(1));
+
+    await expect(
+      submitAnswer(db, session.id, {
+        content: "我会先定位重复消费发生在哪个确认边界。",
+        inputMode: "voice",
+        clientMessageId,
+      }),
+    ).rejects.toMatchObject({ code: "SESSION_BUSY", status: 409 });
+
+    releaseReply();
+    await first;
+    expect(
+      getInterview(db, session.id).messages?.filter(
+        (message) => message.role === "candidate",
+      ),
+    ).toHaveLength(1);
+    expect(aiMock.coachCalls).toHaveLength(1);
   });
 
   it("并发提交不同回答时只允许一个请求推进状态", async () => {
@@ -294,6 +343,7 @@ describe("多轮面试状态机", () => {
 
     // 结束面试并生成报告（至少一条候选回答，mock 模式下走规则评分）。
     const report = await finishInterview(db, session.id);
+    expect(releaseVoiceSessionMock).toHaveBeenCalledWith(session.id);
     expect(report.sessionId).toBe(session.id);
     expect(report.overallScore).toBeGreaterThanOrEqual(0);
     expect(report.overallScore).toBeLessThanOrEqual(100);

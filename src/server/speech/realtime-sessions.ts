@@ -49,6 +49,36 @@ function gatewayBaseUrl() {
   );
 }
 
+async function assertSpeechGatewayReady() {
+  let response: Response;
+  try {
+    response = await fetch(`${gatewayBaseUrl()}/internal/ready`, {
+      cache: "no-store",
+      signal: AbortSignal.timeout(3_000),
+    });
+  } catch {
+    throw new AppError(
+      "VOICE_GATEWAY_UNAVAILABLE",
+      "无法连接实时语音网关，请确认 Voice Gateway 已启动",
+      502,
+    );
+  }
+  if (response.status === 503) {
+    throw new AppError(
+      "SPEECH_NOT_CONFIGURED",
+      "实时语音服务尚未配置，请先完成语音识别和合成配置。",
+      503,
+    );
+  }
+  if (!response.ok) {
+    throw new AppError(
+      "VOICE_GATEWAY_UNAVAILABLE",
+      "实时语音网关暂时不可用",
+      502,
+    );
+  }
+}
+
 async function closeGatewaySession(
   sessionId: string,
   reason: "session-released" | "session-expired",
@@ -61,7 +91,7 @@ async function closeGatewaySession(
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ reason }),
         cache: "no-store",
-        signal: AbortSignal.timeout(5_000),
+        signal: AbortSignal.timeout(2_000),
       },
     );
   } catch {
@@ -148,9 +178,9 @@ function interviewDeadlineMs(startedAt: string, durationMinutes: number) {
   return Date.parse(startedAt) + durationMinutes * 60_000;
 }
 
-export function createRealtimeVoiceSession(
+export async function createRealtimeVoiceSession(
   input: unknown,
-): RealtimeVoiceSession {
+): Promise<RealtimeVoiceSession> {
   const parsed = parsePayload(
     RealtimeVoiceSessionRequestSchema,
     input,
@@ -175,6 +205,7 @@ export function createRealtimeVoiceSession(
       409,
     );
   }
+  await assertSpeechGatewayReady();
 
   const activeId = registry.byInterview.get(interview.id);
   const active = activeId ? registry.byId.get(activeId) : undefined;
@@ -264,6 +295,13 @@ async function gatewayRequest(
   if (response.status === 400) {
     throw new AppError(invalidCode, invalidMessage, 422);
   }
+  if (response.status === 503) {
+    throw new AppError(
+      "SPEECH_NOT_CONFIGURED",
+      "实时语音服务尚未配置，请先完成语音识别和合成配置。",
+      503,
+    );
+  }
   if (!response.ok) {
     throw new AppError(
       "VOICE_GATEWAY_UNAVAILABLE",
@@ -286,6 +324,7 @@ export async function proxyRealtimeVoiceOffer(
     "SDP offer 不符合 SmallWebRTC 要求",
   );
   const session = activeSessionRecord(parsedSessionId);
+  await assertSpeechGatewayReady();
   const response = await gatewayRequest(
     "/api/offer",
     {
@@ -362,13 +401,13 @@ export async function releaseRealtimeVoiceSession(sessionId: string) {
   await closeGatewaySession(parsedSessionId, "session-released");
 }
 
-export async function releaseRealtimeVoiceSessionForInterview(
+export function releaseRealtimeVoiceSessionForInterview(
   interviewId: string,
 ) {
   const sessionId = registry.byInterview.get(interviewId);
   if (!sessionId) return;
   removeSessionRecord(sessionId);
-  await closeGatewaySession(sessionId, "session-released");
+  void closeGatewaySession(sessionId, "session-released");
 }
 
 export function resetRealtimeVoiceSessionsForTests() {

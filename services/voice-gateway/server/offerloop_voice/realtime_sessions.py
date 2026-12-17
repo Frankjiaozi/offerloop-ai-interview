@@ -13,6 +13,13 @@ from loguru import logger
 PlaybackEventSender = Callable[[dict[str, Any]], Awaitable[None]]
 PlaybackStopper = Callable[[], Awaitable[None]]
 PlaybackStarter = Callable[[str], Awaitable[None]]
+MAX_USER_TURN_CHARACTERS = 5000
+
+
+class UserTurnTooLongError(ValueError):
+    def __init__(self, length: int) -> None:
+        super().__init__(f"User turn is {length} characters; maximum is {MAX_USER_TURN_CHARACTERS}.")
+        self.length = length
 
 
 @dataclass(frozen=True)
@@ -232,6 +239,8 @@ class PlaybackController:
 
     def user_turn_stopped(self, text: str) -> tuple[str, str] | None:
         content = text.strip()
+        if len(content) > MAX_USER_TURN_CHARACTERS:
+            raise UserTurnTooLongError(len(content))
         if len(content) < 2:
             return None
         turn_id = self._pending_turn_id or str(uuid4())

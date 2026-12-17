@@ -118,7 +118,17 @@ export function InterviewVoiceDetails({
           role="alert"
         >
           <TriangleAlert size={14} className="mt-0.5 shrink-0" />
-          <span>{voice.speechError}</span>
+          <div className="flex flex-1 flex-wrap items-center justify-between gap-2">
+            <span>{voice.speechError}</span>
+            {voice.pendingRetry && (
+              <Button
+                variant="secondary"
+                onClick={() => voice.retryFailedTurn()}
+              >
+                重试提交上一轮回答
+              </Button>
+            )}
+          </div>
         </div>
       )}
 

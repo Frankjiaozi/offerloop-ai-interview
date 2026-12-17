@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -28,6 +28,7 @@ function createEnvFile(content: string) {
 }
 
 afterEach(() => {
+  vi.unstubAllEnvs();
   for (const directory of directories.splice(0)) {
     rmSync(directory, { recursive: true, force: true });
   }
@@ -134,6 +135,16 @@ LLM_API_KEY=old-secret
         new Request("https://example.com/api/speech/settings"),
       ),
     ).toThrow("只允许在本机访问");
+  });
+
+  it("生产环境不会用开发开关放开远程语音接口", () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("ALLOW_REMOTE_SPEECH", "true");
+    expect(() =>
+      assertLocalSpeechAccess(
+        new Request("https://example.com/api/speech/transcribe"),
+      ),
+    ).toThrow("语音接口只允许在本机访问");
   });
 
   it("阿里云语音配置脱敏保存，并保留未重新提交的密钥", () => {

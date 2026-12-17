@@ -23,6 +23,7 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 from fastapi import Request
+from fastapi.responses import JSONResponse
 from loguru import logger
 from pipecat.audio.vad.silero import SileroVADAnalyzer
 from pipecat.audio.vad.vad_analyzer import VADParams
@@ -62,7 +63,12 @@ from offerloop_voice.aliyun_stt import AliyunRealtimeSTTService
 from offerloop_voice.aliyun_tts import AliyunTTSService
 from offerloop_voice.cosyvoice_config import CosyVoiceConfig
 from offerloop_voice.cosyvoice_tts import CosyVoiceTTSService
-from offerloop_voice.realtime_sessions import realtime_sessions
+from offerloop_voice.readiness import voice_provider_configuration_error
+from offerloop_voice.realtime_sessions import (
+    MAX_USER_TURN_CHARACTERS,
+    UserTurnTooLongError,
+    realtime_sessions,
+)
 
 SERVER_DIR = Path(__file__).resolve().parent
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -417,7 +423,17 @@ async def run_voice_pipeline(
     ):
         text = (message.content or "").strip()
         logger.info("User voice turn stopped ({} characters)", len(text))
-        turn = playback.user_turn_stopped(text)
+        try:
+            turn = playback.user_turn_stopped(text)
+        except UserTurnTooLongError:
+            logger.warning(
+                "User voice turn exceeded the {} character contract limit",
+                MAX_USER_TURN_CHARACTERS,
+            )
+            await worker.rtvi.send_error(
+                f"本次回答超过 {MAX_USER_TURN_CHARACTERS} 字符，未提交，请精简后重新回答。"
+            )
+            return
         if turn is None:
             return
         turn_id, content = turn
@@ -459,6 +475,15 @@ async def bot(runner_args: RunnerArguments):
 
 
 from pipecat.runner.run import app
+
+
+@app.get("/internal/ready")
+async def internal_ready():
+    configuration_error = voice_provider_configuration_error()
+    if configuration_error is not None:
+        logger.warning("Voice providers are not configured: {}", configuration_error)
+        return JSONResponse(status_code=503, content={"status": "not-configured"})
+    return {"status": "ready"}
 
 
 @app.post("/internal/sessions/{session_id}/close")

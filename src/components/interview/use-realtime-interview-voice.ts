@@ -14,6 +14,7 @@ import { speechApi } from "@/lib/api/speech";
 import {
   buildVoiceSpeakMessage,
   clearStoredVoiceSession,
+  isOversizedVoiceUserTurnMessage,
   parseRealtimeVoicePlaybackEvent,
   parseVoiceUserTurnMessage,
   readRealtimeVoiceError,
@@ -47,6 +48,7 @@ export interface RealtimeInterviewVoiceController {
   interimTranscript: string;
   speechError: string | null;
   sessionConflict: VoiceSessionConflict | null;
+  pendingRetry: boolean;
   microphones: VoiceDeviceOption[];
   speakers: VoiceDeviceOption[];
   selectedMicrophoneId: string;
@@ -54,10 +56,17 @@ export interface RealtimeInterviewVoiceController {
   connect: () => Promise<void>;
   disconnect: () => Promise<void>;
   replaceConflictSession: () => Promise<void>;
+  retryFailedTurn: () => void;
   setMicrophone: (deviceId: string) => void;
   setSpeaker: (deviceId: string) => void;
   clearSpeechError: () => void;
   speak: (input: RealtimeVoiceSpeakInput) => boolean;
+}
+
+export interface VoiceTurnSubmissionResult {
+  speak: RealtimeVoiceSpeakInput | null;
+  retryable: boolean;
+  errorMessage: string | null;
 }
 
 interface UseRealtimeInterviewVoiceOptions {
@@ -69,7 +78,7 @@ interface UseRealtimeInterviewVoiceOptions {
   onFinalTranscript: (
     text: string,
     turnId: string,
-  ) => Promise<RealtimeVoiceSpeakInput | null>;
+  ) => Promise<VoiceTurnSubmissionResult>;
 }
 
 function toDeviceOptions(devices: MediaDeviceInfo[]): VoiceDeviceOption[] {
@@ -116,6 +125,7 @@ export function useRealtimeInterviewVoice({
   const [submitting, setSubmitting] = useState(false);
   const [interimTranscript, setInterimTranscript] = useState("");
   const [speechError, setSpeechError] = useState<string | null>(null);
+  const [pendingRetry, setPendingRetry] = useState(false);
   const [sessionConflict, setSessionConflict] =
     useState<VoiceSessionConflict | null>(null);
   const [microphones, setMicrophones] = useState<VoiceDeviceOption[]>([]);
@@ -132,7 +142,11 @@ export function useRealtimeInterviewVoice({
   const initialAssistantMessageRef = useRef(initialAssistantMessage);
   const initialAssistantSpokenRef = useRef(false);
   const turnGenerationRef = useRef(0);
-  const completedTurnIdsRef = useRef(new Set<string>());
+  const settledTurnIdsRef = useRef(new Set<string>());
+  const pendingTurnRef = useRef<{
+    text: string;
+    turnId: string;
+  } | null>(null);
   const currentUtteranceIdRef = useRef<string | null>(null);
   const submissionChainRef = useRef<Promise<void>>(Promise.resolve());
 
@@ -181,8 +195,18 @@ export function useRealtimeInterviewVoice({
     (text: string, turnId: string) => {
       const client = clientRef.current;
       if (!client || !client.connected) return;
-      if (completedTurnIdsRef.current.has(turnId)) return;
-      completedTurnIdsRef.current.add(turnId);
+      if (settledTurnIdsRef.current.has(turnId)) return;
+      if (
+        pendingTurnRef.current &&
+        pendingTurnRef.current.turnId !== turnId
+      ) {
+        const message =
+          "上一轮回答尚未确认提交成功，请先重试提交，避免同一回答被保存两次。";
+        setSpeechError(message);
+        toast.error(message);
+        return;
+      }
+      settledTurnIdsRef.current.add(turnId);
       setInterimTranscript("");
 
       const generation = turnGenerationRef.current;
@@ -192,20 +216,37 @@ export function useRealtimeInterviewVoice({
           setSubmitting(true);
           setSpeechError(null);
           try {
-            const reply = await onFinalTranscriptRef.current(text, turnId);
+            const result = await onFinalTranscriptRef.current(text, turnId);
+            if (result.retryable) {
+              settledTurnIdsRef.current.delete(turnId);
+              pendingTurnRef.current = { text, turnId };
+              setPendingRetry(true);
+              const message =
+                result.errorMessage ?? "回答提交失败，请使用同一回合重试。";
+              setSpeechError(message);
+              toast.error(message);
+              return;
+            }
+            if (result.errorMessage) {
+              setSpeechError(result.errorMessage);
+              toast.error(result.errorMessage);
+              return;
+            }
             if (
-              reply &&
+              result.speak &&
               clientRef.current === client &&
               client.connected &&
               generation === turnGenerationRef.current
             ) {
               sendSpeak(client, {
-                ...reply,
+                ...result.speak,
                 replyToTurnId: turnId,
               });
             }
           } catch (error) {
-            completedTurnIdsRef.current.delete(turnId);
+            settledTurnIdsRef.current.delete(turnId);
+            pendingTurnRef.current = { text, turnId };
+            setPendingRetry(true);
             const message = readRealtimeVoiceError(
               error,
               "回答提交失败，请稍后再试。",
@@ -221,11 +262,27 @@ export function useRealtimeInterviewVoice({
     [sendSpeak],
   );
 
+  const retryFailedTurn = useCallback(() => {
+    const pending = pendingTurnRef.current;
+    const client = clientRef.current;
+    if (!pending || !client || !client.connected) return;
+    pendingTurnRef.current = null;
+    setPendingRetry(false);
+    setSpeechError(null);
+    queueUserTurn(pending.text, pending.turnId);
+  }, [queueUserTurn]);
+
   const handleServerMessage = useCallback(
     (data: unknown) => {
       const turn = parseVoiceUserTurnMessage(data);
       if (turn) {
         queueUserTurn(turn.text, turn.turnId);
+        return;
+      }
+      if (isOversizedVoiceUserTurnMessage(data)) {
+        const message = "本次回答超过 5000 字符，未提交，请精简后重新回答。";
+        setSpeechError(message);
+        toast.error(message);
         return;
       }
       const playback = parseRealtimeVoicePlaybackEvent(data);
@@ -283,7 +340,7 @@ export function useRealtimeInterviewVoice({
     setUserSpeaking(false);
     setSubmitting(false);
     initialAssistantSpokenRef.current = false;
-    completedTurnIdsRef.current = new Set();
+    settledTurnIdsRef.current = new Set();
     currentUtteranceIdRef.current = null;
     turnGenerationRef.current += 1;
     submissionChainRef.current = Promise.resolve();
@@ -484,6 +541,8 @@ export function useRealtimeInterviewVoice({
     setUserSpeaking(false);
     setSubmitting(false);
     setInterimTranscript("");
+    pendingTurnRef.current = null;
+    setPendingRetry(false);
   }, [interviewId]);
 
   const setMicrophone = useCallback((deviceId: string) => {
@@ -523,6 +582,7 @@ export function useRealtimeInterviewVoice({
     interimTranscript,
     speechError,
     sessionConflict,
+    pendingRetry,
     microphones,
     speakers,
     selectedMicrophoneId,
@@ -530,6 +590,7 @@ export function useRealtimeInterviewVoice({
     connect: startConnection,
     disconnect,
     replaceConflictSession,
+    retryFailedTurn,
     setMicrophone,
     setSpeaker,
     clearSpeechError: () => setSpeechError(null),

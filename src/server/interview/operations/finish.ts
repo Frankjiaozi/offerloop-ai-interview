@@ -23,7 +23,7 @@ export async function finishInterview(db: AppDatabase, sessionId: string) {
   recoverStaleLocks(db);
   const existing = findReportBySessionId(db, sessionId);
   if (existing) {
-    await releaseRealtimeVoiceSessionForInterview(sessionId);
+    releaseRealtimeVoiceSessionForInterview(sessionId);
     return existing;
   }
   let session = findSessionById(db, sessionId);
@@ -135,7 +135,7 @@ export async function finishInterview(db: AppDatabase, sessionId: string) {
       }
       insertReport(db, report);
     });
-    await releaseRealtimeVoiceSessionForInterview(sessionId);
+    releaseRealtimeVoiceSessionForInterview(sessionId);
     return findReportBySessionId(db, sessionId) ?? report;
   } catch (error) {
     if (!findReportBySessionId(db, sessionId)) {

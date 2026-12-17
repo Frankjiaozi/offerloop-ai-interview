@@ -2,8 +2,10 @@ import unittest
 from uuid import uuid4
 
 from offerloop_voice.realtime_sessions import (
+    MAX_USER_TURN_CHARACTERS,
     PlaybackController,
     SpeakRequest,
+    UserTurnTooLongError,
     parse_speak_message,
 )
 
@@ -110,6 +112,19 @@ class RealtimePlaybackTests(unittest.IsolatedAsyncioTestCase):
             }
         )
         self.assertEqual(parsed.text, "播报")
+
+    async def test_user_turn_enforces_both_contract_length_bounds(self) -> None:
+        playback = PlaybackController()
+        await playback.user_turn_started()
+        playback.user_turn_stopped("a")
+        await playback.user_turn_started()
+        accepted = playback.user_turn_stopped("a" * MAX_USER_TURN_CHARACTERS)
+        self.assertIsNotNone(accepted)
+        self.assertEqual(len(accepted[1]), MAX_USER_TURN_CHARACTERS)
+
+        await playback.user_turn_started()
+        with self.assertRaises(UserTurnTooLongError):
+            playback.user_turn_stopped("a" * (MAX_USER_TURN_CHARACTERS + 1))
 
 
 if __name__ == "__main__":

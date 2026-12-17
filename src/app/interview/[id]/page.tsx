@@ -35,13 +35,25 @@ export default function InterviewRoomPage() {
         }
       : null,
     async onFinalTranscript(text, turnId) {
-      if (room.isComplete) return null;
+      if (room.isComplete) {
+        return { speak: null, retryable: false, errorMessage: null };
+      }
       const outcome = await room.submitAnswer(text, "voice", turnId);
-      if (!outcome.applied || !outcome.interviewerMessage) return null;
+      if (!outcome.applied || !outcome.interviewerMessage) {
+        return {
+          speak: null,
+          retryable: outcome.retryable,
+          errorMessage: outcome.errorMessage,
+        };
+      }
       return {
-        utteranceId: outcome.interviewerMessage.id,
-        replyToTurnId: turnId,
-        text: outcome.interviewerMessage.content,
+        speak: {
+          utteranceId: outcome.interviewerMessage.id,
+          replyToTurnId: turnId,
+          text: outcome.interviewerMessage.content,
+        },
+        retryable: false,
+        errorMessage: null,
       };
     },
   });

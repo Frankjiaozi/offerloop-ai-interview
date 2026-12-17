@@ -12,6 +12,8 @@ import {
 export interface SubmitAnswerOutcome {
   applied: boolean;
   interviewerMessage: Pick<InterviewMessage, "id" | "content"> | null;
+  retryable: boolean;
+  errorMessage: string | null;
 }
 
 export function useInterviewSession(sessionId: string) {
@@ -81,7 +83,12 @@ export function useInterviewSession(sessionId: string) {
       sendingRef.current ||
       finishingRef.current
     ) {
-      return { applied: false, interviewerMessage: null };
+      return {
+        applied: false,
+        interviewerMessage: null,
+        retryable: false,
+        errorMessage: null,
+      };
     }
 
     const clientMessageId =
@@ -122,6 +129,8 @@ export function useInterviewSession(sessionId: string) {
           id: result.interviewerMessage.id,
           content: result.interviewerMessage.content,
         },
+        retryable: false,
+        errorMessage: null,
       };
     } catch (error) {
       let recovered = false;
@@ -129,11 +138,20 @@ export function useInterviewSession(sessionId: string) {
         InterviewMessage,
         "id" | "content"
       > | null = null;
-      if (
-        error instanceof ApiClientError &&
-        ["SESSION_BUSY", "SESSION_VERSION_CONFLICT"].includes(error.code)
-      ) {
-        await new Promise((resolve) => window.setTimeout(resolve, 900));
+      const recoverable =
+        !(error instanceof ApiClientError) ||
+        error.status === 0 ||
+        error.status >= 500 ||
+        ["SESSION_BUSY", "SESSION_VERSION_CONFLICT"].includes(error.code);
+      const recoveryAttempts = recoverable
+        ? inputMode === "voice"
+          ? 3
+          : 1
+        : 0;
+      for (let attempt = 0; attempt < recoveryAttempts; attempt += 1) {
+        if (attempt > 0) {
+          await new Promise((resolve) => window.setTimeout(resolve, 900));
+        }
         try {
           const refreshed = await interviewApi.interview(activeSession.id);
           setSession(refreshed);
@@ -142,34 +160,49 @@ export function useInterviewSession(sessionId: string) {
               message.role === "candidate" &&
               message.clientMessageId === clientMessageId,
           );
-          recovered = Boolean(recoveredCandidate);
-          if (recovered) {
+          const recoveredReply = recoveredCandidate
+            ? refreshed.messages
+                ?.filter(
+                  (message) =>
+                    message.role === "interviewer" &&
+                    message.sequenceNo === recoveredCandidate.sequenceNo + 1,
+                )
+                .sort((left, right) => left.sequenceNo - right.sequenceNo)[0]
+            : undefined;
+          if (recoveredReply) {
+            recovered = true;
             if (!explicitClientMessageId) {
               clearPendingAnswerId(window.sessionStorage, activeSession.id);
             }
-            const recoveredReply = refreshed.messages
-              ?.filter(
-                (message) =>
-                  message.role === "interviewer" &&
-                  recoveredCandidate &&
-                  message.sequenceNo > recoveredCandidate.sequenceNo,
-              )
-              .sort((left, right) => left.sequenceNo - right.sequenceNo)[0];
-            if (recoveredReply) {
-              interviewerMessage = {
-                id: recoveredReply.id,
-                content: recoveredReply.content,
-              };
-            }
+            interviewerMessage = {
+              id: recoveredReply.id,
+              content: recoveredReply.content,
+            };
+            break;
           }
         } catch {
-          // The original actionable error below is more useful.
+          // A later attempt may succeed after a transient network failure.
         }
       }
+      const errorMessage =
+        error instanceof Error && error.message.trim()
+          ? error.message.trim()
+          : "回答提交失败，请稍后重试";
       if (!recovered) {
-        toast.error(error instanceof Error ? error.message : "回答提交失败");
+        if (inputMode !== "voice") {
+          toast.error(errorMessage);
+        }
       }
-      return { applied: recovered, interviewerMessage };
+      return {
+        applied: recovered,
+        interviewerMessage,
+        retryable:
+          !recovered &&
+          recoverable &&
+          inputMode === "voice" &&
+          Boolean(explicitClientMessageId),
+        errorMessage: recovered ? null : errorMessage,
+      };
     } finally {
       sendingRef.current = false;
       setSending(false);

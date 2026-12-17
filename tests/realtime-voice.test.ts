@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildVoiceSpeakMessage,
   clearStoredVoiceSession,
+  isOversizedVoiceUserTurnMessage,
   parseRealtimeVoicePlaybackEvent,
   parseVoiceUserTurnMessage,
   readRealtimeVoiceError,
@@ -55,6 +56,24 @@ describe("实时语音网关消息", () => {
       state: "interrupted",
       reason: "user-speech",
     });
+  });
+
+  it("识别旧网关可能发出的超长 user-turn，供界面明确提示", () => {
+    const turnId = "8e4c7eb1-b16f-4d28-a561-c55a03f5a9b2";
+    expect(
+      isOversizedVoiceUserTurnMessage({
+        type: VOICE_USER_TURN_MESSAGE,
+        turnId,
+        text: "a".repeat(5001),
+      }),
+    ).toBe(true);
+    expect(
+      isOversizedVoiceUserTurnMessage({
+        type: VOICE_USER_TURN_MESSAGE,
+        turnId,
+        text: "a".repeat(5000),
+      }),
+    ).toBe(false);
   });
 
   it("从不同错误形态提取可展示消息且不回显对象原文", () => {

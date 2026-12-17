@@ -109,6 +109,14 @@ services/voice-gateway/server/artifacts/cosyvoice-longanhuan-v3-smoke.wav
 期间为 `interrupted/connection-lost` 的播报，可在同一 OfferLoop 会话重连后
 重试。新回合、用户开口和会话释放都会先停止 TTS 和输出队列，再发送终态事件。
 
+## 部署边界
+
+实时会话的控制记录保存在 Next.js 进程内存中，适用于当前的本机单进程运行。
+它不支持多实例共享，也不支持重启后续用同一个控制记录；部署多个实例时，
+创建会话、offer、ICE、释放和结束请求必须命中同一实例（例如使用粘性会话），
+或者先增加数据库/Redis 等共享会话存储。Voice Gateway 自己仍会在连接丢失的
+宽限期后停止媒体任务，但这不能替代 Next.js 侧的控制记录。
+
 ## 当前测试
 
 ```powershell

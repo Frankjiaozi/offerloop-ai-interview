@@ -78,6 +78,21 @@ export function parseVoiceUserTurnMessage(
   return parsed.success ? parsed.data : null;
 }
 
+export function isOversizedVoiceUserTurnMessage(value: unknown) {
+  if (!value || typeof value !== "object") return false;
+  const message = value as {
+    type?: unknown;
+    turnId?: unknown;
+    text?: unknown;
+  };
+  return (
+    message.type === VOICE_USER_TURN_MESSAGE &&
+    typeof message.turnId === "string" &&
+    typeof message.text === "string" &&
+    message.text.trim().length > 5000
+  );
+}
+
 export function parseRealtimeVoicePlaybackEvent(
   value: unknown,
 ): RealtimeVoicePlaybackEvent | null {

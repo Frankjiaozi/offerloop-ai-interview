@@ -15,7 +15,7 @@
 | --- | --- | --- |
 | `VOICE_GATEWAY_URL` | `http://127.0.0.1:7860` | Next.js 服务端专用；HTTP(S) 绝对地址，不能包含用户名或密码 |
 | `VOICE_STT_PROVIDER` | `aliyun` | `aliyun` 或 `sensevoice` |
-| `VOICE_TTS_PROVIDER` | `aliyun` | `aliyun`、`cosyvoice` 或 `kokoro` |
+| `VOICE_TTS_PROVIDER` | `cosyvoice` | `aliyun`、`cosyvoice` 或 `kokoro` |
 | `ALIYUN_NLS_REGION_ID` | `cn-shanghai` | `cn-shanghai`、`cn-beijing` 或 `cn-shenzhen` |
 | `COSYVOICE_REGION` | `cn-beijing` | 百炼支持的六个区域 |
 | `COSYVOICE_MODEL` | `cosyvoice-v3-flash` | 非空字符串，最长 128 字符 |
@@ -31,3 +31,13 @@
 - 配置缺失应由服务端就绪检查返回不可用状态，不能暴露缺失值是哪个真实凭证内容。
 
 执行 Schema 以 `src/contracts/speech.ts` 的 `VoiceGatewayRuntimeConfigSchema` 为准。
+
+## 不纳入冻结范围的本地调优
+
+以下配置只影响当前网关的采样、时延、音量、静音判定、连接宽限或外部服务调用参数，不属于跨进程契约字段：
+
+- `COSYVOICE_SAMPLE_RATE`、`COSYVOICE_VOLUME`、`COSYVOICE_SPEECH_RATE`、`COSYVOICE_PITCH_RATE`、超时参数和本地分段参数。
+- `ALIYUN_STT_*`、`ALIYUN_TTS_*` 中的采样率、音色、语速、音调和超时参数。
+- `VOICE_VAD_*`、`VOICE_USER_TURN_PAUSE_SECS`、`VOICE_SESSION_GRACE_SECONDS`。
+
+这些默认值可以随本机运行环境调整，但不得改变本文冻结的变量名、provider 枚举、条件凭证要求、密钥边界或公开 API 行为。

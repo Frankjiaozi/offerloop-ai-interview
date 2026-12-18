@@ -50,7 +50,7 @@ export const VoiceGatewayRuntimeConfigSchema = z
       }, "VOICE_GATEWAY_URL 必须是不含凭证的 HTTP(S) 地址")
       .default("http://127.0.0.1:7860"),
     VOICE_STT_PROVIDER: SpeechSttProviderSchema.default("aliyun"),
-    VOICE_TTS_PROVIDER: SpeechTtsProviderSchema.default("aliyun"),
+    VOICE_TTS_PROVIDER: SpeechTtsProviderSchema.default("cosyvoice"),
     ALIYUN_NLS_REGION_ID: AliyunNlsRegionSchema.default("cn-shanghai"),
     ALIYUN_NLS_APP_KEY: OptionalRuntimeValueSchema(
       z.string().trim().min(1).max(128),

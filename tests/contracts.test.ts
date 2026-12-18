@@ -20,40 +20,73 @@ import {
 } from "@/contracts/speech";
 
 describe("API 契约", () => {
-  it("语音网关运行配置按 provider 校验条件必填项", () => {
+  it("语音网关运行配置默认使用 cosyvoice 并补齐安全默认值", () => {
     expect(
       VoiceGatewayRuntimeConfigSchema.parse({
-        VOICE_STT_PROVIDER: "sensevoice",
-        VOICE_TTS_PROVIDER: "kokoro",
-      }),
-    ).toMatchObject({
-      VOICE_GATEWAY_URL: "http://127.0.0.1:7860",
-      ALIYUN_NLS_REGION_ID: "cn-shanghai",
-      COSYVOICE_REGION: "cn-beijing",
-      COSYVOICE_MODEL: "cosyvoice-v3-flash",
-      COSYVOICE_VOICE: "longanhuan_v3",
-    });
-
-    expect(() => VoiceGatewayRuntimeConfigSchema.parse({})).toThrow(
-      "ALIYUN_NLS_APP_KEY",
-    );
-    expect(
-      VoiceGatewayRuntimeConfigSchema.parse({
-        VOICE_STT_PROVIDER: "aliyun",
-        VOICE_TTS_PROVIDER: "cosyvoice",
         ALIYUN_NLS_APP_KEY: "test-app-key",
         ALIYUN_NLS_TOKEN: "short-lived-token",
         DASHSCOPE_API_KEY: "sk-test-value",
       }),
     ).toMatchObject({
+      VOICE_GATEWAY_URL: "http://127.0.0.1:7860",
       VOICE_STT_PROVIDER: "aliyun",
       VOICE_TTS_PROVIDER: "cosyvoice",
+      ALIYUN_NLS_REGION_ID: "cn-shanghai",
+      COSYVOICE_REGION: "cn-beijing",
+      COSYVOICE_MODEL: "cosyvoice-v3-flash",
+      COSYVOICE_VOICE: "longanhuan_v3",
     });
+  });
+
+  it.each([
+    ["aliyun", "需要短期 Token 或完整的 AccessKey ID/Secret"],
+    ["cosyvoice", "CosyVoice 需要 DASHSCOPE_API_KEY"],
+  ])("默认 cosyvoice 配置缺少 %s 所需凭证时失败", (_provider, message) => {
+    expect(() => VoiceGatewayRuntimeConfigSchema.parse({})).toThrow(message);
+    expect(() =>
+      VoiceGatewayRuntimeConfigSchema.parse({
+        VOICE_STT_PROVIDER: "sensevoice",
+        VOICE_TTS_PROVIDER: "cosyvoice",
+      }),
+    ).toThrow("CosyVoice 需要 DASHSCOPE_API_KEY");
+  });
+
+  it("空环境变量按未设置处理，本地 provider 不要求云端凭证", () => {
+    const parsed = VoiceGatewayRuntimeConfigSchema.parse({
+      VOICE_STT_PROVIDER: "sensevoice",
+      VOICE_TTS_PROVIDER: "kokoro",
+      ALIYUN_NLS_APP_KEY: "",
+      ALIYUN_NLS_TOKEN: "   ",
+      DASHSCOPE_API_KEY: "",
+    });
+    expect(parsed.ALIYUN_NLS_APP_KEY).toBeUndefined();
+    expect(parsed.ALIYUN_NLS_TOKEN).toBeUndefined();
+    expect(parsed.DASHSCOPE_API_KEY).toBeUndefined();
+  });
+
+  it("拒绝非法 provider 和带凭证或非 HTTP(S) 的网关地址", () => {
+    expect(() =>
+      VoiceGatewayRuntimeConfigSchema.parse({
+        VOICE_STT_PROVIDER: "local",
+      }),
+    ).toThrow();
+    expect(() =>
+      VoiceGatewayRuntimeConfigSchema.parse({
+        VOICE_TTS_PROVIDER: "edge",
+      }),
+    ).toThrow();
     expect(() =>
       VoiceGatewayRuntimeConfigSchema.parse({
         VOICE_STT_PROVIDER: "sensevoice",
         VOICE_TTS_PROVIDER: "kokoro",
         VOICE_GATEWAY_URL: "http://user:password@localhost:7860",
+      }),
+    ).toThrow("不含凭证");
+    expect(() =>
+      VoiceGatewayRuntimeConfigSchema.parse({
+        VOICE_STT_PROVIDER: "sensevoice",
+        VOICE_TTS_PROVIDER: "kokoro",
+        VOICE_GATEWAY_URL: "ftp://localhost:7860",
       }),
     ).toThrow("不含凭证");
   });

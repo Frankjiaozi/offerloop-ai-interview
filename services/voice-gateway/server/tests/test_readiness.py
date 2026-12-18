@@ -35,6 +35,8 @@ class VoiceReadinessTests(unittest.TestCase):
             clear=True,
         ):
             error = voice_provider_configuration_error()
+            self.assertIsNotNone(error)
+            assert error is not None
             self.assertIn("DASHSCOPE_API_KEY", error)
             self.assertNotIn("test-access-key-secret", error)
 

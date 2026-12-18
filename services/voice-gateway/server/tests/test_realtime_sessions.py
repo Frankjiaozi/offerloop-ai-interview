@@ -62,6 +62,7 @@ class RealtimePlaybackTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(harness.events[-1]["reason"], "user-speech")
         turn = playback.user_turn_stopped("我的回答")
         self.assertIsNotNone(turn)
+        assert turn is not None
         self.assertEqual(turn[1], "我的回答")
 
     async def test_rejects_stale_reply_turn(self) -> None:
@@ -71,6 +72,7 @@ class RealtimePlaybackTests(unittest.IsolatedAsyncioTestCase):
         await playback.user_turn_started()
         old_turn = playback.user_turn_stopped("上一轮回答")
         self.assertIsNotNone(old_turn)
+        assert old_turn is not None
         await playback.user_turn_started()
         playback.user_turn_stopped("更新的回答")
 
@@ -111,6 +113,8 @@ class RealtimePlaybackTests(unittest.IsolatedAsyncioTestCase):
                 "text": " 播报 ",
             }
         )
+        self.assertIsNotNone(parsed)
+        assert parsed is not None
         self.assertEqual(parsed.text, "播报")
 
     async def test_user_turn_enforces_both_contract_length_bounds(self) -> None:
@@ -120,6 +124,7 @@ class RealtimePlaybackTests(unittest.IsolatedAsyncioTestCase):
         await playback.user_turn_started()
         accepted = playback.user_turn_stopped("a" * MAX_USER_TURN_CHARACTERS)
         self.assertIsNotNone(accepted)
+        assert accepted is not None
         self.assertEqual(len(accepted[1]), MAX_USER_TURN_CHARACTERS)
 
         await playback.user_turn_started()

@@ -21,3 +21,29 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
+
+  voice-gateway:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up uv
+        if: hashFiles('services/voice-gateway/server/pyproject.toml') != ''
+        uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: services/voice-gateway/server/uv.lock
+      - name: Install Python gateway dependencies
+        if: hashFiles('services/voice-gateway/server/pyproject.toml') != ''
+        run: uv sync --project services/voice-gateway/server --frozen
+      - name: Lint Python gateway
+        if: hashFiles('services/voice-gateway/server/pyproject.toml') != ''
+        working-directory: services/voice-gateway/server
+        run: uv run --frozen ruff check .
+      - name: Type-check Python gateway
+        if: hashFiles('services/voice-gateway/server/pyproject.toml') != ''
+        working-directory: services/voice-gateway/server
+        run: uv run --frozen pyright bot.py offerloop_voice tests
+      - name: Test Python gateway
+        if: hashFiles('services/voice-gateway/server/pyproject.toml') != ''
+        working-directory: services/voice-gateway/server
+        run: uv run --frozen python -m unittest discover -s tests -p "test_*.py"

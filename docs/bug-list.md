@@ -40,8 +40,8 @@
 | LIM-04 | 旧语音接口兼容期 | PR #26 声称保留旧 `/api/speech/transcribe`；旧链路在实时语音实现合并后的兼容性需在下一阶段重新验证。 |
 | LIM-05 | 岗位筛选范围 | D1 只显示历史记录中出现过的岗位；若产品要求固定显示全部岗位，需另提需求，不是当前 bug。 |
 | LIM-06 | 本机环境限制 | 官方 E2E 依赖 Chrome；`corepack` 不可用需 npx 回退；这些是环境条件，不是产品缺陷。 |
-| LIM-07 | pnpm storeDir 变更未合并 | PR #24 仍 open；项目内 `.pnpm-store` 尚未生效，不把当前 D 盘根缓存当成仓库问题。 |
-| LIM-08 | D 文档待办 | 需求 #4 的路线图、development-history、README 文档入口及 D4 测试记录 PR #25 仍待合并/同步；不是产品缺陷。 |
+| LIM-07 | pnpm storeDir 变更（已解决） | PR #24 已合并（8eb6f73）；项目内 `.pnpm-store` 已生效，旧 D 盘根 store 已删除；不再作为开放限制。 |
+| LIM-08 | D 文档待办（PR #29 评审中） | D4 PR #25、D5 PR #27 已合并；需求 #4 的路线图、development-history、README 文档入口随 PR #29 更新，当前为评审中；不是产品缺陷。 |
 
 ## 5. 复现与记录
 
@@ -51,5 +51,5 @@
   npx -y pnpm@11.25.0 test
   npx -y pnpm@11.25.0 test:e2e
   ```
-- D 侧测试记录见 PR [#25](https://github.com/Frankjiaozi/offerloop-ai-interview/pull/25)（合并后为 `docs/testing-record.md`）。
+- D 侧测试记录见 [docs/testing-record.md](./testing-record.md)；PR #25 已合并。
 - 后续若发现新的开放缺陷，优先在 GitHub Issue 中登记，并在本文件增加编号、复现步骤、影响范围和证据链接。

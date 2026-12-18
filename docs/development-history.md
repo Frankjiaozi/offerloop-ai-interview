@@ -1,7 +1,7 @@
 # OfferLoop 开发、测试与整改记录
 
 > 状态：历史与验证记录
-> 更新时间：2026-12-11
+> 更新时间：2026-12-18
 > 说明：本文档保存迭代里程碑、测试证据和外部评审整改结果。当前产品能力以[产品需求与路线图](./product-requirements-and-roadmap.md)为准，当前工程结构以[架构说明](./architecture.md)为准。
 
 ## 1. 迭代里程碑
@@ -15,32 +15,32 @@
 | 2026-12-10 | 交付整改 | 幂等键、输入法、语音释放、API 契约校验、模型 HTTP 适配、Docker/CI | 类型检查、定向测试、生产构建 |
 | 2026-12-11 | 领域解耦 | 契约、API 客户端、面试操作、OpenAPI 路径和领域 CSS 拆分；面试间组件化 | 类型检查、全量 Vitest、构建、E2E |
 | 2026-12-11 | 文档收敛 | 合并需求追踪、维护项、运行配置和历史记录，建立单一文档入口 | 链接检查和文档差异检查 |
+| 2026-12-15 | 材料个性化 | 简历/目标 JD/项目材料输入与摘要、材料片段透传、报告材料来源、材料文档 | C 服务端 4 文件/21 测试；S1–S6（S4 SKIP）；D 页面材料 E2E |
+| 2026-12-16 | E2E 收尾 | D3 材料 E2E、正式 E2E 入口纳入全部 spec、README 远程仓库地址 | Chrome E2E 3/3；D 侧证据归档 |
+| 2026-12-17 | 契约与工程配置 | 实时语音契约 PR #22、pnpm storeDir PR #24；D4/D5 已合并（4fe89b6/16d82a4） | 17 文件/98 测试；E2E 3/3 |
+| 2026-12-18 | 语音网关契约与 CI | PR #30 语音网关运行配置契约、PR #31 Python 网关 CI | 契约 17/17；17 文件/103 测试；E2E 3/3 |
 
 ## 2. 当前验证结果
 
-截至 2026-12-11，当前工作区的最近一次完整验证结果：
+截至 2026-12-18（main `764081c`，已包含 PR #30/#31），当前工作区的最近一次完整验证结果：
 
 - `pnpm typecheck` 通过。
-- `pnpm test` 通过：10 个测试文件、47 个测试。
+- `pnpm test` 通过：17 个测试文件、103 个测试。
 - `pnpm build` 通过。
-- Playwright E2E 通过：2/2。
-- `GET /api/openapi` 可读取，响应约 33 KB。
+- Playwright E2E 通过：3/3（Chrome；`test:e2e` 已纳入全部 E2E spec）。
 - `git diff --check` 通过。
+- C 侧材料服务端证据：4 文件/21 测试通过；服务端 E2E S1–S6，S4 SKIP（真实模型追问未验证）。
+- D 侧材料证据：[测试记录](./testing-record.md)、[缺陷与已知问题清单](./bug-list.md)。
 
-当前测试分布：
+当前测试分布（17 个文件 / 103 个测试）：
 
 | 模块 | 测试文件 | 数量 | 主要覆盖 |
 | --- | --- | ---: | --- |
-| 契约 | `tests/contracts.test.ts` | 4 | 默认值、输入校验、报告范围、语音设置 |
-| 数据库 | `tests/db.test.ts` | 4 | 建表、迁移幂等、事务回滚、异步边界 |
-| RAG | `tests/rag.test.ts` | 3 | 岗位知识入库、关键词命中、零命中保护 |
-| 面试 | `tests/interview.test.ts` | 5 | 创建、追问、幂等、并发锁、超时 |
-| 报告 | `tests/report.test.ts` | 4 | 五维报告、并发结束、超时标记、旧报告兼容 |
-| 模型适配 | `tests/llm-provider.test.ts` | 2 | Chat Completions 与 Responses 结构化调用 |
-| 设置 | `tests/settings.test.ts` | 7 | 密钥脱敏、保存与清除、mock 测试、本机限制、语音设置 |
-| 语音 | `tests/speech.test.ts` | 11 | WAV 编码、格式校验、Token、地域、超时、超限、本机限制 |
-| UI | `tests/ui.test.tsx` | 6 | 分数环、岗位稳定性、输入法、幂等、消息流、输入区 |
-| OpenAPI | `tests/openapi.test.ts` | 1 | 领域路径聚合和共享 Schema 组件 |
+| 材料与契约 | `tests/materials.test.ts`、`tests/contracts-materials.test.ts`、`tests/material-drafts.test.ts`、`tests/contracts.test.ts` | 37 | 材料解析/摘要过滤、输入校验、语音网关运行配置、错误边界 |
+| 面试与报告 | `tests/interview.test.ts`、`tests/interview-materials-passthrough.test.ts`、`tests/report.test.ts`、`tests/coach-materials.test.ts`、`tests/evaluator-materials.test.ts` | 27 | 材料透传、追问/评分、五维报告、并发与幂等 |
+| 模型/设置/语音 | `tests/llm-provider.test.ts`、`tests/settings.test.ts`、`tests/speech.test.ts` | 20 | 模型适配、密钥脱敏、本机限制、语音设置与 WAV |
+| RAG/数据库/OpenAPI | `tests/rag.test.ts`、`tests/db.test.ts`、`tests/openapi.test.ts` | 11 | 知识检索隔离、迁移与事务、路径聚合 |
+| UI | `tests/ui.test.tsx`、`tests/material-input-section.test.tsx` | 8 | 输入法/幂等/消息流、材料输入区 |
 
 运行全量测试：
 
@@ -142,6 +142,16 @@ docker compose config --quiet
 - 类型检查、生产构建和 Docker Compose 语法检查通过。
 
 真实阿里云识别需要在 `/settings#speech` 填写项目凭证并点击“测试语音链路”。现场验证中，RAM 用户 `offerloop-speech` 完成 `AliyunNLSSpeechServiceAccess` 账号级授权，官方示例音频成功返回“北京的天气。”，实测约 915 ms。
+
+### 3.5 材料个性化
+
+已执行与证据（2026-12-15～2026-12-17）：
+
+- C 侧自动化服务端测试 4 个文件/21 项通过；服务端 E2E S1–S6，S4 SKIP（真实模型追问未验证）。
+- C 的项目材料验收通过人工 3 材料会话覆盖；自动化 E2E 使用 1 份简历 + 1 份目标 JD。
+- D 侧 `tests/e2e/materials-flow.spec.ts` 通过：填简历与目标 JD → 面试 → 五维报告显示材料来源。
+- 正式 `pnpm test:e2e` 通过 3/3（Chrome）；D 侧截图归档在 `docs/assets/`。
+- 当前主链路通过不等于真实模型追问已验证；S4 和真实模型凭据依赖仍未完成。
 
 ## 4. 接口冒烟与视觉检查
 

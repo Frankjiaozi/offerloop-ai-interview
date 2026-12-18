@@ -16,9 +16,48 @@ import {
   SpeechSettingsSchema,
   SpeechTranscriptionSchema,
   UpdateSpeechSettingsSchema,
+  VoiceGatewayRuntimeConfigSchema,
 } from "@/contracts/speech";
 
 describe("API 契约", () => {
+  it("语音网关运行配置按 provider 校验条件必填项", () => {
+    expect(
+      VoiceGatewayRuntimeConfigSchema.parse({
+        VOICE_STT_PROVIDER: "sensevoice",
+        VOICE_TTS_PROVIDER: "kokoro",
+      }),
+    ).toMatchObject({
+      VOICE_GATEWAY_URL: "http://127.0.0.1:7860",
+      ALIYUN_NLS_REGION_ID: "cn-shanghai",
+      COSYVOICE_REGION: "cn-beijing",
+      COSYVOICE_MODEL: "cosyvoice-v3-flash",
+      COSYVOICE_VOICE: "longanhuan_v3",
+    });
+
+    expect(() => VoiceGatewayRuntimeConfigSchema.parse({})).toThrow(
+      "ALIYUN_NLS_APP_KEY",
+    );
+    expect(
+      VoiceGatewayRuntimeConfigSchema.parse({
+        VOICE_STT_PROVIDER: "aliyun",
+        VOICE_TTS_PROVIDER: "cosyvoice",
+        ALIYUN_NLS_APP_KEY: "test-app-key",
+        ALIYUN_NLS_TOKEN: "short-lived-token",
+        DASHSCOPE_API_KEY: "sk-test-value",
+      }),
+    ).toMatchObject({
+      VOICE_STT_PROVIDER: "aliyun",
+      VOICE_TTS_PROVIDER: "cosyvoice",
+    });
+    expect(() =>
+      VoiceGatewayRuntimeConfigSchema.parse({
+        VOICE_STT_PROVIDER: "sensevoice",
+        VOICE_TTS_PROVIDER: "kokoro",
+        VOICE_GATEWAY_URL: "http://user:password@localhost:7860",
+      }),
+    ).toThrow("不含凭证");
+  });
+
   it("为创建面试请求补齐安全默认值", () => {
     const parsed = CreateInterviewRequestSchema.parse({
       roleSlug: "java-backend",

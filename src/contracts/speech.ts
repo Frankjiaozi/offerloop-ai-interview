@@ -8,6 +8,120 @@ export const AliyunNlsRegionSchema = z.enum([
 ]);
 export type AliyunNlsRegion = z.infer<typeof AliyunNlsRegionSchema>;
 
+export const SpeechSttProviderSchema = z.enum(["aliyun", "sensevoice"]);
+export type SpeechSttProvider = z.infer<typeof SpeechSttProviderSchema>;
+
+export const SpeechTtsProviderSchema = z.enum([
+  "aliyun",
+  "cosyvoice",
+  "kokoro",
+]);
+export type SpeechTtsProvider = z.infer<typeof SpeechTtsProviderSchema>;
+
+const CosyVoiceRegionSchema = z.enum([
+  "cn-beijing",
+  "ap-southeast-1",
+  "cn-hongkong",
+  "us-east-1",
+  "eu-central-1",
+  "ap-northeast-1",
+]);
+
+const OptionalRuntimeValueSchema = <T extends z.ZodType>(
+  schema: T,
+) =>
+  z.preprocess(
+    (value) =>
+      typeof value === "string" && value.trim() === "" ? undefined : value,
+    schema.optional(),
+  );
+
+export const VoiceGatewayRuntimeConfigSchema = z
+  .object({
+    VOICE_GATEWAY_URL: z
+      .url()
+      .refine((value) => {
+        const url = new URL(value);
+        return (
+          ["http:", "https:"].includes(url.protocol) &&
+          !url.username &&
+          !url.password
+        );
+      }, "VOICE_GATEWAY_URL 必须是不含凭证的 HTTP(S) 地址")
+      .default("http://127.0.0.1:7860"),
+    VOICE_STT_PROVIDER: SpeechSttProviderSchema.default("aliyun"),
+    VOICE_TTS_PROVIDER: SpeechTtsProviderSchema.default("aliyun"),
+    ALIYUN_NLS_REGION_ID: AliyunNlsRegionSchema.default("cn-shanghai"),
+    ALIYUN_NLS_APP_KEY: OptionalRuntimeValueSchema(
+      z.string().trim().min(1).max(128),
+    ),
+    ALIYUN_NLS_TOKEN: OptionalRuntimeValueSchema(
+      z.string().trim().min(1).max(2048),
+    ),
+    ALIYUN_ACCESS_KEY_ID: OptionalRuntimeValueSchema(
+      z.string().trim().min(8).max(128),
+    ),
+    ALIYUN_ACCESS_KEY_SECRET: OptionalRuntimeValueSchema(
+      z.string().trim().min(8).max(256),
+    ),
+    DASHSCOPE_API_KEY: OptionalRuntimeValueSchema(
+      z.string().trim().min(8).max(256),
+    ),
+    COSYVOICE_REGION: CosyVoiceRegionSchema.default("cn-beijing"),
+    COSYVOICE_WORKSPACE: OptionalRuntimeValueSchema(
+      z.string().trim().min(1).max(256),
+    ),
+    COSYVOICE_MODEL: z
+      .string()
+      .trim()
+      .min(1)
+      .max(128)
+      .default("cosyvoice-v3-flash"),
+    COSYVOICE_VOICE: z
+      .string()
+      .trim()
+      .min(1)
+      .max(128)
+      .default("longanhuan_v3"),
+  })
+  .superRefine((config, context) => {
+    const needsAliyun =
+      config.VOICE_STT_PROVIDER === "aliyun" ||
+      config.VOICE_TTS_PROVIDER === "aliyun";
+    if (needsAliyun && !config.ALIYUN_NLS_APP_KEY) {
+      context.addIssue({
+        code: "custom",
+        path: ["ALIYUN_NLS_APP_KEY"],
+        message: "阿里云实时语音需要 ALIYUN_NLS_APP_KEY",
+      });
+    }
+    if (
+      needsAliyun &&
+      !config.ALIYUN_NLS_TOKEN &&
+      (!config.ALIYUN_ACCESS_KEY_ID ||
+        !config.ALIYUN_ACCESS_KEY_SECRET)
+    ) {
+      context.addIssue({
+        code: "custom",
+        path: ["ALIYUN_NLS_TOKEN"],
+        message: "需要短期 Token 或完整的 AccessKey ID/Secret",
+      });
+    }
+    if (
+      config.VOICE_TTS_PROVIDER === "cosyvoice" &&
+      !config.DASHSCOPE_API_KEY
+    ) {
+      context.addIssue({
+        code: "custom",
+        path: ["DASHSCOPE_API_KEY"],
+        message: "CosyVoice 需要 DASHSCOPE_API_KEY",
+      });
+    }
+  });
+export type VoiceGatewayRuntimeConfig = z.infer<
+  typeof VoiceGatewayRuntimeConfigSchema
+>;
+
 export const SpeechSettingsSchema = z.object({
   provider: z.literal("aliyun"),
   regionId: AliyunNlsRegionSchema,

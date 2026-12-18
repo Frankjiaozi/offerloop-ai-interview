@@ -1,7 +1,7 @@
 # OfferLoop 开发、测试与整改记录
 
 > 状态：历史与验证记录
-> 更新时间：2026-12-17
+> 更新时间：2026-12-18
 > 说明：本文档保存迭代里程碑、测试证据和外部评审整改结果。当前产品能力以[产品需求与路线图](./product-requirements-and-roadmap.md)为准，当前工程结构以[架构说明](./architecture.md)为准。
 
 ## 1. 迭代里程碑
@@ -17,24 +17,26 @@
 | 2026-12-11 | 文档收敛 | 合并需求追踪、维护项、运行配置和历史记录，建立单一文档入口 | 链接检查和文档差异检查 |
 | 2026-12-15 | 材料个性化 | 简历/目标 JD/项目材料输入与摘要、材料片段透传、报告材料来源、材料文档 | C 服务端 4 文件/21 测试；S1–S6（S4 SKIP）；D 页面材料 E2E |
 | 2026-12-16 | E2E 收尾 | D3 材料 E2E、正式 E2E 入口纳入全部 spec、README 远程仓库地址 | Chrome E2E 3/3；D 侧证据归档 |
-| 2026-12-17 | 契约与工程配置 | 实时语音契约 PR #22、pnpm storeDir PR #24；D4/D5 文档 PR 待评审 | 17 文件/98 测试；E2E 3/3 |
+| 2026-12-17 | 契约与工程配置 | 实时语音契约 PR #22、pnpm storeDir PR #24；D4/D5 已合并（4fe89b6/16d82a4） | 17 文件/98 测试；E2E 3/3 |
+| 2026-12-18 | 语音网关契约与 CI | PR #30 语音网关运行配置契约、PR #31 Python 网关 CI | 契约 17/17；17 文件/103 测试；E2E 3/3 |
 
 ## 2. 当前验证结果
 
-截至 2026-12-17（main `8eb6f73`），当前工作区的最近一次完整验证结果：
+截至 2026-12-18（main `764081c`，已包含 PR #30/#31），当前工作区的最近一次完整验证结果：
 
 - `pnpm typecheck` 通过。
-- `pnpm test` 通过：17 个测试文件、98 个测试。
+- `pnpm test` 通过：17 个测试文件、103 个测试。
 - `pnpm build` 通过。
 - Playwright E2E 通过：3/3（Chrome；`test:e2e` 已纳入全部 E2E spec）。
 - `git diff --check` 通过。
 - C 侧材料服务端证据：4 文件/21 测试通过；服务端 E2E S1–S6，S4 SKIP（真实模型追问未验证）。
+- D 侧材料证据：[测试记录](./testing-record.md)、[缺陷与已知问题清单](./bug-list.md)。
 
-当前测试分布（17 个文件 / 98 个测试）：
+当前测试分布（17 个文件 / 103 个测试）：
 
 | 模块 | 测试文件 | 数量 | 主要覆盖 |
 | --- | --- | ---: | --- |
-| 材料与契约 | `tests/materials.test.ts`、`tests/contracts-materials.test.ts`、`tests/material-drafts.test.ts`、`tests/contracts.test.ts` | 32 | 材料解析/摘要过滤、输入校验、默认值与错误边界 |
+| 材料与契约 | `tests/materials.test.ts`、`tests/contracts-materials.test.ts`、`tests/material-drafts.test.ts`、`tests/contracts.test.ts` | 37 | 材料解析/摘要过滤、输入校验、语音网关运行配置、错误边界 |
 | 面试与报告 | `tests/interview.test.ts`、`tests/interview-materials-passthrough.test.ts`、`tests/report.test.ts`、`tests/coach-materials.test.ts`、`tests/evaluator-materials.test.ts` | 27 | 材料透传、追问/评分、五维报告、并发与幂等 |
 | 模型/设置/语音 | `tests/llm-provider.test.ts`、`tests/settings.test.ts`、`tests/speech.test.ts` | 20 | 模型适配、密钥脱敏、本机限制、语音设置与 WAV |
 | RAG/数据库/OpenAPI | `tests/rag.test.ts`、`tests/db.test.ts`、`tests/openapi.test.ts` | 11 | 知识检索隔离、迁移与事务、路径聚合 |

@@ -95,7 +95,7 @@ AccessKey 只保存在服务端 `.env.local`，详细步骤见
 
 - 机器可读 OpenAPI：`GET /api/openapi`
 - 健康检查：`GET /api/health`
-- 全量测试：`pnpm test`（当前 17 个测试文件、98 个测试）
+- 全量测试：`pnpm test`（当前 17 个测试文件、103 个测试）
 - 定向测试脚本：`pnpm test:contracts`、`test:db`、`test:rag`、`test:interview`、`test:report`、`test:llm`、`test:settings`、`test:speech`、`test:ui`
 - 端到端主链路：`pnpm test:e2e`
 - 类型检查：`pnpm typecheck`
@@ -119,4 +119,6 @@ AccessKey 只保存在服务端 `.env.local`，详细步骤见
 - 运行、模型联调、阿里云语音与部署：[docs/operations.md](docs/operations.md)
 - 迭代、测试与外部评审整改历史：[docs/development-history.md](docs/development-history.md)
 - 材料个性化设计与协作口径：[docs/materials-personalization-design.md](docs/materials-personalization-design.md)、[docs/materials-personalization-standards.md](docs/materials-personalization-standards.md)
+- 测试记录与验收证据：[docs/testing-record.md](docs/testing-record.md)
+- 缺陷与已知问题清单：[docs/bug-list.md](docs/bug-list.md)
 - 演示脚本：[docs/demo-script.md](docs/demo-script.md)

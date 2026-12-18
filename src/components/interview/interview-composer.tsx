@@ -2,11 +2,11 @@ import type { KeyboardEvent } from "react";
 import { CheckCircle2, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { isImeComposing } from "@/lib/keyboard";
-import type { InterviewAudioController } from "./use-interview-audio";
+import type { RealtimeInterviewVoiceController } from "./use-realtime-interview-voice";
 import {
-  InterviewAudioDetails,
-  InterviewAudioTrigger,
-} from "./interview-audio-controls";
+  InterviewVoiceDetails,
+  InterviewVoiceTrigger,
+} from "./interview-voice-controls";
 
 export const MAX_ANSWER_LENGTH = 5000;
 
@@ -15,7 +15,7 @@ interface InterviewComposerProps {
   sending: boolean;
   isComplete: boolean;
   timeExpired: boolean;
-  audio: InterviewAudioController;
+  voice: RealtimeInterviewVoiceController;
   onInputChange: (value: string) => void;
   onSend: () => void;
   onRequestFinish: () => void;
@@ -26,7 +26,7 @@ export function InterviewComposer({
   sending,
   isComplete,
   timeExpired,
-  audio,
+  voice,
   onInputChange,
   onSend,
   onRequestFinish,
@@ -67,25 +67,25 @@ export function InterviewComposer({
               onChange={(event) => onInputChange(event.target.value)}
               onKeyDown={handleKeyDown}
               placeholder={
-                audio.listening
-                  ? "正在录音，说完后点击麦克风停止并识别"
-                  : audio.startingRecording
-                    ? "正在打开麦克风……"
-                    : audio.transcribing
-                      ? "正在上传阿里云识别，请稍候……"
-                      : "输入你的回答，或点击麦克风录一段话。"
+                voice.status === "connecting"
+                  ? "正在连接实时语音面试……"
+                  : voice.connected
+                    ? voice.botSpeaking
+                      ? "面试官正在说话，直接开口即可打断"
+                      : "直接开口回答，系统会自动提交并播报面试官追问"
+                    : "输入你的回答，或点击麦克风开始实时语音面试。"
               }
-              disabled={sending}
+              disabled={sending || voice.connected}
             />
             <div className="composer-tools">
-              <InterviewAudioTrigger audio={audio} />
+              <InterviewVoiceTrigger voice={voice} />
               <Button
                 size="icon"
                 onClick={onSend}
                 disabled={
                   sending ||
-                  audio.startingRecording ||
-                  audio.transcribing ||
+                  voice.connected ||
+                  voice.status === "connecting" ||
                   input.trim().length < 2
                 }
                 aria-label="发送回答"
@@ -94,9 +94,13 @@ export function InterviewComposer({
               </Button>
             </div>
           </div>
-          <InterviewAudioDetails audio={audio} />
+          <InterviewVoiceDetails voice={voice} />
           <div className="mt-2 flex justify-between px-1 text-[10px] text-[var(--muted)]">
-            <span>Enter 发送 · Shift + Enter 换行</span>
+            <span>
+              {voice.connected
+                ? "实时语音模式 · 直接开口即可回答"
+                : "Enter 发送 · Shift + Enter 换行"}
+            </span>
             <span>
               {input.length}/{MAX_ANSWER_LENGTH}
             </span>

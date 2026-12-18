@@ -1,13 +1,20 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import type { InterviewSession } from "@/contracts/interview";
+import type { InterviewMessage, InterviewSession } from "@/contracts/interview";
 import { ApiClientError } from "@/lib/api/client";
 import { interviewApi } from "@/lib/api/interview";
 import {
   clearPendingAnswerId,
   getOrCreatePendingAnswerId,
 } from "@/lib/pending-answer";
+
+export interface SubmitAnswerOutcome {
+  applied: boolean;
+  interviewerMessage: Pick<InterviewMessage, "id" | "content"> | null;
+  retryable: boolean;
+  errorMessage: string | null;
+}
 
 export function useInterviewSession(sessionId: string) {
   const router = useRouter();
@@ -67,7 +74,8 @@ export function useInterviewSession(sessionId: string) {
   async function submitAnswer(
     content: string,
     inputMode: "text" | "voice",
-  ) {
+    explicitClientMessageId?: string,
+  ): Promise<SubmitAnswerOutcome> {
     const activeSession = session;
     if (
       !activeSession ||
@@ -75,14 +83,21 @@ export function useInterviewSession(sessionId: string) {
       sendingRef.current ||
       finishingRef.current
     ) {
-      return false;
+      return {
+        applied: false,
+        interviewerMessage: null,
+        retryable: false,
+        errorMessage: null,
+      };
     }
 
-    const clientMessageId = getOrCreatePendingAnswerId(
-      window.sessionStorage,
-      activeSession.id,
-      () => crypto.randomUUID(),
-    );
+    const clientMessageId =
+      explicitClientMessageId ??
+      getOrCreatePendingAnswerId(
+        window.sessionStorage,
+        activeSession.id,
+        () => crypto.randomUUID(),
+      );
     sendingRef.current = true;
     setSending(true);
     try {
@@ -105,36 +120,89 @@ export function useInterviewSession(sessionId: string) {
             }
           : current,
       );
-      clearPendingAnswerId(window.sessionStorage, activeSession.id);
-      return true;
+      if (!explicitClientMessageId) {
+        clearPendingAnswerId(window.sessionStorage, activeSession.id);
+      }
+      return {
+        applied: true,
+        interviewerMessage: {
+          id: result.interviewerMessage.id,
+          content: result.interviewerMessage.content,
+        },
+        retryable: false,
+        errorMessage: null,
+      };
     } catch (error) {
       let recovered = false;
-      if (
-        error instanceof ApiClientError &&
-        ["SESSION_BUSY", "SESSION_VERSION_CONFLICT"].includes(error.code)
-      ) {
-        await new Promise((resolve) => window.setTimeout(resolve, 900));
+      let interviewerMessage: Pick<
+        InterviewMessage,
+        "id" | "content"
+      > | null = null;
+      const recoverable =
+        !(error instanceof ApiClientError) ||
+        error.status === 0 ||
+        error.status >= 500 ||
+        ["SESSION_BUSY", "SESSION_VERSION_CONFLICT"].includes(error.code);
+      const recoveryAttempts = recoverable
+        ? inputMode === "voice"
+          ? 3
+          : 1
+        : 0;
+      for (let attempt = 0; attempt < recoveryAttempts; attempt += 1) {
+        if (attempt > 0) {
+          await new Promise((resolve) => window.setTimeout(resolve, 900));
+        }
         try {
           const refreshed = await interviewApi.interview(activeSession.id);
           setSession(refreshed);
-          recovered = Boolean(
-            refreshed.messages?.some(
-              (message) =>
-                message.role === "candidate" &&
-                message.clientMessageId === clientMessageId,
-            ),
+          const recoveredCandidate = refreshed.messages?.find(
+            (message) =>
+              message.role === "candidate" &&
+              message.clientMessageId === clientMessageId,
           );
-          if (recovered) {
-            clearPendingAnswerId(window.sessionStorage, activeSession.id);
+          const recoveredReply = recoveredCandidate
+            ? refreshed.messages
+                ?.filter(
+                  (message) =>
+                    message.role === "interviewer" &&
+                    message.sequenceNo === recoveredCandidate.sequenceNo + 1,
+                )
+                .sort((left, right) => left.sequenceNo - right.sequenceNo)[0]
+            : undefined;
+          if (recoveredReply) {
+            recovered = true;
+            if (!explicitClientMessageId) {
+              clearPendingAnswerId(window.sessionStorage, activeSession.id);
+            }
+            interviewerMessage = {
+              id: recoveredReply.id,
+              content: recoveredReply.content,
+            };
+            break;
           }
         } catch {
-          // The original actionable error below is more useful.
+          // A later attempt may succeed after a transient network failure.
         }
       }
+      const errorMessage =
+        error instanceof Error && error.message.trim()
+          ? error.message.trim()
+          : "回答提交失败，请稍后重试";
       if (!recovered) {
-        toast.error(error instanceof Error ? error.message : "回答提交失败");
+        if (inputMode !== "voice") {
+          toast.error(errorMessage);
+        }
       }
-      return recovered;
+      return {
+        applied: recovered,
+        interviewerMessage,
+        retryable:
+          !recovered &&
+          recoverable &&
+          inputMode === "voice" &&
+          Boolean(explicitClientMessageId),
+        errorMessage: recovered ? null : errorMessage,
+      };
     } finally {
       sendingRef.current = false;
       setSending(false);

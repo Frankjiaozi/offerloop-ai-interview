@@ -1,22 +1,6 @@
 import { useEffect, useRef } from "react";
-import { Bot, UserRound, Volume2 } from "lucide-react";
-import { toast } from "sonner";
+import { Bot, UserRound } from "lucide-react";
 import type { InterviewMessage } from "@/contracts/interview";
-
-const SPEECH_LANGUAGE =
-  process.env.NEXT_PUBLIC_SPEECH_LANGUAGE || "zh-CN";
-
-function speak(text: string) {
-  if (typeof window === "undefined" || !window.speechSynthesis) {
-    toast.error("当前浏览器不支持语音播报");
-    return;
-  }
-  window.speechSynthesis.cancel();
-  const utterance = new SpeechSynthesisUtterance(text);
-  utterance.lang = SPEECH_LANGUAGE;
-  utterance.rate = 0.95;
-  window.speechSynthesis.speak(utterance);
-}
 
 interface InterviewMessageListProps {
   messages: InterviewMessage[];
@@ -35,12 +19,6 @@ export function InterviewMessageList({
       node.scrollTo({ top: node.scrollHeight, behavior: "smooth" });
     }
   }, [messages.length, sending]);
-
-  useEffect(() => {
-    return () => {
-      window.speechSynthesis?.cancel();
-    };
-  }, []);
 
   return (
     <div className="chat-scroll" ref={scrollRef} aria-live="polite">
@@ -68,16 +46,6 @@ export function InterviewMessageList({
               {message.role === "candidate" ? "你" : "面试官"}
               {message.isFollowUp ? " · 追问" : ""}
               {message.inputMode === "voice" ? " · 语音转写" : ""}
-              {message.role === "interviewer" && (
-                <button
-                  type="button"
-                  className="ml-2 inline-flex align-middle text-[var(--accent)]"
-                  onClick={() => speak(message.content)}
-                  aria-label="朗读这条消息"
-                >
-                  <Volume2 size={12} />
-                </button>
-              )}
             </div>
           </div>
         </div>

@@ -83,6 +83,13 @@ export async function submitAnswer(
     if (reply) {
       return duplicateAnswerResponse(db, candidateMessage, reply);
     }
+    if (session.processingClientMessageId === input.clientMessageId) {
+      throw new AppError(
+        "SESSION_BUSY",
+        "该回答仍在处理中，请稍后使用同一回合重试",
+        409,
+      );
+    }
   }
 
   if (session.status !== "in_progress") {

@@ -15,7 +15,7 @@ test("完成一场模拟面试并打开五维报告", async ({ page }) => {
   const answer = page.getByRole("textbox", { name: "面试回答" });
   await expect(answer).toBeVisible();
   await expect(
-    page.getByRole("button", { name: "开始录音" }),
+    page.getByRole("button", { name: "开始实时语音面试" }),
   ).toBeVisible();
   await answer.fill(
     "首先我会基于业务唯一键实现幂等，例如建立去重表或唯一索引；然后检查消息确认时机和重试策略。排查时结合消息 ID、业务 ID 和链路日志定位重复来源，并用补偿任务核对最终状态。",

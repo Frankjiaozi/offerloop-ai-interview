@@ -19,7 +19,7 @@ def voice_provider_configuration_error() -> str | None:
     """Return a safe configuration summary without exposing credential values."""
 
     stt_provider = os.getenv("VOICE_STT_PROVIDER", "aliyun").strip().lower()
-    tts_provider = os.getenv("VOICE_TTS_PROVIDER", "aliyun").strip().lower()
+    tts_provider = os.getenv("VOICE_TTS_PROVIDER", "cosyvoice").strip().lower()
     try:
         if stt_provider == "aliyun":
             AliyunNlsConfig.from_env()

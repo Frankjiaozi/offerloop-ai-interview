@@ -164,7 +164,7 @@ def create_tts_service(
     config: AliyunNlsConfig,
     token_provider: AliyunNlsTokenProvider,
 ) -> KokoroTTSService | AliyunTTSService | CosyVoiceTTSService:
-    provider = os.getenv("VOICE_TTS_PROVIDER", "aliyun").strip().lower()
+    provider = os.getenv("VOICE_TTS_PROVIDER", "cosyvoice").strip().lower()
 
     if provider == "kokoro":
         return KokoroTTSService(
@@ -328,7 +328,9 @@ async def run_voice_pipeline(
     logger.info(f"Using STT provider: {os.getenv('VOICE_STT_PROVIDER', 'aliyun')}")
 
     tts = create_tts_service(aliyun_config, token_provider)
-    logger.info(f"Using TTS provider: {os.getenv('VOICE_TTS_PROVIDER', 'aliyun')}")
+    logger.info(
+        f"Using TTS provider: {os.getenv('VOICE_TTS_PROVIDER', 'cosyvoice')}"
+    )
 
     relay = VoiceRelayService()
     context = LLMContext()

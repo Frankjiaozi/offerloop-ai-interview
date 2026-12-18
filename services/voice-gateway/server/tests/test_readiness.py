@@ -40,6 +40,20 @@ class VoiceReadinessTests(unittest.TestCase):
             self.assertIn("DASHSCOPE_API_KEY", error)
             self.assertNotIn("test-access-key-secret", error)
 
+    def test_default_tts_provider_matches_contract_cosyvoice(self) -> None:
+        with patch.dict(
+            os.environ,
+            {
+                "ALIYUN_NLS_APP_KEY": "test-app-key",
+                "ALIYUN_NLS_TOKEN": "short-lived-token",
+            },
+            clear=True,
+        ):
+            error = voice_provider_configuration_error()
+            self.assertIsNotNone(error)
+            assert error is not None
+            self.assertIn("DASHSCOPE_API_KEY", error)
+
     def test_allows_explicit_local_baseline_providers(self) -> None:
         with patch.dict(
             os.environ,

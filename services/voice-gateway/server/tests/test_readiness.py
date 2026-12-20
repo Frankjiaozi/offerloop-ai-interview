@@ -54,16 +54,36 @@ class VoiceReadinessTests(unittest.TestCase):
             assert error is not None
             self.assertIn("DASHSCOPE_API_KEY", error)
 
-    def test_allows_explicit_local_baseline_providers(self) -> None:
+    def test_rejects_removed_local_stt_provider(self) -> None:
         with patch.dict(
             os.environ,
             {
                 "VOICE_STT_PROVIDER": "sensevoice",
-                "VOICE_TTS_PROVIDER": "kokoro",
+                "VOICE_TTS_PROVIDER": "cosyvoice",
+                "DASHSCOPE_API_KEY": "sk-test",
             },
             clear=True,
         ):
-            self.assertIsNone(voice_provider_configuration_error())
+            error = voice_provider_configuration_error()
+            self.assertIsNotNone(error)
+            assert error is not None
+            self.assertIn("Unsupported VOICE_STT_PROVIDER", error)
+
+    def test_rejects_removed_local_tts_provider(self) -> None:
+        with patch.dict(
+            os.environ,
+            {
+                "VOICE_STT_PROVIDER": "aliyun",
+                "VOICE_TTS_PROVIDER": "kokoro",
+                "ALIYUN_NLS_APP_KEY": "test-app-key",
+                "ALIYUN_NLS_TOKEN": "short-lived-token",
+            },
+            clear=True,
+        ):
+            error = voice_provider_configuration_error()
+            self.assertIsNotNone(error)
+            assert error is not None
+            self.assertIn("Unsupported VOICE_TTS_PROVIDER", error)
 
 
 if __name__ == "__main__":

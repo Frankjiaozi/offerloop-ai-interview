@@ -8,14 +8,10 @@ export const AliyunNlsRegionSchema = z.enum([
 ]);
 export type AliyunNlsRegion = z.infer<typeof AliyunNlsRegionSchema>;
 
-export const SpeechSttProviderSchema = z.enum(["aliyun", "sensevoice"]);
+export const SpeechSttProviderSchema = z.literal("aliyun");
 export type SpeechSttProvider = z.infer<typeof SpeechSttProviderSchema>;
 
-export const SpeechTtsProviderSchema = z.enum([
-  "aliyun",
-  "cosyvoice",
-  "kokoro",
-]);
+export const SpeechTtsProviderSchema = z.enum(["aliyun", "cosyvoice"]);
 export type SpeechTtsProvider = z.infer<typeof SpeechTtsProviderSchema>;
 
 const CosyVoiceRegionSchema = z.enum([

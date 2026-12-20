@@ -1,19 +1,16 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { ArrowLeft, Clock3 } from "lucide-react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/app-shell";
 import { FinishInterviewDialog } from "@/components/interview/finish-interview-dialog";
-import {
-  InterviewComposer,
-  MAX_ANSWER_LENGTH,
-} from "@/components/interview/interview-composer";
+import { InterviewComposer } from "@/components/interview/interview-composer";
 import { InterviewMessageList } from "@/components/interview/interview-message-list";
 import { InterviewSidebar } from "@/components/interview/interview-sidebar";
-import { useInterviewAudio } from "@/components/interview/use-interview-audio";
 import { useInterviewSession } from "@/components/interview/use-interview-session";
+import { useRealtimeInterviewVoice } from "@/components/interview/use-realtime-interview-voice";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatDuration } from "@/lib/utils";
@@ -23,37 +20,46 @@ export default function InterviewRoomPage() {
   const router = useRouter();
   const id = Array.isArray(params.id) ? params.id[0] : params.id;
   const [input, setInput] = useState("");
-  const [usedVoice, setUsedVoice] = useState(false);
   const [finishConfirm, setFinishConfirm] = useState(false);
-  const answerInputRef = useRef("");
-
-  useEffect(() => {
-    answerInputRef.current = input;
-  }, [input]);
-
-  const audio = useInterviewAudio({
-    onTranscript(text) {
-      const prefix = answerInputRef.current.trimEnd();
-      const merged = [prefix, text].filter(Boolean).join(prefix ? " " : "");
-      const limited = merged.slice(0, MAX_ANSWER_LENGTH);
-      answerInputRef.current = limited;
-      setInput(limited);
-      setUsedVoice(true);
-      if (merged.length > MAX_ANSWER_LENGTH) {
-        toast.warning(
-          `回答超过 ${MAX_ANSWER_LENGTH} 字，已保留前 ${MAX_ANSWER_LENGTH} 字。`,
-        );
+  const room = useInterviewSession(id);
+  const latestInterviewerMessage =
+    [...(room.session?.messages ?? [])]
+      .reverse()
+      .find((message) => message.role === "interviewer") ?? null;
+  const voice = useRealtimeInterviewVoice({
+    interviewId: id,
+    initialAssistantMessage: latestInterviewerMessage
+      ? {
+          id: latestInterviewerMessage.id,
+          text: latestInterviewerMessage.content,
+        }
+      : null,
+    async onFinalTranscript(text, turnId) {
+      if (room.isComplete) {
+        return { speak: null, retryable: false, errorMessage: null };
       }
+      const outcome = await room.submitAnswer(text, "voice", turnId);
+      if (!outcome.applied || !outcome.interviewerMessage) {
+        return {
+          speak: null,
+          retryable: outcome.retryable,
+          errorMessage: outcome.errorMessage,
+        };
+      }
+      return {
+        speak: {
+          utteranceId: outcome.interviewerMessage.id,
+          replyToTurnId: turnId,
+          text: outcome.interviewerMessage.content,
+        },
+        retryable: false,
+        errorMessage: null,
+      };
     },
   });
-  const room = useInterviewSession(id);
 
   function handleInputChange(value: string) {
-    answerInputRef.current = value;
     setInput(value);
-    if (!audio.listening) {
-      setUsedVoice(false);
-    }
   }
 
   async function sendAnswer() {
@@ -62,8 +68,8 @@ export default function InterviewRoomPage() {
       !session ||
       !input.trim() ||
       room.sending ||
-      audio.startingRecording ||
-      audio.transcribing
+      voice.status === "connecting" ||
+      voice.connected
     ) {
       return;
     }
@@ -76,15 +82,15 @@ export default function InterviewRoomPage() {
     }
 
     const content = input.trim();
-    audio.cancelRecording();
-    const applied = await room.submitAnswer(
-      content,
-      usedVoice ? "voice" : "text",
-    );
-    if (applied) {
-      answerInputRef.current = "";
+    const outcome = await room.submitAnswer(content, "text");
+    if (outcome.applied) {
       setInput("");
-      setUsedVoice(false);
+      if (outcome.interviewerMessage) {
+        voice.speak({
+          utteranceId: outcome.interviewerMessage.id,
+          text: outcome.interviewerMessage.content,
+        });
+      }
     }
   }
 
@@ -93,11 +99,13 @@ export default function InterviewRoomPage() {
       !room.session ||
       room.finishing ||
       room.sending ||
-      audio.startingRecording
+      voice.status === "connecting"
     ) {
       return;
     }
-    audio.cancelRecording();
+    if (voice.connected) {
+      await voice.disconnect();
+    }
     const completed = await room.finishInterview();
     if (!completed) {
       setFinishConfirm(false);
@@ -186,7 +194,7 @@ export default function InterviewRoomPage() {
               sending={room.sending}
               isComplete={room.isComplete}
               timeExpired={room.timeExpired}
-              audio={audio}
+              voice={voice}
               onInputChange={handleInputChange}
               onSend={() => void sendAnswer()}
               onRequestFinish={() => setFinishConfirm(true)}
@@ -199,7 +207,7 @@ export default function InterviewRoomPage() {
             questionNumber={room.questionNumber}
             sending={room.sending}
             finishing={room.finishing}
-            startingRecording={audio.startingRecording}
+            voiceConnecting={voice.status === "connecting"}
             onRequestFinish={() => setFinishConfirm(true)}
           />
         </div>
@@ -209,7 +217,7 @@ export default function InterviewRoomPage() {
         open={finishConfirm}
         finishing={room.finishing}
         sending={room.sending}
-        startingRecording={audio.startingRecording}
+        voiceConnecting={voice.status === "connecting"}
         onOpenChange={setFinishConfirm}
         onConfirm={() => void finishInterview()}
       />

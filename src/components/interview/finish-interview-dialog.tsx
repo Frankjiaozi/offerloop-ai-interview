@@ -6,7 +6,7 @@ interface FinishInterviewDialogProps {
   open: boolean;
   finishing: boolean;
   sending: boolean;
-  startingRecording: boolean;
+  voiceConnecting: boolean;
   onOpenChange: (open: boolean) => void;
   onConfirm: () => void;
 }
@@ -15,7 +15,7 @@ export function FinishInterviewDialog({
   open,
   finishing,
   sending,
-  startingRecording,
+  voiceConnecting,
   onOpenChange,
   onConfirm,
 }: FinishInterviewDialogProps) {
@@ -47,7 +47,7 @@ export function FinishInterviewDialog({
             </Dialog.Close>
             <Button
               onClick={onConfirm}
-              disabled={finishing || sending || startingRecording}
+              disabled={finishing || sending || voiceConnecting}
             >
               {finishing && <span className="spinner" />}
               {finishing ? "正在分析" : "确认生成报告"}

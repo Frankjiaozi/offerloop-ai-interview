@@ -26,6 +26,7 @@ data/*.db-*
 coverage/
 test-results/
 playwright-report/
+services/voice-gateway/server/artifacts/
 /.qa/
 *.log
 *.tsbuildinfo

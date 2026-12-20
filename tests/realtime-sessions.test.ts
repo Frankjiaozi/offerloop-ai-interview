@@ -1,0 +1,175 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+const repository = vi.hoisted(() => ({
+  interview: {
+    id: "8e4c7eb1-b16f-4d28-a561-c55a03f5a9b2",
+    startedAt: new Date(Date.now() - 5 * 60_000).toISOString(),
+    durationMinutes: 30,
+    status: "in_progress" as "in_progress" | "completed",
+  },
+}));
+
+vi.mock("@/server/db/runtime", () => ({
+  getReadyDatabase: () => ({}),
+}));
+
+vi.mock("@/server/repositories/session-repository", () => ({
+  findSessionById: () => repository.interview,
+}));
+
+import {
+  createRealtimeVoiceSession,
+  proxyRealtimeVoiceIce,
+  proxyRealtimeVoiceOffer,
+  releaseRealtimeVoiceSession,
+  releaseRealtimeVoiceSessionForInterview,
+  resetRealtimeVoiceSessionsForTests,
+} from "@/server/speech/realtime-sessions";
+
+function requestUrl(input: RequestInfo | URL) {
+  return String(input);
+}
+
+function mockReadyGateway() {
+  return vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+    if (requestUrl(input).endsWith("/internal/ready")) {
+      return Response.json({ status: "ready" });
+    }
+    return new Response(null, { status: 204 });
+  });
+}
+
+describe("实时语音会话生命周期", () => {
+  afterEach(() => {
+    resetRealtimeVoiceSessionsForTests();
+    vi.restoreAllMocks();
+    repository.interview.status = "in_progress";
+  });
+
+  it("同一面试只保留一个活跃会话，释放后才允许重建", async () => {
+    mockReadyGateway();
+    const first = await createRealtimeVoiceSession({
+      interviewId: repository.interview.id,
+    });
+    expect(first).toMatchObject({
+      interviewId: repository.interview.id,
+      transport: "small-webrtc",
+      offerUrl: `/api/speech/realtime/sessions/${first.sessionId}/offer`,
+    });
+
+    await expect(
+      createRealtimeVoiceSession({ interviewId: repository.interview.id }),
+    ).rejects.toThrow("已有活跃的实时语音会话");
+
+    await releaseRealtimeVoiceSession(first.sessionId);
+    const second = await createRealtimeVoiceSession({
+      interviewId: repository.interview.id,
+    });
+    expect(second.sessionId).not.toBe(first.sessionId);
+  });
+
+  it("网关未配置时在创建会话阶段返回 503 SPEECH_NOT_CONFIGURED", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(null, { status: 503 }),
+    );
+    await expect(
+      createRealtimeVoiceSession({ interviewId: repository.interview.id }),
+    ).rejects.toMatchObject({
+      code: "SPEECH_NOT_CONFIGURED",
+      status: 503,
+    });
+  });
+
+  it("offer 只会转发给网关，ICE 必须属于同一会话的 pc_id", async () => {
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async (input) => {
+        if (requestUrl(input).endsWith("/internal/ready")) {
+          return Response.json({ status: "ready" });
+        }
+        return Response.json({
+          sdp: "v=0",
+          type: "answer",
+          pc_id: "pc-session-1",
+        });
+      });
+    const session = await createRealtimeVoiceSession({
+      interviewId: repository.interview.id,
+    });
+    await proxyRealtimeVoiceOffer(session.sessionId, {
+      sdp: "v=0",
+      type: "offer",
+    });
+
+    const offerCall = fetchMock.mock.calls.find(([input]) =>
+      requestUrl(input).endsWith("/api/offer"),
+    );
+    const forwarded = JSON.parse(String(offerCall?.[1]?.body)) as {
+      request_data: { offerloopSessionId: string };
+    };
+    expect(forwarded.request_data.offerloopSessionId).toBe(session.sessionId);
+    await expect(
+      proxyRealtimeVoiceIce(session.sessionId, {
+        pc_id: "other-pc",
+        candidates: [
+          {
+            candidate: "candidate:1 1 udp 1 127.0.0.1 5000 typ host",
+            sdp_mid: "0",
+            sdp_mline_index: 0,
+          },
+        ],
+      }),
+    ).rejects.toMatchObject({ code: "VOICE_ICE_INVALID", status: 422 });
+  });
+
+  it("offer 代理把网关的 503 映射为 SPEECH_NOT_CONFIGURED", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      if (requestUrl(input).endsWith("/internal/ready")) {
+        return Response.json({ status: "ready" });
+      }
+      return new Response(null, { status: 503 });
+    });
+    const session = await createRealtimeVoiceSession({
+      interviewId: repository.interview.id,
+    });
+    await expect(
+      proxyRealtimeVoiceOffer(session.sessionId, {
+        sdp: "v=0",
+        type: "offer",
+      }),
+    ).rejects.toMatchObject({
+      code: "SPEECH_NOT_CONFIGURED",
+      status: 503,
+    });
+  });
+
+  it("面试结束后拒绝创建新的语音会话", async () => {
+    mockReadyGateway();
+    repository.interview.status = "completed";
+    await expect(
+      createRealtimeVoiceSession({ interviewId: repository.interview.id }),
+    ).rejects.toThrow("面试已结束");
+  });
+
+  it("结束面试的后台释放不会等待慢网关", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      if (requestUrl(input).endsWith("/internal/ready")) {
+        return Response.json({ status: "ready" });
+      }
+      if (requestUrl(input).endsWith("/close")) {
+        return await new Promise<Response>(() => undefined);
+      }
+      return new Response(null, { status: 204 });
+    });
+    const first = await createRealtimeVoiceSession({
+      interviewId: repository.interview.id,
+    });
+
+    releaseRealtimeVoiceSessionForInterview(repository.interview.id);
+    const second = await createRealtimeVoiceSession({
+      interviewId: repository.interview.id,
+    });
+
+    expect(second.sessionId).not.toBe(first.sessionId);
+  });
+});

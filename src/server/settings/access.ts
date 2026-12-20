@@ -5,8 +5,14 @@ function assertLoopbackRequest(
   allowRemoteEnv: string,
   errorCode: string,
   message: string,
+  developmentOnly = false,
 ) {
-  if (process.env[allowRemoteEnv] === "true") return;
+  if (
+    (!developmentOnly || process.env.NODE_ENV !== "production") &&
+    process.env[allowRemoteEnv] === "true"
+  ) {
+    return;
+  }
   const hostname = new URL(request.url).hostname;
   if (
     hostname === "localhost" ||
@@ -33,6 +39,7 @@ export function assertLocalSpeechAccess(request: Request) {
     request,
     "ALLOW_REMOTE_SPEECH",
     "SPEECH_LOCAL_ONLY",
-    "语音转写只允许在本机访问；公网部署请先增加登录鉴权和限流。",
+    "语音接口只允许在本机访问；公网部署请先增加登录鉴权和限流。",
+    true,
   );
 }

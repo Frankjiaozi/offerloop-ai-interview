@@ -226,6 +226,17 @@ class AliyunTTSService(TTSService):
         )
         self._config = config
         self._token_provider = token_provider
+        self._warmup_attempted = False
+
+    async def warm_up(self) -> None:
+        """Fetch and cache the NLS token before the pipeline reports ready."""
+        if self._warmup_attempted:
+            return
+        self._warmup_attempted = True
+        try:
+            await asyncio.to_thread(self._token_provider.get_token)
+        except Exception as error:
+            logger.warning("Aliyun TTS token prewarm failed: {}", type(error).__name__)
 
     def can_generate_metrics(self) -> bool:
         return True

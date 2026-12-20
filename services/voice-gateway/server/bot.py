@@ -19,7 +19,9 @@ Run with:
 
 import asyncio
 import os
+from collections.abc import Mapping
 from pathlib import Path
+from typing import Any
 
 from dotenv import load_dotenv
 from fastapi import Request
@@ -46,13 +48,11 @@ from pipecat.processors.aggregators.llm_response_universal import (
     UserTurnStoppedMessage,
 )
 from pipecat.processors.frame_processor import FrameDirection, FrameProcessor
+from pipecat.processors.frameworks.rtvi.processor import RTVIProcessor
 from pipecat.runner.types import RunnerArguments
 from pipecat.runner.utils import create_transport
-from pipecat.services.funasr.stt import FunASRSTTService
-from pipecat.services.kokoro.tts import KokoroTTSService
 from pipecat.services.llm_service import LLMService
 from pipecat.services.settings import LLMSettings
-from pipecat.transcriptions.language import Language
 from pipecat.transports.base_transport import BaseTransport, TransportParams
 from pipecat.turns.user_stop import SpeechTimeoutUserTurnStopStrategy
 from pipecat.turns.user_turn_strategies import UserTurnStrategies
@@ -95,6 +95,16 @@ realtime_sessions.set_grace_seconds(
     _env_float("VOICE_SESSION_GRACE_SECONDS", 30.0, 5.0, 300.0)
 )
 
+_aliyun_token_provider: AliyunNlsTokenProvider | None = None
+
+
+def get_aliyun_token_provider() -> AliyunNlsTokenProvider:
+    """Share the short-lived NLS token cache across voice sessions."""
+    global _aliyun_token_provider
+    if _aliyun_token_provider is None:
+        _aliyun_token_provider = AliyunNlsTokenProvider.from_env()
+    return _aliyun_token_provider
+
 
 def _env_int(
     name: str,
@@ -121,23 +131,11 @@ def _env_bool(name: str, default: bool) -> bool:
 def create_stt_service(
     config: AliyunNlsConfig,
     token_provider: AliyunNlsTokenProvider,
-) -> AliyunRealtimeSTTService | FunASRSTTService:
+) -> AliyunRealtimeSTTService:
     provider = os.getenv("VOICE_STT_PROVIDER", "aliyun").strip().lower()
 
-    if provider == "sensevoice":
-        return FunASRSTTService(
-            device=os.getenv("SENSEVOICE_DEVICE", "cpu"),
-            settings=FunASRSTTService.Settings(
-                model=os.getenv("SENSEVOICE_MODEL", "iic/SenseVoiceSmall"),
-                language=Language.ZH,
-                use_itn=True,
-            ),
-        )
-
     if provider != "aliyun":
-        raise RuntimeError(
-            f"Unsupported VOICE_STT_PROVIDER={provider!r}. Use 'aliyun' or 'sensevoice'."
-        )
+        raise RuntimeError(f"Unsupported VOICE_STT_PROVIDER={provider!r}. Use 'aliyun'.")
 
     return AliyunRealtimeSTTService(
         config=config,
@@ -163,16 +161,8 @@ def create_stt_service(
 def create_tts_service(
     config: AliyunNlsConfig,
     token_provider: AliyunNlsTokenProvider,
-) -> KokoroTTSService | AliyunTTSService | CosyVoiceTTSService:
+) -> AliyunTTSService | CosyVoiceTTSService:
     provider = os.getenv("VOICE_TTS_PROVIDER", "cosyvoice").strip().lower()
-
-    if provider == "kokoro":
-        return KokoroTTSService(
-            settings=KokoroTTSService.Settings(
-                voice=os.getenv("KOKORO_VOICE", "zf_xiaoxiao"),
-                language=Language.ZH_CN,
-            ),
-        )
 
     if provider == "cosyvoice":
         return CosyVoiceTTSService(
@@ -194,7 +184,7 @@ def create_tts_service(
 
     if provider != "aliyun":
         raise RuntimeError(
-            f"Unsupported VOICE_TTS_PROVIDER={provider!r}. Use 'aliyun', 'cosyvoice', or 'kokoro'."
+            f"Unsupported VOICE_TTS_PROVIDER={provider!r}. Use 'aliyun' or 'cosyvoice'."
         )
 
     return AliyunTTSService(
@@ -267,6 +257,18 @@ class PlaybackActivityObserver(FrameProcessor):
         await self.push_frame(frame, direction)
 
 
+class PrewarmReadyRTVIProcessor(RTVIProcessor):
+    """Hold bot-ready until the TTS provider has finished warming up."""
+
+    def __init__(self, tts_ready: asyncio.Event) -> None:
+        super().__init__()
+        self._tts_ready = tts_ready
+
+    async def set_bot_ready(self, about: Mapping[str, Any] | None = None) -> None:
+        await self._tts_ready.wait()
+        await super().set_bot_ready(about)
+
+
 class VoiceSessionController:
     def __init__(self, worker, runner, relay: VoiceRelayService, output) -> None:
         self._worker = worker
@@ -323,7 +325,7 @@ async def run_voice_pipeline(
     logger.info("Starting OfferLoop voice gateway")
 
     aliyun_config = AliyunNlsConfig.from_env()
-    token_provider = AliyunNlsTokenProvider.from_env()
+    token_provider = get_aliyun_token_provider()
     stt = create_stt_service(aliyun_config, token_provider)
     logger.info(f"Using STT provider: {os.getenv('VOICE_STT_PROVIDER', 'aliyun')}")
 
@@ -331,6 +333,9 @@ async def run_voice_pipeline(
     logger.info(
         f"Using TTS provider: {os.getenv('VOICE_TTS_PROVIDER', 'cosyvoice')}"
     )
+    tts_ready = asyncio.Event()
+    tts_warmup_task = asyncio.create_task(tts.warm_up())
+    tts_warmup_task.add_done_callback(lambda _task: tts_ready.set())
 
     relay = VoiceRelayService()
     context = LLMContext()
@@ -389,6 +394,7 @@ async def run_voice_pipeline(
             enable_usage_metrics=True,
         ),
         observers=[],
+        rtvi_processor=PrewarmReadyRTVIProcessor(tts_ready),
     )
 
     runner = WorkerRunner(handle_sigint=runner_args.handle_sigint)
@@ -457,7 +463,12 @@ async def run_voice_pipeline(
         logger.info("Interviewer voice turn stopped ({} characters)", len(content))
         await playback.assistant_turn_completed()
 
-    await runner.run()
+    try:
+        await runner.run()
+    finally:
+        if not tts_warmup_task.done():
+            tts_warmup_task.cancel()
+        await asyncio.gather(tts_warmup_task, return_exceptions=True)
 
 
 async def run_bot(transport: BaseTransport, runner_args: RunnerArguments) -> None:

@@ -39,6 +39,9 @@ COSYVOICE_VOICE=longanhuan_v3
 `DASHSCOPE_API_KEY` 只存在于服务端。不要把真实密钥写入 `.env.example`、
 浏览器代码、日志或 Git。
 
+网关会在发送 `bot-ready` 前预热 TTS 会话：CosyVoice 提前建立 DashScope 合成连接，
+NLS TTS 回退提前取得并缓存 Token。预热失败不会阻塞面试，第一条回复会回退到正常按需连接。
+
 当前正式选择是：
 
 - 实时识别：阿里云 NLS 实时识别。

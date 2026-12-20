@@ -20,6 +20,7 @@ OfferLoop 是一个面向计算机专业学生的 AI 模拟面试与能力提升
 - 四个岗位：Java 后端、Web 前端、Python 算法、测试工程师。
 - 40 道岗位主问题，包含技术、项目、场景和行为题，并有追问和参考要点。
 - 本地知识库 RAG，检索严格按岗位隔离，零命中不注入无关内容。
+- 简历、目标 JD 与项目材料输入，材料摘要/片段进入追问和评分，报告展示材料来源。
 - 文字和阿里云语音转写两种回答方式，回答、追问、题号和消息顺序持久化。
 - 技术正确性、知识深度、逻辑严谨性、表达沟通、岗位匹配度五维报告。
 - 会话版本锁、回答幂等、并发结束保护，模型失败自动回退规则引擎。
@@ -94,7 +95,7 @@ AccessKey 只保存在服务端 `.env.local`，详细步骤见
 
 - 机器可读 OpenAPI：`GET /api/openapi`
 - 健康检查：`GET /api/health`
-- 全量测试：`pnpm test`（当前 10 个测试文件、47 个测试）
+- 全量测试：`pnpm test`（当前 17 个测试文件、103 个测试）
 - 定向测试脚本：`pnpm test:contracts`、`test:db`、`test:rag`、`test:interview`、`test:report`、`test:llm`、`test:settings`、`test:speech`、`test:ui`
 - 端到端主链路：`pnpm test:e2e`
 - 类型检查：`pnpm typecheck`
@@ -117,4 +118,7 @@ AccessKey 只保存在服务端 `.env.local`，详细步骤见
 - 接口契约：[docs/api-contract.md](docs/api-contract.md)
 - 运行、模型联调、阿里云语音与部署：[docs/operations.md](docs/operations.md)
 - 迭代、测试与外部评审整改历史：[docs/development-history.md](docs/development-history.md)
+- 材料个性化设计与协作口径：[docs/materials-personalization-design.md](docs/materials-personalization-design.md)、[docs/materials-personalization-standards.md](docs/materials-personalization-standards.md)
+- 测试记录与验收证据：[docs/testing-record.md](docs/testing-record.md)
+- 缺陷与已知问题清单：[docs/bug-list.md](docs/bug-list.md)
 - 演示脚本：[docs/demo-script.md](docs/demo-script.md)

@@ -7,6 +7,11 @@ import {
   SubmitAnswerResponseSchema,
 } from "@/contracts/interview";
 import { KnowledgeSnippetSchema } from "@/contracts/knowledge";
+import {
+  MATERIAL_IMPORT_KINDS,
+  MATERIAL_IMPORT_LIMITS,
+  MaterialImportResponseSchema,
+} from "@/contracts/materials";
 import { InterviewReportSchema } from "@/contracts/report";
 import { RoleSchema } from "@/contracts/role";
 import {
@@ -127,6 +132,26 @@ export function buildOpenApiDocument() {
         ),
         SaveSpeechSettingsResponse: toSchema(
           SaveSpeechSettingsResponseSchema,
+          "output",
+        ),
+        MaterialImportRequest: {
+          type: "object",
+          required: ["kind", "file"],
+          properties: {
+            kind: {
+              type: "string",
+              enum: [...MATERIAL_IMPORT_KINDS],
+              description: "材料类型，当前仅支持 resume（简历）",
+            },
+            file: {
+              type: "string",
+              format: "binary",
+              description: `单个 PDF（不超过 ${MATERIAL_IMPORT_LIMITS.maxPdfPages} 页）或 DOCX 文件，不超过 ${MATERIAL_IMPORT_LIMITS.maxFileBytes / (1024 * 1024)} MB`,
+            },
+          },
+        },
+        MaterialImportResponse: toSchema(
+          MaterialImportResponseSchema,
           "output",
         ),
         ApiError: {

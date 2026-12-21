@@ -1,4 +1,8 @@
 import { z } from "zod";
+import {
+  MATERIAL_IMPORT_ERROR_DEFINITIONS,
+  type MaterialImportErrorCode,
+} from "@/contracts/materials";
 
 export class AppError extends Error {
   constructor(
@@ -10,6 +14,18 @@ export class AppError extends Error {
     super(message);
     this.name = "AppError";
   }
+}
+
+/**
+ * 材料导入统一错误入口：复用 AppError 与通用错误响应结构，
+ * 状态码和默认文案来自 src/contracts/materials.ts 的错误码单源。
+ */
+export function createMaterialImportError(
+  code: MaterialImportErrorCode,
+  message?: string,
+): AppError {
+  const definition = MATERIAL_IMPORT_ERROR_DEFINITIONS[code];
+  return new AppError(code, message ?? definition.message, definition.status);
 }
 
 export function normalizeUnknownError(error: unknown) {

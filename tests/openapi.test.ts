@@ -9,6 +9,7 @@ describe("OpenAPI 文档", () => {
       "/api/health",
       "/api/roles",
       "/api/dashboard",
+      "/api/materials/import",
       "/api/interviews",
       "/api/interviews/{id}",
       "/api/interviews/{id}/answers",
@@ -27,6 +28,31 @@ describe("OpenAPI 文档", () => {
     expect(document.components.schemas.InterviewSession).toBeDefined();
     expect(document.components.schemas.KnowledgeSnippet).toBeDefined();
     expect(document.components.schemas.InterviewReport).toBeDefined();
+    expect(document.components.schemas.MaterialImportRequest).toMatchObject({
+      type: "object",
+      required: ["kind", "file"],
+      properties: {
+        kind: { type: "string", enum: ["resume"] },
+        file: { type: "string", format: "binary" },
+      },
+    });
+    expect(
+      document.components.schemas.MaterialImportResponse,
+    ).toBeDefined();
+    const materialImport = document.paths["/api/materials/import"].post;
+    expect(
+      materialImport.requestBody.content["multipart/form-data"].schema,
+    ).toEqual({
+      $ref: "#/components/schemas/MaterialImportRequest",
+    });
+    expect(Object.keys(materialImport.responses)).toEqual([
+      "200",
+      "413",
+      "415",
+      "422",
+      "500",
+      "504",
+    ]);
     expect(document.components.schemas.RealtimeVoiceOfferRequest).toBeDefined();
     expect(document.components.schemas.RealtimeVoiceOfferResponse).toBeDefined();
     expect(

@@ -47,6 +47,61 @@
 
 返回带 `title`、`source`、`content`、`score` 的知识片段。此接口可用于现场验证 RAG，不要求模型密钥。
 
+## 材料导入
+
+`POST /api/materials/import`
+
+`multipart/form-data`，当前仅支持简历导入：
+
+- `kind`：必填，当前仅允许 `resume`。
+- `file`：必填，单个 `.pdf` 或 `.docx` 文件。
+
+限制（冻结值见 `src/contracts/materials.ts` 的 `MATERIAL_IMPORT_LIMITS`）：
+
+- 文件不超过 10 MB（10,485,760 字节）；
+- PDF 不超过 30 页；
+- 提取正文 1～20000 字符，超过上限返回 `MATERIAL_IMPORT_CONTENT_TOO_LONG`，**不静默截断**；
+- 解析超时 10 秒；
+- 限制异常压缩与资源消耗：展开后总大小 ≤50 MB、压缩比 ≤100、归档条目 ≤256。
+
+服务端不信任客户端扩展名或 MIME，必须按文件真实内容校验格式（文本型 PDF 与 DOCX）；首版不做 OCR、不解析 `.doc`、不解密密码保护 PDF。原始文件不持久化，解析结束后只返回可回填草稿的标题与正文；整体材料仍受创建面试时最多 3 条的限制。
+
+成功响应：
+
+```json
+{
+  "material": {
+    "kind": "resume",
+    "title": "后端开发实习简历",
+    "content": "教育经历……项目经历……"
+  },
+  "meta": {
+    "format": "pdf",
+    "fileName": "后端开发实习简历.pdf",
+    "pageCount": 2,
+    "characterCount": 1234
+  }
+}
+```
+
+`material` 复用 `CandidateMaterialInputSchema` 的 `title`（1～60 字符）与 `content`（1～20000 字符）约束；`title` 默认由文件名去掉扩展名生成，前端必须允许用户修改。DOCX 不提供页数，`pageCount` 固定为 `null`；`characterCount` 必须等于 `material.content` 的字符数。
+
+错误码：
+
+| 错误码 | HTTP | 含义 |
+| --- | --- | --- |
+| `MATERIAL_IMPORT_FORMAT_UNSUPPORTED` | 415 | 非 PDF/DOCX 或声明格式不受支持 |
+| `MATERIAL_IMPORT_FILE_TOO_LARGE` | 413 | 文件超过 10 MB |
+| `MATERIAL_IMPORT_PDF_TOO_MANY_PAGES` | 422 | PDF 超过 30 页 |
+| `MATERIAL_IMPORT_FILE_CORRUPTED` | 422 | 文件损坏或无法按 PDF/DOCX 解析 |
+| `MATERIAL_IMPORT_PDF_ENCRYPTED` | 422 | 密码保护的 PDF |
+| `MATERIAL_IMPORT_NO_TEXT_LAYER` | 422 | 未提取到可用正文（如扫描件/图片 PDF） |
+| `MATERIAL_IMPORT_CONTENT_TOO_LONG` | 422 | 提取正文超过 20000 字符 |
+| `MATERIAL_IMPORT_RESOURCE_LIMIT_EXCEEDED` | 422 | 压缩展开或资源占用超限 |
+| `MATERIAL_IMPORT_TIMEOUT` | 504 | 解析超时 |
+
+字段缺失或 `kind` 非法由通用 `VALIDATION_ERROR`（422）返回；所有错误统一走 `src/server/errors.ts` 的 `AppError`，响应格式与其他接口一致。
+
 ## 创建面试
 
 `POST /api/interviews`

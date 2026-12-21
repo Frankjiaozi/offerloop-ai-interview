@@ -60,6 +60,17 @@ export function getDashboard(db: AppDatabase): Dashboard {
       score: report.overallScore,
       completedAt: report.generatedAt,
     }));
+  const dimensionTrend = reports
+    .slice(0, 8)
+    .reverse()
+    .map((report) => ({
+      sessionId: report.sessionId,
+      completedAt: report.generatedAt,
+      dimensions: report.dimensions.map((dimension) => ({
+        key: dimension.key,
+        score: dimension.score,
+      })),
+    }));
 
   return {
     completedSessions: aggregates.completed_count,
@@ -67,6 +78,7 @@ export function getDashboard(db: AppDatabase): Dashboard {
     averageScore,
     hasHistory,
     scoreTrend,
+    dimensionTrend,
     dimensionAverages,
     recentSessions: sessions.slice(0, 5).map((session) =>
       toPublicSession(session),

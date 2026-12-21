@@ -3,8 +3,12 @@ import type {
   InterviewMessage,
   SubmitAnswerResponse,
 } from "@/contracts/interview";
-import type { Question } from "@/contracts/role";
-import { generateInterviewerReply } from "@/server/ai/coach";
+import {
+  generateInterviewerReply,
+  type InterviewerReplyDecision,
+  type InterviewerReplyAction,
+  type ReplyThreadMessage,
+} from "@/server/ai/coach";
 import type { AppDatabase } from "@/server/db/client";
 import { transaction } from "@/server/db/helpers";
 import { AppError } from "@/server/errors";
@@ -20,14 +24,15 @@ import {
   recoverStaleLocks,
   releaseAnswerProcessing,
 } from "@/server/repositories/session-repository";
-import { deadlineAt } from "./mappers";
+import { deadlineAt, elapsedMilliseconds } from "./mappers";
 
-function shouldAskFollowUp(answer: string, question: Question) {
-  if (question.followUps.length === 0) {
-    return false;
-  }
-  const hasEvidence = /例如|项目|线上|数据|结果|指标|因为|验证/.test(answer);
-  return answer.length < 110 || (!hasEvidence && answer.length < 220);
+const MAX_FOLLOW_UPS_PER_QUESTION = 2;
+
+function followUpCountFor(item: {
+  followUpCount?: number;
+  followUpAsked: boolean;
+}) {
+  return item.followUpCount ?? (item.followUpAsked ? 1 : 0);
 }
 
 function duplicateAnswerResponse(
@@ -95,6 +100,9 @@ export async function submitAnswer(
   if (session.status !== "in_progress") {
     throw new AppError("SESSION_FINISHED", "面试已经结束", 409);
   }
+  if (session.pausedAt) {
+    throw new AppError("SESSION_PAUSED", "面试已暂停，请继续面试后再提交", 409);
+  }
   if (
     session.finishingToken ||
     (session.processingClientMessageId &&
@@ -123,6 +131,13 @@ export async function submitAnswer(
       session = findSessionById(db, sessionId);
       if (!session || session.status !== "in_progress") {
         throw new AppError("SESSION_FINISHED", "面试已经结束", 409);
+      }
+      if (session.pausedAt) {
+        throw new AppError(
+          "SESSION_PAUSED",
+          "面试已暂停，请继续面试后再提交",
+          409,
+        );
       }
       candidateMessage = findMessageByClientId(
         db,
@@ -157,7 +172,7 @@ export async function submitAnswer(
         content: input.content,
         inputMode: input.inputMode,
         questionId: currentItem.question.id,
-        isFollowUp: currentItem.followUpAsked,
+        isFollowUp: followUpCountFor(currentItem) > 0,
         sequenceNo: nextMessageSequence(db, sessionId),
         clientMessageId: input.clientMessageId,
         createdAt: new Date().toISOString(),
@@ -196,37 +211,63 @@ export async function submitAnswer(
   }
   const activeSession = session;
   const activeCandidate = candidateMessage;
-  const answerContent = activeCandidate.content;
   const currentItem = activeSession.plan[activeSession.currentQuestionIndex];
   if (!currentItem) {
     throw new AppError("NO_ACTIVE_QUESTION", "当前没有待回答的问题", 409);
   }
 
-  const askFollowUp =
-    !currentItem.followUpAsked &&
-    shouldAskFollowUp(answerContent, currentItem.question);
-  const nextIndex = askFollowUp
-    ? activeSession.currentQuestionIndex
-    : activeSession.currentQuestionIndex + 1;
-  const isComplete = nextIndex >= activeSession.questionCount;
-  const nextQuestion = isComplete
-    ? null
-    : activeSession.plan[nextIndex]?.question ?? null;
+  const currentFollowUpCount = followUpCountFor(currentItem);
+  const canFollowUp = currentFollowUpCount < MAX_FOLLOW_UPS_PER_QUESTION;
+  const nextQuestion =
+    activeSession.plan[activeSession.currentQuestionIndex + 1]?.question ??
+    null;
+  const allowedActions: InterviewerReplyAction[] = nextQuestion
+    ? canFollowUp
+      ? ["follow_up", "next_question"]
+      : ["next_question"]
+    : canFollowUp
+      ? ["follow_up", "finish"]
+      : ["finish"];
+  const allMessages = listMessages(db, sessionId);
+  const thread: ReplyThreadMessage[] = allMessages
+    .filter(
+      (message) =>
+        message.questionId === currentItem.question.id &&
+        (message.role === "candidate" || message.role === "interviewer"),
+    )
+    .map((message) => ({
+      role: message.role as "interviewer" | "candidate",
+      content: message.content,
+      isFollowUp: message.isFollowUp,
+    }));
+  const candidateThread = thread
+    .filter((message) => message.role === "candidate")
+    .map((message) => message.content)
+    .join("\n");
   const snippets = retrieveKnowledge(
     db,
     activeSession.roleId,
-    `${currentItem.question.prompt} ${answerContent}`,
+    `${currentItem.question.prompt} ${candidateThread}`,
     3,
   );
-  let reply: string;
+  let decision: InterviewerReplyDecision;
   try {
-    reply = await generateInterviewerReply({
-      kind: askFollowUp ? "follow-up" : isComplete ? "complete" : "transition",
+    decision = await generateInterviewerReply({
       roleName: activeSession.roleName,
       tone: activeSession.interviewerTone,
       question: currentItem.question,
-      answer: answerContent,
+      thread,
       nextQuestion,
+      followUpCount: currentFollowUpCount,
+      maxFollowUps: MAX_FOLLOW_UPS_PER_QUESTION,
+      allowedActions,
+      remainingSeconds: Math.max(
+        0,
+        Math.round(
+          activeSession.durationMinutes * 60 -
+            elapsedMilliseconds(activeSession) / 1000,
+        ),
+      ),
       snippets,
       materials: activeSession.materials,
     });
@@ -237,12 +278,33 @@ export async function submitAnswer(
     });
     throw error;
   }
-  if (!askFollowUp && !isComplete && nextQuestion) {
-    reply = reply.trim().includes(nextQuestion.prompt)
-      ? reply.trim()
-      : `${reply.trim()}\n\n下一题：${nextQuestion.prompt}`;
+  if (!allowedActions.includes(decision.action)) {
+    releaseAnswerProcessing(db, {
+      sessionId,
+      clientMessageId: input.clientMessageId,
+    });
+    throw new AppError(
+      "INTERVIEWER_ACTION_NOT_ALLOWED",
+      "面试官动作超出当前允许范围，请重试提交",
+      500,
+    );
+  }
+
+  const askFollowUp = decision.action === "follow_up";
+  const nextIndex = askFollowUp
+    ? activeSession.currentQuestionIndex
+    : activeSession.currentQuestionIndex + 1;
+  const isComplete = nextIndex >= activeSession.questionCount;
+  let reply = decision.reply.trim();
+  if (decision.action === "next_question" && nextQuestion) {
+    reply = reply.includes(nextQuestion.prompt)
+      ? reply
+      : `${reply}\n\n${nextQuestion.prompt}`;
   } else if (askFollowUp && !/[?？]/.test(reply)) {
-    reply = `${reply.trim()} ${currentItem.question.followUps[0]}`;
+    reply = `${reply} ${
+      currentItem.question.followUps[0] ??
+      "你能再具体说明这个判断的依据和适用边界吗？"
+    }`;
   }
 
   const interviewerMessage: InterviewMessage = {
@@ -251,11 +313,10 @@ export async function submitAnswer(
     role: "interviewer",
     content: reply,
     inputMode: null,
-    questionId: isComplete
-      ? currentItem.question.id
-      : askFollowUp
-        ? currentItem.question.id
-        : activeSession.plan[nextIndex].question.id,
+    questionId:
+      decision.action === "next_question" && nextQuestion
+        ? nextQuestion.id
+        : currentItem.question.id,
     isFollowUp: askFollowUp,
     sequenceNo: activeCandidate.sequenceNo + 1,
     clientMessageId: null,
@@ -263,7 +324,13 @@ export async function submitAnswer(
   };
   const nextPlan = activeSession.plan.map((item, index) =>
     index === activeSession.currentQuestionIndex
-      ? { ...item, followUpAsked: askFollowUp }
+      ? {
+          ...item,
+          followUpCount: askFollowUp
+            ? currentFollowUpCount + 1
+            : currentFollowUpCount,
+          followUpAsked: currentFollowUpCount + (askFollowUp ? 1 : 0) > 0,
+        }
       : item,
   );
 

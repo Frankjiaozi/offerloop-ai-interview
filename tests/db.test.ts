@@ -46,7 +46,12 @@ describe("SQLite 数据层", () => {
       .prepare("SELECT version FROM schema_migrations")
       .all() as { version: number }[];
 
-    expect(versions).toEqual([{ version: 1 }, { version: 2 }, { version: 3 }]);
+    expect(versions).toEqual([
+      { version: 1 },
+      { version: 2 },
+      { version: 3 },
+      { version: 4 },
+    ]);
   });
 
   it("事务失败时回滚写入", () => {
@@ -82,7 +87,7 @@ describe("SQLite 数据层", () => {
     ).toThrow("同步函数");
   });
 
-  it("数据库从旧版本升级到 v3 迁移成功并补齐材料列", () => {
+  it("数据库从旧版本升级成功并补齐材料和暂停列", () => {
     const db = new DatabaseSync(":memory:");
     databases.push(db);
     applyMigrationsUpTo(db, 2);
@@ -91,6 +96,7 @@ describe("SQLite 数据层", () => {
       .prepare("PRAGMA table_info(interview_sessions)")
       .all() as { name: string }[];
     expect(before.map((column) => column.name)).not.toContain("materials_json");
+    expect(before.map((column) => column.name)).not.toContain("paused_at");
 
     migrate(db, ":memory:");
 
@@ -98,13 +104,17 @@ describe("SQLite 数据层", () => {
       .prepare("PRAGMA table_info(interview_sessions)")
       .all() as { name: string }[];
     expect(after.map((column) => column.name)).toContain("materials_json");
+    expect(after.map((column) => column.name)).toContain("paused_at");
+    expect(after.map((column) => column.name)).toContain(
+      "paused_duration_ms",
+    );
 
     const versions = (
       db.prepare("SELECT version FROM schema_migrations").all() as {
         version: number;
       }[]
     ).map((row) => row.version);
-    expect(versions).toEqual([1, 2, 3]);
+    expect(versions).toEqual([1, 2, 3, 4]);
   });
 
   it("重复执行 v3 迁移不会报错且不会重复记录版本", () => {

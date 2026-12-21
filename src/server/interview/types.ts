@@ -4,6 +4,7 @@ import { QuestionSchema } from "@/contracts/role";
 
 export const PlanItemSchema = z.object({
   question: QuestionSchema,
+  followUpCount: z.number().int().min(0).optional(),
   followUpAsked: z.boolean().default(false),
   sourceIds: z.array(z.string()).default([]),
   sources: z.array(KnowledgeSnippetSchema).default([]),
@@ -74,6 +75,8 @@ export interface StoredSession {
   materials?: StoredMaterials;
   startedAt: string;
   completedAt: string | null;
+  pausedAt?: string | null;
+  pausedDurationMs?: number;
   version: number;
   processingClientMessageId: string | null;
   processingClaimedAt: string | null;

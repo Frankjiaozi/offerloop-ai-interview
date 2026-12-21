@@ -51,6 +51,15 @@ export const interviewApi = {
       },
       SubmitAnswerResponseSchema,
     ),
+  setPaused: (id: string, paused: boolean) =>
+    apiFetch<InterviewSession>(
+      `/api/interviews/${id}/pause`,
+      {
+        method: "POST",
+        body: JSON.stringify({ paused }),
+      },
+      InterviewSessionSchema,
+    ),
   finish: (id: string) =>
     apiFetch<InterviewReport>(
       `/api/interviews/${id}/finish`,

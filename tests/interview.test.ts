@@ -1,19 +1,25 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CandidateMaterial } from "@/contracts/knowledge";
 import type { InterviewReport, ReportCompletion } from "@/contracts/report";
+import type {
+  InterviewerReplyDecision,
+  ReplyContext,
+} from "@/server/ai/coach";
 import { createDatabase } from "@/server/db/client";
 import { submitAnswer } from "@/server/interview/operations/answer";
 import { createInterview } from "@/server/interview/operations/create";
 import { finishInterview } from "@/server/interview/operations/finish";
+import { setInterviewPaused } from "@/server/interview/operations/pause";
 import { getInterview } from "@/server/interview/operations/queries";
 import {
+  InterviewPlanSchema,
   StoredMaterialsSchema,
   normalizeStoredMaterials,
 } from "@/server/interview/types";
 import { seedDatabase } from "@/server/seed";
 import { recoverStaleLocks } from "@/server/repositories/session-repository";
 
-type CoachInput = { materials?: CandidateMaterial[] };
+type CoachInput = ReplyContext & { materials?: CandidateMaterial[] };
 type EvaluatorInput = {
   sessionId: string;
   roleName: string;
@@ -24,7 +30,11 @@ type EvaluatorInput = {
 const aiMock = vi.hoisted(() => ({
   coachCalls: [] as CoachInput[],
   evaluatorCalls: [] as EvaluatorInput[],
-  coachHandler: null as null | ((context: CoachInput) => string | Promise<string>),
+  coachHandler: null as
+    | null
+    | ((
+        context: CoachInput,
+      ) => InterviewerReplyDecision | Promise<InterviewerReplyDecision>),
   evaluatorHandler: null as
     | null
     | ((args: EvaluatorInput) => InterviewReport | Promise<InterviewReport>),
@@ -129,10 +139,35 @@ beforeEach(() => {
   db = createDatabase(":memory:");
   seedDatabase(db);
   releaseVoiceSessionMock.mockClear();
+  aiMock.coachHandler = (context) => {
+    if (context.allowedActions.includes("follow_up")) {
+      return {
+        action: "follow_up",
+        reply: "请再具体说明这个判断的依据？",
+        assessment: "还需要补充判断依据。",
+        unresolvedPoints: ["判断依据"],
+      };
+    }
+    if (context.allowedActions.includes("next_question")) {
+      return {
+        action: "next_question",
+        reply: `明白，这一点先记下来。${context.nextQuestion?.prompt ?? ""}`,
+        assessment: "不能再追问，进入下一题。",
+        unresolvedPoints: ["判断依据仍不充分"],
+      };
+    }
+    return {
+      action: "finish",
+      reply: "本次面试到这里，可以查看能力报告。",
+      assessment: "面试结束。",
+      unresolvedPoints: [],
+    };
+  };
 });
 
 afterEach(() => {
   db.close();
+  vi.useRealTimers();
   vi.restoreAllMocks();
   aiMock.coachCalls.length = 0;
   aiMock.evaluatorCalls.length = 0;
@@ -141,6 +176,72 @@ afterEach(() => {
 });
 
 describe("多轮面试状态机", () => {
+  it("暂停面试会冻结作答计时，恢复后从剩余时间继续", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-21T10:00:00.000Z"));
+    const session = createInterview(db, {
+      roleSlug: "java-backend",
+      difficulty: "mid",
+      mode: "practice",
+      questionCount: 3,
+      durationMinutes: 5,
+      focusAreas: [],
+    });
+    const originalDeadline = Date.parse(session.deadlineAt);
+
+    vi.advanceTimersByTime(30_000);
+    const paused = setInterviewPaused(db, session.id, { paused: true });
+    expect(paused.pausedAt).not.toBeNull();
+
+    vi.advanceTimersByTime(10 * 60_000);
+    const whilePaused = getInterview(db, session.id);
+    expect(whilePaused.elapsedSeconds).toBe(30);
+    expect(whilePaused.pausedDurationMs).toBe(0);
+    expect(Date.parse(whilePaused.deadlineAt)).toBe(originalDeadline);
+    await expect(
+      submitAnswer(db, session.id, {
+        content: "暂停期间不应接受回答",
+        inputMode: "text",
+        clientMessageId: "f80c88d3-e777-405b-af1a-6c8d325b810f",
+      }),
+    ).rejects.toMatchObject({ code: "SESSION_PAUSED" });
+
+    const resumed = setInterviewPaused(db, session.id, { paused: false });
+    expect(resumed.pausedAt).toBeNull();
+    expect(resumed.pausedDurationMs).toBeGreaterThan(0);
+    vi.advanceTimersByTime(30_000);
+    expect(getInterview(db, session.id).elapsedSeconds).toBe(60);
+    expect(Date.parse(resumed.deadlineAt)).toBe(
+      originalDeadline + 10 * 60_000,
+    );
+  });
+
+  it("暂停中结束面试会清除 pausedAt，且幂等的暂停/恢复接口保持终态", async () => {
+    const session = createInterview(db, {
+      roleSlug: "java-backend",
+      difficulty: "mid",
+      mode: "practice",
+      questionCount: 3,
+      durationMinutes: 20,
+      focusAreas: [],
+    });
+    await submitAnswer(db, session.id, {
+      content: "第一次回答，先说明核心判断。",
+      inputMode: "text",
+      clientMessageId: "b2813ed4-f412-4c6e-86d7-9b8a787a6472",
+    });
+    setInterviewPaused(db, session.id, { paused: true });
+    setInterviewPaused(db, session.id, { paused: true });
+
+    await finishInterview(db, session.id);
+    const completed = getInterview(db, session.id);
+    expect(completed.status).toBe("completed");
+    expect(completed.pausedAt).toBeNull();
+    expect(() =>
+      setInterviewPaused(db, session.id, { paused: false }),
+    ).toThrow("面试已经结束");
+  });
+
   it("创建会话并产生第一道岗位问题", () => {
     const session = createInterview(db, {
       roleSlug: "java-backend",
@@ -158,7 +259,7 @@ describe("多轮面试状态机", () => {
     expect(session.questionCount).toBe(3);
   });
 
-  it("短回答触发追问，重复提交同一 clientMessageId 不会重复写入", async () => {
+  it("模型选择追问时重复提交同一 clientMessageId 不会重复写入", async () => {
     const session = createInterview(db, {
       roleSlug: "web-frontend",
       difficulty: "mid",
@@ -186,6 +287,187 @@ describe("多轮面试状态机", () => {
     expect(getInterview(db, session.id).messages).toHaveLength(3);
   });
 
+  it("简短但模型判断充分的回答会直接进入下一题，不按字数强制追问", async () => {
+    aiMock.coachHandler = (context) => ({
+      action: "next_question",
+      reply: `明白。${context.nextQuestion?.prompt ?? ""}`,
+      assessment: "回答简短但已经给出关键判断。",
+      unresolvedPoints: [],
+    });
+    const session = createInterview(db, {
+      roleSlug: "web-frontend",
+      difficulty: "mid",
+      mode: "practice",
+      questionCount: 3,
+      durationMinutes: 20,
+      focusAreas: [],
+    });
+
+    const answer = await submitAnswer(db, session.id, {
+      content: "宏任务先进任务队列。",
+      inputMode: "text",
+      clientMessageId: "380d7273-4ce2-4181-b78a-87ef551e2c26",
+    });
+
+    expect(answer.usedFollowUp).toBe(false);
+    expect(answer.currentQuestionIndex).toBe(1);
+    expect(answer.interviewerMessage.isFollowUp).toBe(false);
+    expect(answer.interviewerMessage.content).toContain(
+      answer.nextQuestion?.prompt ?? "",
+    );
+    expect(answer.interviewerMessage.content).not.toContain("下一题：");
+  });
+
+  it("模型最多连续追问两次，第三次必须进入下一题且能拿到完整线程", async () => {
+    aiMock.coachHandler = (context) => {
+      if (context.followUpCount === 0) {
+        return {
+          action: "follow_up",
+          reply: "你提到的队列是宏任务队列还是微任务队列？",
+          assessment: "任务类型还不明确。",
+          unresolvedPoints: ["任务类型"],
+        };
+      }
+      if (context.followUpCount === 1) {
+        return {
+          action: "follow_up",
+          reply: "微任务会在哪些检查点之间清空？",
+          assessment: "清空时机还不明确。",
+          unresolvedPoints: ["微任务清空时机"],
+        };
+      }
+      return {
+        action: "next_question",
+        reply: `这一点先记录下来。${context.nextQuestion?.prompt ?? ""}`,
+        assessment: "已达到追问上限，进入下一题。",
+        unresolvedPoints: ["微任务清空时机"],
+      };
+    };
+    const session = createInterview(db, {
+      roleSlug: "web-frontend",
+      difficulty: "mid",
+      mode: "practice",
+      questionCount: 3,
+      durationMinutes: 20,
+      focusAreas: [],
+    });
+
+    const first = await submitAnswer(db, session.id, {
+      content: "先执行任务队列里的任务。",
+      inputMode: "text",
+      clientMessageId: "7ddc5900-0f80-4551-b35d-b1582d1c1857",
+    });
+    const second = await submitAnswer(db, session.id, {
+      content: "然后检查微任务。",
+      inputMode: "text",
+      clientMessageId: "190f542c-4c80-4e2e-87c9-a84069524ef8",
+    });
+    const third = await submitAnswer(db, session.id, {
+      content: "每次宏任务结束后清空。",
+      inputMode: "text",
+      clientMessageId: "00e9d133-8f71-45f0-b70e-1af7e22031b3",
+    });
+
+    expect(first.usedFollowUp).toBe(true);
+    expect(second.usedFollowUp).toBe(true);
+    expect(third.usedFollowUp).toBe(false);
+    expect(third.currentQuestionIndex).toBe(1);
+    expect(third.interviewerMessage.content).toContain(
+      third.nextQuestion?.prompt ?? "",
+    );
+    expect(aiMock.coachCalls).toHaveLength(3);
+    expect(aiMock.coachCalls[2]).toMatchObject({
+      followUpCount: 2,
+      maxFollowUps: 2,
+      allowedActions: ["next_question"],
+    });
+    expect(aiMock.coachCalls[2].thread.map((message) => message.content)).toEqual(
+      expect.arrayContaining([
+        "先执行任务队列里的任务。",
+        "你提到的队列是宏任务队列还是微任务队列？",
+        "然后检查微任务。",
+        "微任务会在哪些检查点之间清空？",
+        "每次宏任务结束后清空。",
+      ]),
+    );
+
+    const row = db
+      .prepare("SELECT plan_json FROM interview_sessions WHERE id = ?")
+      .get(session.id) as { plan_json: string };
+    const storedPlan = InterviewPlanSchema.parse(JSON.parse(row.plan_json));
+    expect(storedPlan[0].followUpCount).toBe(2);
+    expect(storedPlan[0].followUpAsked).toBe(true);
+    const messages = getInterview(db, session.id).messages ?? [];
+    expect(
+      messages
+        .filter((message) => message.role === "candidate")
+        .map((message) => message.isFollowUp),
+    ).toEqual([false, true, true]);
+    expect(
+      messages
+        .filter((message) => message.role === "interviewer")
+        .map((message) => message.isFollowUp),
+    ).toEqual([false, true, true, false]);
+  });
+
+  it("达到追问上限后拒绝越界动作并可原地重试同一回答", async () => {
+    aiMock.coachHandler = () => ({
+      action: "follow_up",
+      reply: "还能继续追问吗？",
+      assessment: "仍然存在缺口。",
+      unresolvedPoints: ["边界条件"],
+    });
+    const session = createInterview(db, {
+      roleSlug: "web-frontend",
+      difficulty: "mid",
+      mode: "practice",
+      questionCount: 3,
+      durationMinutes: 20,
+      focusAreas: [],
+    });
+    await submitAnswer(db, session.id, {
+      content: "第一次回答。",
+      inputMode: "text",
+      clientMessageId: "1f5f9168-a254-4c87-b383-c9decf8616cf",
+    });
+    await submitAnswer(db, session.id, {
+      content: "第二次回答。",
+      inputMode: "text",
+      clientMessageId: "2733e4d2-6bf3-44f3-9274-7ddae146f4d1",
+    });
+    const retryId = "462c0d94-37c9-4302-ae59-0a7571ac2938";
+    await expect(
+      submitAnswer(db, session.id, {
+        content: "第三次回答。",
+        inputMode: "text",
+        clientMessageId: retryId,
+      }),
+    ).rejects.toMatchObject({ code: "INTERVIEWER_ACTION_NOT_ALLOWED" });
+    const candidateBeforeRetry = getInterview(
+      db,
+      session.id,
+    ).messages?.find((message) => message.clientMessageId === retryId);
+
+    aiMock.coachHandler = (context) => ({
+      action: "next_question",
+      reply: `这一点先记下。${context.nextQuestion?.prompt ?? ""}`,
+      assessment: "已达到追问上限，进入下一题。",
+      unresolvedPoints: ["边界条件"],
+    });
+    const retried = await submitAnswer(db, session.id, {
+      content: "第三次回答。",
+      inputMode: "text",
+      clientMessageId: retryId,
+    });
+    expect(retried.currentQuestionIndex).toBe(1);
+    expect(retried.candidateMessage.id).toBe(candidateBeforeRetry?.id);
+    expect(
+      getInterview(db, session.id).messages?.filter(
+        (message) => message.role === "candidate",
+      ),
+    ).toHaveLength(3);
+  });
+
   it("同一回合仍在处理中时拒绝并发重试，避免生成两份回答", async () => {
     let releaseReply: () => void = () => undefined;
     const replyGate = new Promise<void>((resolve) => {
@@ -193,7 +475,12 @@ describe("多轮面试状态机", () => {
     });
     aiMock.coachHandler = async () => {
       await replyGate;
-      return "请继续补充你的判断依据？";
+      return {
+        action: "follow_up",
+        reply: "请继续补充你的判断依据？",
+        assessment: "还需要补充判断依据。",
+        unresolvedPoints: ["判断依据"],
+      };
     };
     const session = createInterview(db, {
       roleSlug: "java-backend",
@@ -410,7 +697,12 @@ describe("多轮面试状态机", () => {
   });
 
   it("传入材料时落库结构完整，追问与评分均向 C 透传归一后的 materials", async () => {
-    aiMock.coachHandler = () => "模拟追问：请结合项目说明优化后的量化指标？";
+    aiMock.coachHandler = () => ({
+      action: "follow_up",
+      reply: "请结合项目说明优化后的量化指标？",
+      assessment: "还缺少项目量化证据。",
+      unresolvedPoints: ["量化指标"],
+    });
     aiMock.evaluatorHandler = (args) => buildMockReport(args);
 
     const resumeContent =
@@ -485,7 +777,12 @@ describe("多轮面试状态机", () => {
   });
 
   it("不传材料时完整流程回归：C 收到空材料且生成报告无异常", async () => {
-    aiMock.coachHandler = () => "模拟追问：请补充判断依据与极端情况？";
+    aiMock.coachHandler = () => ({
+      action: "follow_up",
+      reply: "请补充判断依据与极端情况？",
+      assessment: "还缺少边界条件说明。",
+      unresolvedPoints: ["极端情况"],
+    });
     aiMock.evaluatorHandler = (args) => buildMockReport(args);
 
     const session = createInterview(db, {

@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { createDatabase } from "@/server/db/client";
 import { retrieveKnowledge } from "@/server/rag/retriever";
@@ -52,5 +54,25 @@ describe("岗位知识库 RAG", () => {
     expect(
       retrieveKnowledge(db, role!.id, "zzzz-not-in-knowledge", 3),
     ).toEqual([]);
+  });
+
+  it("知识库文件中每个 ## 章节都会入库，包括每份文件的最后一节", () => {
+    const db = createDatabase(":memory:");
+    databases.push(db);
+    seedDatabase(db);
+
+    const slugs = ["java-backend", "web-frontend", "python-algorithm", "qa-engineer"];
+    const headingCount = slugs.reduce((total, slug) => {
+      const markdown = readFileSync(
+        path.join(process.cwd(), "knowledge", `${slug}.md`),
+        "utf8",
+      );
+      return total + (markdown.match(/^##\s+/gm)?.length ?? 0);
+    }, 0);
+
+    const count = db
+      .prepare("SELECT COUNT(*) AS count FROM knowledge_sources")
+      .get() as { count: number };
+    expect(count.count).toBe(headingCount);
   });
 });

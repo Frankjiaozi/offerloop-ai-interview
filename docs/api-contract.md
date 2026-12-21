@@ -84,7 +84,9 @@
 }
 ```
 
-`material` 复用 `CandidateMaterialInputSchema` 的 `title`（1～60 字符）与 `content`（1～20000 字符）约束；`title` 默认由文件名去掉扩展名生成，前端必须允许用户修改。DOCX 不提供页数，`pageCount` 固定为 `null`；`characterCount` 必须等于 `material.content` 的字符数。
+`material` 复用 `CandidateMaterialInputSchema` 的 `title`（1～60 字符）与 `content`（1～20000 字符）约束；`title` 默认由文件名去掉扩展名生成，前端必须允许用户修改。DOCX 不提供页数，`pageCount` 固定为 `null`。
+
+`characterCount` 以服务端清洗、规范化后的最终正文长度为准，必须等于最终返回的 `material.content` 字符数；若清洗后正文为空，不返回成功响应，按 `MATERIAL_IMPORT_NO_TEXT_LAYER`（422）处理。
 
 错误码：
 
@@ -100,7 +102,14 @@
 | `MATERIAL_IMPORT_RESOURCE_LIMIT_EXCEEDED` | 422 | 压缩展开或资源占用超限 |
 | `MATERIAL_IMPORT_TIMEOUT` | 504 | 解析超时 |
 
-字段缺失或 `kind` 非法由通用 `VALIDATION_ERROR`（422）返回；所有错误统一走 `src/server/errors.ts` 的 `AppError`，响应格式与其他接口一致。
+参数校验失败统一复用通用 `VALIDATION_ERROR`（422），**不占用**上述 9 个 `MATERIAL_IMPORT_*` 错误码（口径常量见 `src/contracts/materials.ts` 的 `MATERIAL_IMPORT_VALIDATION_ERROR`），包括但不限于：
+
+- 缺少 `kind`，或 `kind` 非 `resume`（如 `jd`、`project`）；
+- 缺少 `file`，或 `file` 不是单个上传文件；
+- multipart 字段名或结构错误（如字段名不是 `kind` / `file`、`file` 传成多值或非文件字段）；
+- 上传文件元数据不合法（如 `fileName` 为空或超过 255 字符）。
+
+参数校验错误响应在 `details` 中携带字段级错误（`z.treeifyError` 结构）。上述 9 个 `MATERIAL_IMPORT_*` 错误码仅用于参数校验通过后的文件格式、解析、资源限制与超时失败；其中文件实际字节数超过 10 MB 按 `MATERIAL_IMPORT_FILE_TOO_LARGE`（413）返回，不归入参数校验 422。所有错误统一走 `src/server/errors.ts` 的 `AppError`，响应格式与其他接口一致。
 
 ## 创建面试
 

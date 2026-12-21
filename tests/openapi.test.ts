@@ -53,6 +53,13 @@ describe("OpenAPI 文档", () => {
       "500",
       "504",
     ]);
+    expect(materialImport.responses["422"].description).toContain(
+      "VALIDATION_ERROR",
+    );
+    expect(materialImport.responses["422"].description).toContain("multipart");
+    expect(materialImport.responses["422"].description).toContain(
+      "MATERIAL_IMPORT_NO_TEXT_LAYER",
+    );
     expect(document.components.schemas.RealtimeVoiceOfferRequest).toBeDefined();
     expect(document.components.schemas.RealtimeVoiceOfferResponse).toBeDefined();
     expect(

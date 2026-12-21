@@ -12,10 +12,15 @@ import {
   MaterialImportRequestSchema,
   MaterialImportResponseSchema,
   MaterialImportUploadSchema,
+  MATERIAL_IMPORT_VALIDATION_ERROR,
   defaultMaterialImportTitle,
   materialImportFormatFromFileName,
 } from "@/contracts/materials";
-import { AppError, createMaterialImportError } from "@/server/errors";
+import {
+  AppError,
+  createMaterialImportError,
+  normalizeUnknownError,
+} from "@/server/errors";
 
 describe("候选人材料契约", () => {
   it("接受三种合法的材料类型", () => {
@@ -275,7 +280,7 @@ describe("简历材料导入契约", () => {
     ).toThrow("DOCX 导入结果不提供页数");
   });
 
-  it("错误码覆盖七类解析失败并映射到 AppError", () => {
+  it("错误码覆盖 9 个导入失败场景并映射到 AppError", () => {
     expect(MATERIAL_IMPORT_ERROR_CODES).toEqual([
       "MATERIAL_IMPORT_FORMAT_UNSUPPORTED",
       "MATERIAL_IMPORT_FILE_TOO_LARGE",
@@ -308,6 +313,82 @@ describe("简历材料导入契约", () => {
       createMaterialImportError("MATERIAL_IMPORT_CONTENT_TOO_LONG", "自定义提示")
         .message,
     ).toBe("自定义提示");
+  });
+
+  it("参数校验失败统一走通用 VALIDATION_ERROR（422），不占用导入错误码", () => {
+    expect(MATERIAL_IMPORT_VALIDATION_ERROR).toEqual({
+      code: "VALIDATION_ERROR",
+      status: 422,
+    });
+    expect(MATERIAL_IMPORT_ERROR_CODES).not.toContain(
+      MATERIAL_IMPORT_VALIDATION_ERROR.code,
+    );
+
+    const file = { fileName: "resume.pdf", sizeBytes: 1024 };
+    const invalidUploads: unknown[] = [
+      { file },
+      { kind: "jd", file },
+      { kind: "project", file },
+      { kind: "resume" },
+      { kind: "resume", resume: file },
+      { kind: "resume", file: [file] },
+      { kind: "resume", file: "resume.pdf" },
+      { kind: "resume", file: { fileName: "   ", sizeBytes: 1024 } },
+      {
+        kind: "resume",
+        file: { fileName: "很".repeat(252) + ".pdf", sizeBytes: 1024 },
+      },
+    ];
+
+    for (const invalid of invalidUploads) {
+      const parsed = MaterialImportUploadSchema.safeParse(invalid);
+      expect(parsed.success).toBe(false);
+      if (parsed.success) continue;
+
+      const normalized = normalizeUnknownError(parsed.error);
+      expect(normalized).toBeInstanceOf(AppError);
+      expect(normalized.code).toBe(MATERIAL_IMPORT_VALIDATION_ERROR.code);
+      expect(normalized.status).toBe(MATERIAL_IMPORT_VALIDATION_ERROR.status);
+      expect(normalized.details).toBeDefined();
+    }
+  });
+
+  it("characterCount 以清洗规范化后的最终正文长度为准，清洗后为空不返回成功响应", () => {
+    const normalizedContent = "教育经历\n负责订单模块与缓存优化。";
+    const rawContent = `  教育经历\n负责订单模块与缓存优化。 \n\t `;
+    const parsed = MaterialImportResponseSchema.parse({
+      material: {
+        kind: "resume",
+        title: "我的简历",
+        content: rawContent,
+      },
+      meta: {
+        format: "pdf",
+        fileName: "resume.pdf",
+        pageCount: 1,
+        characterCount: normalizedContent.length,
+      },
+    });
+    expect(parsed.material.content).toBe(normalizedContent);
+    expect(parsed.meta.characterCount).toBe(parsed.material.content.length);
+
+    // 清洗后正文为空不构成成功响应；路由层应返回 MATERIAL_IMPORT_NO_TEXT_LAYER
+    for (const blank of ["   ", " \n\t "]) {
+      expect(() =>
+        MaterialImportResponseSchema.parse({
+          material: { kind: "resume", title: "我的简历", content: blank },
+          meta: {
+            format: "pdf",
+            fileName: "resume.pdf",
+            pageCount: 1,
+            characterCount: 1,
+          },
+        }),
+      ).toThrow();
+    }
+    expect(
+      MATERIAL_IMPORT_ERROR_DEFINITIONS.MATERIAL_IMPORT_NO_TEXT_LAYER.status,
+    ).toBe(422);
   });
 
   it("文件名只作格式提示与默认标题来源，不作为真实格式校验", () => {

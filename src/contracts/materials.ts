@@ -98,7 +98,19 @@ export const MATERIAL_IMPORT_ERROR_DEFINITIONS: Record<
   },
 };
 
-/** multipart/form-data 字段：kind=resume，file=单个 PDF/DOCX 文件。 */
+/**
+ * 参数校验错误口径：`kind` 缺失或非 `resume`、`file` 缺失或非单个文件、
+ * multipart 字段名/结构错误、`fileName` 不合法等参数层失败，统一复用通用
+ * `VALIDATION_ERROR`（422），不占用 `MATERIAL_IMPORT_ERROR_CODES`。
+ * 后者仅用于参数校验通过后的文件格式、解析、资源限制与超时失败。
+ * 文件实际字节数超过 10 MB 仍按 `MATERIAL_IMPORT_FILE_TOO_LARGE`（413）返回。
+ */
+export const MATERIAL_IMPORT_VALIDATION_ERROR = {
+  code: "VALIDATION_ERROR",
+  status: 422,
+} as const;
+
+/** multipart/form-data 字段：kind=resume，file=单个 PDF/DOCX 文件；参数校验失败经 normalizeUnknownError 转 VALIDATION_ERROR。 */
 export const MaterialImportRequestSchema = z.object({
   kind: MaterialImportKindSchema,
 });
@@ -140,7 +152,11 @@ export const MaterialImportMetaSchema = z.object({
     .min(1)
     .max(MATERIAL_IMPORT_LIMITS.maxPdfPages)
     .nullable(),
-  /** 必须等于 material.content 的字符数。 */
+  /**
+   * 以服务端清洗、规范化后的最终正文长度为准，必须等于最终返回的
+   * material.content 字符数；清洗后正文为空不返回成功响应，按
+   * MATERIAL_IMPORT_NO_TEXT_LAYER 处理。
+   */
   characterCount: z
     .number()
     .int()

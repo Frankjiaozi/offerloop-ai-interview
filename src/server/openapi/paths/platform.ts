@@ -1,3 +1,4 @@
+import { MATERIAL_IMPORT_VALIDATION_ERROR } from "@/contracts/materials";
 import { errorResponse } from "../helpers";
 
 export const platformPaths = {
@@ -68,16 +69,18 @@ export const platformPaths = {
             },
           },
         },
-        "413": errorResponse("MATERIAL_IMPORT_FILE_TOO_LARGE：文件超过 10 MB"),
+        "413": errorResponse(
+          "MATERIAL_IMPORT_FILE_TOO_LARGE：简历文件大小不能超过 10 MB",
+        ),
         "415": errorResponse(
-          "MATERIAL_IMPORT_FORMAT_UNSUPPORTED：仅支持 .pdf 或 .docx 文件",
+          "MATERIAL_IMPORT_FORMAT_UNSUPPORTED：仅支持 PDF（.pdf）或 DOCX（.docx）格式的简历文件",
         ),
         "422": errorResponse(
-          "VALIDATION_ERROR：kind 缺失或非法、file 缺失；MATERIAL_IMPORT_PDF_TOO_MANY_PAGES / MATERIAL_IMPORT_FILE_CORRUPTED / MATERIAL_IMPORT_PDF_ENCRYPTED / MATERIAL_IMPORT_NO_TEXT_LAYER / MATERIAL_IMPORT_CONTENT_TOO_LONG / MATERIAL_IMPORT_RESOURCE_LIMIT_EXCEEDED",
+          `${MATERIAL_IMPORT_VALIDATION_ERROR.code}：参数校验失败（kind 缺失或非 resume、file 缺失、multipart 字段名或结构错误、fileName 不合法），不占用 MATERIAL_IMPORT_* 错误码；MATERIAL_IMPORT_PDF_TOO_MANY_PAGES / MATERIAL_IMPORT_FILE_CORRUPTED / MATERIAL_IMPORT_PDF_ENCRYPTED / MATERIAL_IMPORT_NO_TEXT_LAYER / MATERIAL_IMPORT_CONTENT_TOO_LONG / MATERIAL_IMPORT_RESOURCE_LIMIT_EXCEEDED：参数校验通过后的文件解析失败`,
         ),
         "500": errorResponse("服务端错误"),
         "504": errorResponse(
-          "MATERIAL_IMPORT_TIMEOUT：文件解析超过 10 秒",
+          "MATERIAL_IMPORT_TIMEOUT：文件解析超时，请稍后重试",
         ),
       },
     },

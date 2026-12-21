@@ -11,7 +11,7 @@ D-side evaluation harness for Issue #37. It does not change the production retri
 ## Run
 
 ```powershell
-npx vitest run tests/rag-eval/rag-baseline.test.ts
+corepack pnpm exec vitest run tests/rag-eval/rag-baseline.test.ts
 ```
 
 也可以直接跑全量测试；这个评估用例也会包含在内。

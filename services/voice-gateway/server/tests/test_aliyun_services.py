@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import time
 import unittest
 from typing import Any
 from unittest.mock import AsyncMock, patch
@@ -22,6 +23,12 @@ TEST_CONFIG = AliyunNlsConfig(app_key="test-app-key", region_id="cn-shanghai")
 class FakeTokenProvider(AliyunNlsTokenProvider):
     def __init__(self) -> None:
         super().__init__(token="test-token")
+
+
+class SlowTokenProvider(AliyunNlsTokenProvider):
+    def get_token(self) -> str:
+        time.sleep(0.2)
+        return "slow-token"
 
 
 class TestTokenProvider(unittest.TestCase):
@@ -179,6 +186,15 @@ class TestAliyunTTSAdapter(unittest.IsolatedAsyncioTestCase):
                 await task
 
         self.assertTrue(HangingSynthesizer.instances[0].shutdown_called)
+
+    async def test_token_prewarm_timeout_returns_without_blocking_ready(self) -> None:
+        service = AliyunTTSService(
+            config=TEST_CONFIG,
+            token_provider=SlowTokenProvider(),
+            warmup_timeout_seconds=0.05,
+        )
+
+        await asyncio.wait_for(service.warm_up(), timeout=0.1)
 
 
 if __name__ == "__main__":

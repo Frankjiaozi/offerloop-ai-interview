@@ -91,6 +91,37 @@ class FailOnceFakeTts(FakeTts):
         return self.session
 
 
+class BlockingStartSession(FakeSession):
+    def __init__(self) -> None:
+        super().__init__()
+        self.entered_start = threading.Event()
+        self.release_start = threading.Event()
+        self.closed_event = threading.Event()
+
+    def start(self) -> None:
+        self.entered_start.set()
+        self.release_start.wait(2.0)
+        self.started = True
+
+    def close(self) -> None:
+        super().close()
+        self.closed_event.set()
+        self.release_start.set()
+
+
+class SlowThenFastTts(FakeTts):
+    def __init__(self, slow: BlockingStartSession, fast: FakeSession) -> None:
+        super().__init__(fast)
+        self.slow = slow
+
+    def connect(self, **kwargs: Any) -> FakeSession:
+        self.connect_count += 1
+        self.connect_kwargs = kwargs
+        if self.connect_count == 1:
+            return self.slow
+        return self.session
+
+
 class FakeAudio:
     def __init__(self, tts: FakeTts) -> None:
         self.tts = tts
@@ -209,6 +240,35 @@ class TestCosyVoiceTTSAdapter(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(tts.connect_count, 2)
         self.assertTrue(any(isinstance(frame, TTSAudioRawFrame) for frame in frames))
+
+    async def test_prewarm_timeout_falls_back_and_closes_late_session(self) -> None:
+        slow = BlockingStartSession()
+        fast = FakeSession()
+        tts = SlowThenFastTts(slow, fast)
+        client = FakeClient(fast)
+        client.tts = tts
+        client.audio = FakeAudio(tts)
+        service = CosyVoiceTTSService(
+            config=TEST_CONFIG,
+            client=client,
+            warmup_timeout_seconds=0.05,
+        )
+        service.start_tts_usage_metrics = AsyncMock()
+        service.stop_ttfb_metrics = AsyncMock()
+
+        try:
+            await asyncio.wait_for(service.warm_up(), timeout=0.5)
+            self.assertTrue(slow.entered_start.wait(0.5))
+
+            frames = [frame async for frame in service.run_tts("超时回退", "reply-timeout")]
+            self.assertEqual(tts.connect_count, 2)
+            self.assertEqual(fast.text, "超时回退")
+            self.assertTrue(any(isinstance(frame, TTSAudioRawFrame) for frame in frames))
+
+            slow.release_start.set()
+            self.assertTrue(await asyncio.to_thread(slow.closed_event.wait, 1.0))
+        finally:
+            slow.release_start.set()
 
     async def test_synthesis_failure_becomes_error_frame(self) -> None:
         session = FailingSession()

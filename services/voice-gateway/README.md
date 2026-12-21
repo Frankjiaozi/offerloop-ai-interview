@@ -40,7 +40,8 @@ COSYVOICE_VOICE=longanhuan_v3
 浏览器代码、日志或 Git。
 
 网关会在发送 `bot-ready` 前预热 TTS 会话：CosyVoice 提前建立 DashScope 合成连接，
-NLS TTS 回退提前取得并缓存 Token。预热失败不会阻塞面试，第一条回复会回退到正常按需连接。
+NLS TTS 回退提前取得并缓存 Token。预热最多等待 3 秒；失败或超时不会阻塞就绪，
+第一条回复会回退到正常按需连接，迟到建立的预热连接会在后台关闭。
 
 当前正式选择是：
 

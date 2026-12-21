@@ -72,6 +72,7 @@ from offerloop_voice.realtime_sessions import (
 
 SERVER_DIR = Path(__file__).resolve().parent
 REPO_ROOT = Path(__file__).resolve().parents[3]
+TTS_PREWARM_TIMEOUT_SECONDS = 3.0
 load_dotenv(SERVER_DIR / ".env", override=False)
 load_dotenv(REPO_ROOT / ".env.local", override=False)
 
@@ -180,6 +181,7 @@ def create_tts_service(
                 0.1,
                 30.0,
             ),
+            warmup_timeout_seconds=TTS_PREWARM_TIMEOUT_SECONDS,
         )
 
     if provider != "aliyun":
@@ -202,6 +204,7 @@ def create_tts_service(
             1,
             300,
         ),
+        warmup_timeout_seconds=TTS_PREWARM_TIMEOUT_SECONDS,
     )
 
 
@@ -260,12 +263,26 @@ class PlaybackActivityObserver(FrameProcessor):
 class PrewarmReadyRTVIProcessor(RTVIProcessor):
     """Hold bot-ready until the TTS provider has finished warming up."""
 
-    def __init__(self, tts_ready: asyncio.Event) -> None:
+    def __init__(
+        self,
+        tts_ready: asyncio.Event,
+        timeout_seconds: float = TTS_PREWARM_TIMEOUT_SECONDS,
+    ) -> None:
         super().__init__()
         self._tts_ready = tts_ready
+        self._timeout_seconds = timeout_seconds
 
     async def set_bot_ready(self, about: Mapping[str, Any] | None = None) -> None:
-        await self._tts_ready.wait()
+        try:
+            await asyncio.wait_for(
+                self._tts_ready.wait(),
+                timeout=self._timeout_seconds,
+            )
+        except TimeoutError:
+            logger.warning(
+                "TTS prewarm did not finish within {:.2f}s; reporting bot ready anyway",
+                self._timeout_seconds,
+            )
         await super().set_bot_ready(about)
 
 
@@ -394,7 +411,10 @@ async def run_voice_pipeline(
             enable_usage_metrics=True,
         ),
         observers=[],
-        rtvi_processor=PrewarmReadyRTVIProcessor(tts_ready),
+        rtvi_processor=PrewarmReadyRTVIProcessor(
+            tts_ready,
+            timeout_seconds=TTS_PREWARM_TIMEOUT_SECONDS,
+        ),
     )
 
     runner = WorkerRunner(handle_sigint=runner_args.handle_sigint)

@@ -53,6 +53,15 @@ class BotReadyGateTests(unittest.IsolatedAsyncioTestCase):
             await ready_task
             send_ready.assert_awaited_once()
 
+    async def test_bot_ready_is_released_when_tts_prewarm_times_out(self) -> None:
+        ready = asyncio.Event()
+        processor = bot.PrewarmReadyRTVIProcessor(ready, timeout_seconds=0.01)
+
+        with patch.object(RTVIProcessor, "set_bot_ready", new=AsyncMock()) as send_ready:
+            await asyncio.wait_for(processor.set_bot_ready(), timeout=0.5)
+
+        send_ready.assert_awaited_once()
+
 
 if __name__ == "__main__":
     unittest.main()

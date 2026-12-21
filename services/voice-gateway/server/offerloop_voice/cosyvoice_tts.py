@@ -178,6 +178,7 @@ class CosyVoiceTTSService(TTSService):
         pitch_rate: float = 1.0,
         timeout_seconds: float = 15.0,
         cancel_timeout_seconds: float = 3.0,
+        warmup_timeout_seconds: float = 3.0,
         settings: CosyVoiceTTSSettings | None = None,
         client: Any | None = None,
         **kwargs: Any,
@@ -241,6 +242,12 @@ class CosyVoiceTTSService(TTSService):
             or not 0.1 <= float(resolved_cancel_timeout) <= 30.0
         ):
             raise ValueError("CosyVoice TTS cancel_timeout_seconds must be between 0.1 and 30.")
+        if (
+            not isinstance(warmup_timeout_seconds, (int, float))
+            or isinstance(warmup_timeout_seconds, bool)
+            or not 0.05 <= float(warmup_timeout_seconds) <= 60.0
+        ):
+            raise ValueError("CosyVoice TTS warmup_timeout_seconds must be between 0.05 and 60.")
 
         super().__init__(
             sample_rate=cast(int, resolved_sample_rate),
@@ -258,6 +265,7 @@ class CosyVoiceTTSService(TTSService):
             max_retries=0,
         )
         self._warm_session: _SynthesisSession | None = None
+        self._warmup_timeout_seconds = float(warmup_timeout_seconds)
         self._warmup_attempted = False
         self._cleaned_up = False
 
@@ -316,26 +324,36 @@ class CosyVoiceTTSService(TTSService):
             return
         self._warmup_attempted = True
         warmup = asyncio.ensure_future(asyncio.to_thread(self._open_warm_session))
+
+        def close_late(done: asyncio.Future[_SynthesisSession]) -> None:
+            if done.cancelled():
+                return
+            try:
+                session = done.result()
+            except Exception:
+                return
+            try:
+                session.close()
+            except Exception:
+                pass
+
         try:
-            session = await asyncio.shield(warmup)
+            session = await asyncio.wait_for(
+                asyncio.shield(warmup),
+                timeout=self._warmup_timeout_seconds,
+            )
             if self._cleaned_up:
                 await asyncio.to_thread(session.close)
                 return
             self._warm_session = session
             logger.debug("CosyVoice TTS session prewarmed")
+        except TimeoutError:
+            logger.warning(
+                "CosyVoice TTS prewarm timed out after {:.2f}s",
+                self._warmup_timeout_seconds,
+            )
+            warmup.add_done_callback(close_late)
         except asyncio.CancelledError:
-            def close_late(done: asyncio.Future[_SynthesisSession]) -> None:
-                if done.cancelled():
-                    return
-                try:
-                    session = done.result()
-                except Exception:
-                    return
-                try:
-                    session.close()
-                except Exception:
-                    pass
-
             warmup.add_done_callback(close_late)
             raise
         except Exception as error:

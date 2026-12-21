@@ -178,6 +178,7 @@ class AliyunTTSService(TTSService):
         pitch_rate: int = 0,
         start_timeout_seconds: int = 10,
         complete_timeout_seconds: int = 60,
+        warmup_timeout_seconds: float = 3.0,
         settings: AliyunTTSSettings | None = None,
         **kwargs: Any,
     ) -> None:
@@ -216,6 +217,12 @@ class AliyunTTSService(TTSService):
             raise ValueError("Aliyun TTS pitch_rate must be between -500 and 500.")
         if not isinstance(default_settings.voice, str) or not default_settings.voice:
             raise ValueError("Aliyun TTS voice is required.")
+        if (
+            not isinstance(warmup_timeout_seconds, (int, float))
+            or isinstance(warmup_timeout_seconds, bool)
+            or not 0.05 <= float(warmup_timeout_seconds) <= 60.0
+        ):
+            raise ValueError("Aliyun TTS warmup_timeout_seconds must be between 0.05 and 60.")
 
         super().__init__(
             sample_rate=resolved_sample_rate,
@@ -226,6 +233,7 @@ class AliyunTTSService(TTSService):
         )
         self._config = config
         self._token_provider = token_provider
+        self._warmup_timeout_seconds = float(warmup_timeout_seconds)
         self._warmup_attempted = False
 
     async def warm_up(self) -> None:
@@ -234,7 +242,15 @@ class AliyunTTSService(TTSService):
             return
         self._warmup_attempted = True
         try:
-            await asyncio.to_thread(self._token_provider.get_token)
+            await asyncio.wait_for(
+                asyncio.to_thread(self._token_provider.get_token),
+                timeout=self._warmup_timeout_seconds,
+            )
+        except TimeoutError:
+            logger.warning(
+                "Aliyun TTS token prewarm timed out after {:.2f}s",
+                self._warmup_timeout_seconds,
+            )
         except Exception as error:
             logger.warning("Aliyun TTS token prewarm failed: {}", type(error).__name__)
 

@@ -16,7 +16,7 @@ interface KnowledgeSection {
 function splitKnowledge(roleSlug: string, markdown: string) {
   const source = `knowledge/${roleSlug}.md`;
   const sections: KnowledgeSection[] = [];
-  const headingPattern = /^##\s+(.+)\r?\n([\s\S]*?)(?=^##\s+|\z)/gm;
+  const headingPattern = /^##\s+(.+)\r?\n([\s\S]*?)(?=^##\s+|(?![\s\S]))/gm;
   let match: RegExpExecArray | null = headingPattern.exec(markdown);
   while (match) {
     const title = match[1].trim();

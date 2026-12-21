@@ -1,0 +1,48 @@
+{
+  "version": 2,
+  "phase": "pre-threshold",
+  "generatedAt": "2026-12-22",
+  "goldSet": "tests/rag-eval/gold-set.json",
+  "knowledgeBaseCommit": "df6da00",
+  "queryCount": 80,
+  "answerableQueries": 64,
+  "negativeQueries": 16,
+  "byCategory": {
+    "cross-role": 8,
+    "exact": 25,
+    "irrelevant": 8,
+    "multi-source": 7,
+    "paraphrase": 12,
+    "production-all-answers": 4,
+    "production-answer": 4,
+    "production-reference": 4,
+    "typo": 8
+  },
+  "strict": {
+    "hitAt1": 0.9375,
+    "hitAt3": 1,
+    "mrr": 0.96875
+  },
+  "relaxed": {
+    "hitAt1": 0.9375,
+    "hitAt3": 1,
+    "mrr": 0.96875
+  },
+  "multiSource": {
+    "queries": 7,
+    "allExpectedAt3": 0.8571428571428571
+  },
+  "irrelevantInjectionRate": 0.5521472392638037,
+  "crossRoleLeakageRate": 0,
+  "noAnswerFalsePositiveRate": 0.375,
+  "negativeFalsePositiveIds": ["J13", "P13", "Q14", "J19", "P20", "W20"],
+  "missedAt1Ids": ["W11", "P18", "W18", "Q18"],
+  "multiSourceMissingAt3Ids": ["W15"],
+  "latencyMs": {
+    "median": 0.14969999999999573,
+    "p95": 0.3357000000000312,
+    "max": 20.08480000000003
+  },
+  "metricsNote": "Same-process in-memory SQLite after seed. Latency is a local micro-benchmark, not an end-to-end SLA.",
+  "thresholdStatus": "Pre-threshold only. C decided Phase 1 uses pure JS BM25 without FTS5, vectors, model settings, contracts, or migrations. Thresholds remain unfrozen until #36 expansion and a later C/B decision."
+}

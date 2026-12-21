@@ -12,6 +12,7 @@ interface GoldQuery {
   roleSlug: string;
   query: string;
   category: string;
+  shape?: string;
   expectedChapterIds: string[];
   acceptableChapterIds: string[];
   irrelevantChapterIds: string[];
@@ -52,10 +53,10 @@ describe("Issue #37 检索基线评估", () => {
     databases.push(db);
     seedDatabase(db);
 
-    expect(gold.version).toBe(1);
+    expect(gold.version).toBe(2);
     expect(gold.knowledgeBaseCommit).toBe("df6da00");
-    expect(gold.queryCount).toBe(60);
-    expect(gold.queries).toHaveLength(60);
+    expect(gold.queryCount).toBe(80);
+    expect(gold.queries).toHaveLength(80);
 
     const known = new Set(
       (
@@ -75,16 +76,29 @@ describe("Issue #37 检索基线评估", () => {
       }
     }
 
-    expect(gold.queries.filter((query) => query.expectedEmpty)).toHaveLength(8);
+    expect(gold.queries.filter((query) => query.expectedEmpty)).toHaveLength(16);
     expect(gold.queries.filter((query) => query.expectedEmpty === false)).toHaveLength(
-      52,
+      64,
     );
     expect(
       gold.queries.filter((query) => query.category === "multi-source"),
     ).toHaveLength(7);
+    const production = gold.queries.filter((query) =>
+      query.category.startsWith("production-"),
+    );
+    expect(production).toHaveLength(12);
+    expect(
+      production.filter((query) => query.shape === "question+referencePoints"),
+    ).toHaveLength(4);
+    expect(
+      production.filter((query) => query.shape === "question+answer"),
+    ).toHaveLength(4);
+    expect(
+      production.filter((query) => query.shape === "all-answers"),
+    ).toHaveLength(4);
   });
 
-  it("记录当前词法检索的冻结前基线", () => {
+  it("记录当前词法检索的 Phase 2 预冻结基线", () => {
     const db = createDatabase(":memory:");
     databases.push(db);
     seedDatabase(db);
@@ -212,8 +226,8 @@ describe("Issue #37 检索基线评估", () => {
 
     console.log("RAG_EVAL_BASELINE=" + JSON.stringify(metrics, null, 2));
 
-    expect(answerable).toBe(52);
-    expect(negative).toBe(8);
+    expect(answerable).toBe(64);
+    expect(negative).toBe(16);
     expect(metrics.crossRoleLeakageRate).toBe(0);
   });
 });

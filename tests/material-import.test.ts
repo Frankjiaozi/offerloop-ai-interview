@@ -394,6 +394,18 @@ describe("简历文件导入解析", () => {
     );
   });
 
+  it("截断的 DOCX 容器：detect 返回 null，format=docx 导入报 415", async () => {
+    const valid = makeDocx(["Hello"]);
+    const truncated = valid.subarray(0, valid.length - 22);
+
+    expect(detectMaterialImportFormat(truncated)).toBeNull();
+    await expectImportError(
+      { fileName: "truncated.docx", bytes: truncated, format: "docx" },
+      "MATERIAL_IMPORT_FORMAT_UNSUPPORTED",
+      415,
+    );
+  });
+
   it("DOCX 容器合法但正文 XML 损坏报 FILE_CORRUPTED", async () => {
     await expectImportError(
       {

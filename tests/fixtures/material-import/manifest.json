@@ -1,0 +1,139 @@
+{
+  "version": 1,
+  "generatedAt": "2026-12-21",
+  "purpose": "D-side acceptance fixtures for Issue #33 (resume PDF/DOCX import)",
+  "privacy": "All content is synthetic and contains no real personal data.",
+  "generation": "PDFs via Chrome headless print-to-pdf without headers/footers; DOCX via python-docx; encrypted PDF reuses the pypdf-generated fixture from C's parser tests.",
+  "cases": [
+    {
+      "file": "valid-mixed-1page.pdf",
+      "detectedFormat": "pdf",
+      "expected": "ok",
+      "pageCount": 1,
+      "characterCount": 262,
+      "errorCode": null,
+      "layer": null,
+      "notes": "1-page mixed Chinese/English text PDF; contains 林晓 Lin Xiao and 后端开发工程师."
+    },
+    {
+      "file": "valid-mixed-2pages.pdf",
+      "detectedFormat": "pdf",
+      "expected": "ok",
+      "pageCount": 2,
+      "characterCount": 484,
+      "errorCode": null,
+      "layer": null,
+      "notes": "2-page mixed Chinese/English text PDF; pageCount must be the actual page count."
+    },
+    {
+      "file": "valid-mixed.docx",
+      "detectedFormat": "docx",
+      "expected": "ok",
+      "pageCount": null,
+      "characterCount": 304,
+      "errorCode": null,
+      "layer": null,
+      "notes": "Mixed Chinese/English DOCX; pageCount must be null."
+    },
+    {
+      "file": "valid-mixed-short.docx",
+      "detectedFormat": "docx",
+      "expected": "ok",
+      "pageCount": null,
+      "characterCount": 93,
+      "errorCode": null,
+      "layer": null,
+      "notes": "Short mixed Chinese/English DOCX."
+    },
+    {
+      "file": "corrupted-truncated.pdf",
+      "detectedFormat": "pdf",
+      "expected": "error",
+      "pageCount": null,
+      "characterCount": null,
+      "errorCode": "MATERIAL_IMPORT_FILE_CORRUPTED",
+      "layer": "parser",
+      "notes": "Valid PDF header retained but file truncated; should fail as corrupted, not as unsupported format."
+    },
+    {
+      "file": "encrypted.pdf",
+      "detectedFormat": "pdf",
+      "expected": "error",
+      "pageCount": null,
+      "characterCount": null,
+      "errorCode": "MATERIAL_IMPORT_PDF_ENCRYPTED",
+      "layer": "parser",
+      "notes": "Password-protected PDF (/Encrypt, no password); unpdf raises PasswordException."
+    },
+    {
+      "file": "scanned-no-text.pdf",
+      "detectedFormat": "pdf",
+      "expected": "error",
+      "pageCount": 1,
+      "characterCount": 0,
+      "errorCode": "MATERIAL_IMPORT_NO_TEXT_LAYER",
+      "layer": "parser",
+      "notes": "Image-only PDF; no PDF text layer. Must not return a successful empty material."
+    },
+    {
+      "file": "too-many-pages-31.pdf",
+      "detectedFormat": "pdf",
+      "expected": "error",
+      "pageCount": 31,
+      "characterCount": 1345,
+      "errorCode": "MATERIAL_IMPORT_PDF_TOO_MANY_PAGES",
+      "layer": "parser",
+      "notes": "31-page PDF exceeds the 30-page limit. This is the boundary sample; the 30-page accepted case is already in parser unit tests."
+    },
+    {
+      "file": "too-long-20050.docx",
+      "detectedFormat": "docx",
+      "expected": "error",
+      "pageCount": null,
+      "characterCount": 20050,
+      "errorCode": "MATERIAL_IMPORT_CONTENT_TOO_LONG",
+      "layer": "parser",
+      "notes": "Extracted text is 20,050 characters; no silent truncation is allowed. Text is varied to avoid triggering ZIP compression-ratio limits."
+    },
+    {
+      "file": "corrupted-document-xml.docx",
+      "detectedFormat": "docx",
+      "expected": "error",
+      "pageCount": null,
+      "characterCount": null,
+      "errorCode": "MATERIAL_IMPORT_FILE_CORRUPTED",
+      "layer": "parser",
+      "notes": "ZIP and word/document.xml exist, but document.xml is invalid XML."
+    },
+    {
+      "file": "truncated.docx",
+      "detectedFormat": null,
+      "expected": "error",
+      "pageCount": null,
+      "characterCount": null,
+      "errorCode": "MATERIAL_IMPORT_FORMAT_UNSUPPORTED",
+      "layer": "route",
+      "notes": "Truncated DOCX is not a valid ZIP; detectMaterialImportFormat returns null and the route returns 415. If the team later decides this should be 422, update this expectation."
+    },
+    {
+      "file": "ordinary.zip",
+      "detectedFormat": null,
+      "expected": "error",
+      "pageCount": null,
+      "characterCount": null,
+      "errorCode": "MATERIAL_IMPORT_FORMAT_UNSUPPORTED",
+      "layer": "route",
+      "notes": "Valid ZIP without word/document.xml; detect returns null and the route returns 415."
+    },
+    {
+      "file": "plain.txt",
+      "detectedFormat": null,
+      "expected": "error",
+      "pageCount": null,
+      "characterCount": null,
+      "errorCode": "MATERIAL_IMPORT_FORMAT_UNSUPPORTED",
+      "layer": "route",
+      "notes": "Plain text file; detect returns null and the route returns 415."
+    }
+  ]
+}

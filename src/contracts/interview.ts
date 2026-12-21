@@ -40,6 +40,13 @@ export const InterviewSessionSchema = z.object({
   overallScore: z.number().min(0).max(100).nullable(),
   startedAt: IsoDateTimeSchema,
   completedAt: IsoDateTimeSchema.nullable(),
+  /**
+   * 暂停起点。暂停状态为进行中的面试时非空；未暂停或尚未部署暂停能力的
+   * 旧服务省略此字段。字段保持可选，允许契约先于实现灰度发布。
+   */
+  pausedAt: IsoDateTimeSchema.nullable().optional(),
+  /** 已累计的暂停毫秒数；旧服务可省略，新服务在无历史暂停时返回 0。 */
+  pausedDurationMs: z.number().int().min(0).optional(),
   currentQuestion: QuestionSchema.nullable(),
   messages: z.array(InterviewMessageSchema).optional(),
   deadlineAt: IsoDateTimeSchema,
@@ -57,6 +64,13 @@ export const CreateInterviewRequestSchema = z.object({
 });
 export type CreateInterviewRequest = z.input<
   typeof CreateInterviewRequestSchema
+>;
+
+export const SetInterviewPausedRequestSchema = z.object({
+  paused: z.boolean(),
+});
+export type SetInterviewPausedRequest = z.infer<
+  typeof SetInterviewPausedRequestSchema
 >;
 
 export const SubmitAnswerRequestSchema = z.object({

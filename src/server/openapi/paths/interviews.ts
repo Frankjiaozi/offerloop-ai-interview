@@ -118,4 +118,33 @@ export const interviewPaths = {
       },
     },
   },
+  "/api/interviews/{id}/pause": {
+    post: {
+      summary: "暂停或继续面试并冻结有效作答时间",
+      parameters: [idParameter],
+      requestBody: {
+        required: true,
+        content: {
+          "application/json": {
+            schema: {
+              $ref: "#/components/schemas/SetInterviewPausedRequest",
+            },
+          },
+        },
+      },
+      responses: {
+        "200": {
+          description: "更新后的面试会话",
+          content: {
+            "application/json": {
+              schema: { $ref: "#/components/schemas/InterviewSession" },
+            },
+          },
+        },
+        "404": errorResponse("会话不存在"),
+        "409": errorResponse("面试已结束或正在处理回答"),
+        "422": errorResponse("暂停参数错误"),
+      },
+    },
+  },
 };

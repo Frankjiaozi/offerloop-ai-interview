@@ -1,13 +1,17 @@
 import { describe, expect, it } from "vitest";
 import {
   CreateInterviewRequestSchema,
+  InterviewSessionSchema,
+  SetInterviewPausedRequestSchema,
   SubmitAnswerRequestSchema,
 } from "@/contracts/interview";
+import { DashboardSchema } from "@/contracts/dashboard";
 import { InterviewReportSchema } from "@/contracts/report";
 import {
   RealtimeVoiceIcePatchRequestSchema,
   RealtimeVoiceOfferRequestSchema,
   RealtimeVoiceOfferResponseSchema,
+  RealtimeVoicePauseMessageSchema,
   RealtimeVoicePlaybackEventSchema,
   RealtimeVoiceSessionRequestSchema,
   RealtimeVoiceSessionSchema,
@@ -129,6 +133,51 @@ describe("API 契约", () => {
       focusAreas: [],
       materials: [],
     });
+  });
+
+  it("暂停契约允许旧服务省略计时字段，并保留兼容的新字段校验", () => {
+    expect(SetInterviewPausedRequestSchema.parse({ paused: true })).toEqual({
+      paused: true,
+    });
+    expect(() => SetInterviewPausedRequestSchema.parse({})).toThrow();
+
+    const pausedAt = InterviewSessionSchema.shape.pausedAt;
+    const pausedDurationMs = InterviewSessionSchema.shape.pausedDurationMs;
+    expect(pausedAt.parse(undefined)).toBeUndefined();
+    expect(pausedAt.parse(null)).toBeNull();
+    expect(pausedAt.parse("2026-12-21T10:00:00.000Z")).toBe(
+      "2026-12-21T10:00:00.000Z",
+    );
+    expect(pausedDurationMs.parse(undefined)).toBeUndefined();
+    expect(pausedDurationMs.parse(0)).toBe(0);
+    expect(() => pausedDurationMs.parse(-1)).toThrow();
+  });
+
+  it("Dashboard 维度趋势保持可选并约束每场必须包含五个维度", () => {
+    const schema = DashboardSchema.shape.dimensionTrend;
+    expect(schema.parse(undefined)).toBeUndefined();
+    const dimensions = Array.from({ length: 5 }, () => ({
+      key: "technical" as const,
+      score: 80,
+    }));
+    expect(
+      schema.parse([
+        {
+          sessionId: "session-1",
+          completedAt: "2026-12-21T10:00:00.000Z",
+          dimensions,
+        },
+      ]),
+    ).toHaveLength(1);
+    expect(() =>
+      schema.parse([
+        {
+          sessionId: "session-1",
+          completedAt: "2026-12-21T10:00:00.000Z",
+          dimensions: dimensions.slice(0, 4),
+        },
+      ]),
+    ).toThrow();
   });
 
   it("创建面试请求不传 materials 时默认空数组", () => {
@@ -432,6 +481,33 @@ describe("API 契约", () => {
           utteranceId: "",
           text: "   ",
         },
+      }),
+    ).toThrow();
+  });
+
+  it("实时语音暂停消息只接受回合暂停和整场暂停两种判别联合", () => {
+    expect(
+      RealtimeVoicePauseMessageSchema.parse({
+        type: "offerloop.pause-turn",
+        data: { paused: true },
+      }),
+    ).toEqual({
+      type: "offerloop.pause-turn",
+      data: { paused: true },
+    });
+    expect(
+      RealtimeVoicePauseMessageSchema.parse({
+        type: "offerloop.pause-interview",
+        data: { paused: false },
+      }),
+    ).toEqual({
+      type: "offerloop.pause-interview",
+      data: { paused: false },
+    });
+    expect(() =>
+      RealtimeVoicePauseMessageSchema.parse({
+        type: "offerloop.pause-turn",
+        data: { paused: "yes" },
       }),
     ).toThrow();
   });

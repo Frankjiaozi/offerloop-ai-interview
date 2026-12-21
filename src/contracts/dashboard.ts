@@ -19,6 +19,23 @@ export const DashboardSchema = z.object({
       completedAt: IsoDateTimeSchema,
     }),
   ),
+  /** 最近最多 8 场已完成面试的五维分数，用于维度趋势图。旧服务可省略。 */
+  dimensionTrend: z
+    .array(
+      z.object({
+        sessionId: z.string(),
+        completedAt: IsoDateTimeSchema,
+        dimensions: z
+          .array(
+            z.object({
+              key: DimensionKeySchema,
+              score: z.number().min(0).max(100),
+            }),
+          )
+          .length(5),
+      }),
+    )
+    .optional(),
   dimensionAverages: z.array(
     z.object({
       key: DimensionKeySchema,

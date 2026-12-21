@@ -148,6 +148,25 @@
 
 返回会话、当前问题和按 `sequenceNo` 排序的完整消息流。
 
+契约冻结的会话可选字段：
+
+- `pausedAt`：暂停起点；未暂停时为 `null`。为支持契约先于实现发布，旧服务可以省略该字段。
+- `pausedDurationMs`：已累计的暂停毫秒数；新服务在无历史暂停时返回 `0`，旧服务可以省略。
+
+暂停期间 `elapsedSeconds` 与 `deadlineAt` 冻结；恢复后从当前剩余时间继续。
+
+## 暂停或继续面试
+
+`POST /api/interviews/{id}/pause`
+
+```json
+{
+  "paused": true
+}
+```
+
+请求是幂等的，响应为更新后的 `InterviewSession`。暂停期间回答接口返回 `409 SESSION_PAUSED`；正在处理回答或报告时不能切换暂停状态，返回 `409 SESSION_BUSY`。最终报告的 `elapsedSeconds` 只累计有效作答时间，不包含暂停时长。
+
 ## 提交回答
 
 `POST /api/interviews/{id}/answers`
@@ -391,6 +410,21 @@ V1 采用“一条面试官消息一条 `speak`”的规则，不支持客户端
 
 页面收到新的 `user-turn` 后，不再为旧回合提交新的播报；新回合开始、用户开口或会话结束时，网关立即取消旧播报并按以下状态事件报告结果。
 
+### 暂停消息
+
+页面通过 RTVI client message 发送暂停命令：
+
+```json
+{
+  "type": "offerloop.pause-turn",
+  "data": {
+    "paused": true
+  }
+}
+```
+
+`offerloop.pause-turn` 只冻结当前回答停说后的自动提交窗口；恢复时必须重新等待完整窗口，用户再次开口也会取消冻结。`offerloop.pause-interview` 使用相同 `data.paused` 结构，冻结回合计时和面试官播报；恢复后从被暂停的当前语句开头重播。浏览器手动关闭麦克风轨道时使用 `offerloop.pause-turn`，避免静音后继续提交旧草稿。
+
 ### 播报状态事件
 
 网关通过 RTVI server message 发送 `offerloop.playback`，用于关联播放结果和 E2E 断言：
@@ -410,8 +444,8 @@ V1 采用“一条面试官消息一条 `speak`”的规则，不支持客户端
 
 1. `started` 表示网关已开始向输出媒体队列提交该 `utteranceId` 的音频，不携带 `reason`；每个成功开始的可播放尝试只能进入 `completed` 或 `interrupted` 之一。
 2. `completed` 表示该消息的全部音频已从网关合成并提交到输出队列，网关不会再为该 `utteranceId` 合成或提交新音频，不携带 `reason`。
-3. `interrupted` 仅可在以下原因出现：`user-speech`、`new-turn`、`session-released`、`session-expired`、`connection-lost`。网关必须先停止该 `utteranceId` 的 TTS、取消媒体队列中的后续帧，再发送 `interrupted`；发送后不得再向浏览器输出该 `utteranceId` 的音频帧。
-4. 尚未开始播放就被拒绝的消息只发送 `discarded`，原因仅允许 `stale-turn`、`session-released`、`session-expired`，且此前不得出现该尝试的 `started`。
+3. `interrupted` 仅可在以下原因出现：`user-speech`、`new-turn`、`session-released`、`session-expired`、`connection-lost`、`session-paused`。网关必须先停止该 `utteranceId` 的 TTS、取消媒体队列中的后续帧，再发送 `interrupted`；发送后不得再向浏览器输出该 `utteranceId` 的音频帧。
+4. 尚未开始播放就被拒绝的消息只发送 `discarded`，原因仅允许 `stale-turn`、`session-released`、`session-expired`、`session-paused`，且此前不得出现该尝试的 `started`。
 5. `started`/`completed` 不得携带 `reason`；`interrupted`/`discarded` 必须携带 `reason`。状态与原因的合法组合由判别联合 Schema 强制。
 6. 页面收到新回合后不再为旧回合发送播报；旧请求失败或网络迟到时也不能覆盖新回合。浏览器收到 `interrupted` 后必须把它作为终态，立即中止并清空该 `utteranceId` 的本地播放队列，不得恢复残留缓冲。
 7. 在会话仍连接时，`session-released` 和 `session-expired` 终态必须先发送，再关闭 WebRTC。由 `connection-lost` 导致的中断无法在原连接上送达，网关记录待发终态，并在同一会话重连后、接受任何新 `speak` 之前重新发送。

@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  buildVoicePauseInterviewMessage,
+  buildVoicePauseTurnMessage,
   buildVoiceSpeakMessage,
   clearStoredVoiceSession,
   isOversizedVoiceUserTurnMessage,
@@ -8,6 +10,8 @@ import {
   readRealtimeVoiceError,
   readStoredVoiceSession,
   VOICE_USER_TURN_MESSAGE,
+  VOICE_PAUSE_INTERVIEW_MESSAGE,
+  VOICE_PAUSE_TURN_MESSAGE,
   writeStoredVoiceSession,
 } from "@/lib/realtime-voice";
 
@@ -55,6 +59,25 @@ describe("实时语音网关消息", () => {
       utteranceId: "message-1",
       state: "interrupted",
       reason: "user-speech",
+    });
+    expect(
+      parseRealtimeVoicePlaybackEvent({
+        type: "offerloop.playback",
+        utteranceId: "message-1",
+        state: "interrupted",
+        reason: "session-paused",
+      }),
+    ).toMatchObject({ reason: "session-paused" });
+  });
+
+  it("暂停消息按契约区分停顿自动提交和暂停整场面试", () => {
+    expect(buildVoicePauseTurnMessage(true)).toEqual({
+      type: VOICE_PAUSE_TURN_MESSAGE,
+      data: { paused: true },
+    });
+    expect(buildVoicePauseInterviewMessage(false)).toEqual({
+      type: VOICE_PAUSE_INTERVIEW_MESSAGE,
+      data: { paused: false },
     });
   });
 

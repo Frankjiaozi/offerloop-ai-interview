@@ -25,7 +25,7 @@ def voice_provider_configuration_error() -> str | None:
             AliyunNlsConfig.from_env()
             if not _aliyun_credentials_configured():
                 raise RuntimeError("Aliyun STT credentials are incomplete.")
-        elif stt_provider != "sensevoice":
+        else:
             raise RuntimeError(f"Unsupported VOICE_STT_PROVIDER={stt_provider!r}.")
 
         if tts_provider == "aliyun":
@@ -34,7 +34,7 @@ def voice_provider_configuration_error() -> str | None:
                 raise RuntimeError("Aliyun TTS credentials are incomplete.")
         elif tts_provider == "cosyvoice":
             CosyVoiceConfig.from_env()
-        elif tts_provider != "kokoro":
+        else:
             raise RuntimeError(f"Unsupported VOICE_TTS_PROVIDER={tts_provider!r}.")
     except RuntimeError as error:
         return str(error)

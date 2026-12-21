@@ -44,7 +44,7 @@ COSYVOICE_VOICE=longanhuan_v3
 - 实时识别：阿里云 NLS 实时识别。
 - 语音合成：百炼 CosyVoice `cosyvoice-v3-flash` / `longanhuan_v3`，24 kHz PCM。
 - 保留 NLS `aiyu` 作为显式配置的 TTS 回退。
-- 本地 SenseVoice/Kokoro 仅作为显式选择的对照基线。
+- 已移除实验阶段的本地 SenseVoice/FunASR 和 Kokoro provider，运行配置只接受阿里云识别与百炼/NLS 合成。
 
 ## 运行
 

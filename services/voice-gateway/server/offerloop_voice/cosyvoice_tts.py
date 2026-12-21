@@ -55,25 +55,17 @@ class _CosyVoiceSynthesisTask:
         *,
         text: str,
         tts: Any,
-        model: str,
-        voice: str,
-        sample_rate: int,
-        volume: int,
-        speech_rate: float,
-        pitch_rate: float,
+        connect_kwargs: dict[str, Any],
         cancel_timeout_seconds: float,
         loop: asyncio.AbstractEventLoop,
+        initial_session: _SynthesisSession | None = None,
     ) -> None:
         self._text = text
         self._tts = tts
-        self._model = model
-        self._voice = voice
-        self._sample_rate = sample_rate
-        self._volume = volume
-        self._speech_rate = speech_rate
-        self._pitch_rate = pitch_rate
+        self._connect_kwargs = connect_kwargs
         self._cancel_timeout_seconds = cancel_timeout_seconds
         self._loop = loop
+        self._initial_session = initial_session
         self.events: asyncio.Queue[tuple[str, Any]] = asyncio.Queue()
         self._cancelled = threading.Event()
         self._started = threading.Event()
@@ -100,24 +92,17 @@ class _CosyVoiceSynthesisTask:
     def _run(self) -> None:
         session: _SynthesisSession | None = None
         try:
-            session = cast(
-                _SynthesisSession,
-                self._tts.connect(
-                    model=self._model,
-                    voice=self._voice,
-                    format="pcm",
-                    sample_rate=self._sample_rate,
-                    volume=self._volume,
-                    rate=self._speech_rate,
-                    pitch=self._pitch_rate,
-                ),
-            )
+            if self._initial_session is not None:
+                session = self._initial_session
+            else:
+                session = cast(_SynthesisSession, self._tts.connect(**self._connect_kwargs))
             self._session = session
             if self._cancelled.is_set():
                 session.close()
                 return
 
-            session.start()
+            if self._initial_session is None:
+                session.start()
             self._started.set()
             if self._cancelled.is_set():
                 session.cancel()
@@ -193,6 +178,7 @@ class CosyVoiceTTSService(TTSService):
         pitch_rate: float = 1.0,
         timeout_seconds: float = 15.0,
         cancel_timeout_seconds: float = 3.0,
+        warmup_timeout_seconds: float = 3.0,
         settings: CosyVoiceTTSSettings | None = None,
         client: Any | None = None,
         **kwargs: Any,
@@ -256,6 +242,12 @@ class CosyVoiceTTSService(TTSService):
             or not 0.1 <= float(resolved_cancel_timeout) <= 30.0
         ):
             raise ValueError("CosyVoice TTS cancel_timeout_seconds must be between 0.1 and 30.")
+        if (
+            not isinstance(warmup_timeout_seconds, (int, float))
+            or isinstance(warmup_timeout_seconds, bool)
+            or not 0.05 <= float(warmup_timeout_seconds) <= 60.0
+        ):
+            raise ValueError("CosyVoice TTS warmup_timeout_seconds must be between 0.05 and 60.")
 
         super().__init__(
             sample_rate=cast(int, resolved_sample_rate),
@@ -272,15 +264,12 @@ class CosyVoiceTTSService(TTSService):
             timeout=float(timeout_seconds),
             max_retries=0,
         )
+        self._warm_session: _SynthesisSession | None = None
+        self._warmup_timeout_seconds = float(warmup_timeout_seconds)
+        self._warmup_attempted = False
+        self._cleaned_up = False
 
-    def can_generate_metrics(self) -> bool:
-        return True
-
-    async def run_tts(
-        self,
-        text: str,
-        context_id: str,
-    ) -> AsyncGenerator[Frame | None, None]:
+    def _connection_options(self) -> tuple[dict[str, Any], float] | None:
         settings = cast(CosyVoiceTTSSettings, self._settings)
         model = settings.model
         voice = settings.voice
@@ -302,20 +291,108 @@ class CosyVoiceTTSService(TTSService):
                 and not isinstance(cancel_timeout_seconds, bool),
             )
         ):
+            return None
+
+        return (
+            {
+                "model": cast(str, model),
+                "voice": cast(str, voice),
+                "format": "pcm",
+                "sample_rate": cast(int, sample_rate),
+                "volume": cast(int, volume),
+                "rate": float(cast(float, speech_rate)),
+                "pitch": float(cast(float, pitch_rate)),
+            },
+            float(cast(float, cancel_timeout_seconds)),
+        )
+
+    def _open_warm_session(self) -> _SynthesisSession:
+        options = self._connection_options()
+        if options is None:
+            raise RuntimeError("CosyVoice TTS settings are incomplete.")
+        connect_kwargs, _ = options
+        session = cast(_SynthesisSession, self._client.audio.tts.connect(**connect_kwargs))
+        try:
+            session.start()
+        except Exception:
+            session.close()
+            raise
+        return session
+
+    async def warm_up(self) -> None:
+        if self._warmup_attempted:
+            return
+        self._warmup_attempted = True
+        warmup = asyncio.ensure_future(asyncio.to_thread(self._open_warm_session))
+
+        def close_late(done: asyncio.Future[_SynthesisSession]) -> None:
+            if done.cancelled():
+                return
+            try:
+                session = done.result()
+            except Exception:
+                return
+            try:
+                session.close()
+            except Exception:
+                pass
+
+        try:
+            session = await asyncio.wait_for(
+                asyncio.shield(warmup),
+                timeout=self._warmup_timeout_seconds,
+            )
+            if self._cleaned_up:
+                await asyncio.to_thread(session.close)
+                return
+            self._warm_session = session
+            logger.debug("CosyVoice TTS session prewarmed")
+        except TimeoutError:
+            logger.warning(
+                "CosyVoice TTS prewarm timed out after {:.2f}s",
+                self._warmup_timeout_seconds,
+            )
+            warmup.add_done_callback(close_late)
+        except asyncio.CancelledError:
+            warmup.add_done_callback(close_late)
+            raise
+        except Exception as error:
+            logger.warning("CosyVoice TTS prewarm failed: {}", type(error).__name__)
+
+    def _take_warm_session(self) -> _SynthesisSession | None:
+        session = self._warm_session
+        self._warm_session = None
+        return session
+
+    async def cleanup(self) -> None:
+        self._cleaned_up = True
+        session = self._take_warm_session()
+        if session is not None:
+            await asyncio.to_thread(session.close)
+        await super().cleanup()
+
+    def can_generate_metrics(self) -> bool:
+        return True
+
+    async def run_tts(
+        self,
+        text: str,
+        context_id: str,
+    ) -> AsyncGenerator[Frame | None, None]:
+        options = self._connection_options()
+        if options is None:
             yield ErrorFrame(error="CosyVoice TTS settings are incomplete.")
             return
+        connect_kwargs, cancel_timeout_seconds = options
+        sample_rate = cast(int, connect_kwargs["sample_rate"])
 
         task = _CosyVoiceSynthesisTask(
             text=text,
             tts=self._client.audio.tts,
-            model=cast(str, model),
-            voice=cast(str, voice),
-            sample_rate=cast(int, sample_rate),
-            volume=cast(int, volume),
-            speech_rate=float(cast(float, speech_rate)),
-            pitch_rate=float(cast(float, pitch_rate)),
-            cancel_timeout_seconds=float(cast(float, cancel_timeout_seconds)),
+            connect_kwargs=connect_kwargs,
+            cancel_timeout_seconds=cancel_timeout_seconds,
             loop=asyncio.get_running_loop(),
+            initial_session=self._take_warm_session(),
         )
 
         terminal = False
@@ -334,7 +411,7 @@ class CosyVoiceTTSService(TTSService):
                         first_audio = False
                     yield TTSAudioRawFrame(
                         audio=payload,
-                        sample_rate=cast(int, sample_rate),
+                        sample_rate=sample_rate,
                         num_channels=1,
                         context_id=context_id,
                     )
@@ -350,7 +427,7 @@ class CosyVoiceTTSService(TTSService):
             if terminal:
                 closed = await asyncio.to_thread(
                     task.wait_closed,
-                    float(cast(float, cancel_timeout_seconds)),
+                    cancel_timeout_seconds,
                 )
                 if not closed:
                     await asyncio.to_thread(task.cancel_and_wait)

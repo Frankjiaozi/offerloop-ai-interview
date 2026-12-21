@@ -1,0 +1,1774 @@
+{
+  "version": 1,
+  "generatedAt": "2026-12-21",
+  "knowledgeBaseCommit": "df6da00",
+  "purpose": "Issue #37 stage-1 RAG retrieval gold set (D-side baseline)",
+  "notes": "This first version targets the current 25 knowledge chapters at df6da00. After Issue #36 expands the knowledge base, extend and relabel this set before final hybrid-retrieval acceptance. Irrelevant titles are all same-role chapters outside expected+acceptable, so not every query has a hand-picked negative distractor.",
+  "queryCount": 60,
+  "queries": [
+    {
+      "id": "J01",
+      "roleSlug": "java-backend",
+      "query": "Spring 事务自调用为什么失效",
+      "category": "exact",
+      "expectedChapterTitles": [
+        "Spring 事务"
+      ],
+      "acceptableChapterTitles": [],
+      "irrelevantChapterTitles": [
+        "集合与复杂度",
+        "MySQL 索引与优化",
+        "缓存一致性",
+        "高并发扣减",
+        "排障与可观测性"
+      ],
+      "expectedEmpty": false,
+      "expectedChapterIds": [
+        "java-backend-c30b60e26ff8"
+      ],
+      "acceptableChapterIds": [],
+      "irrelevantChapterIds": [
+        "java-backend-89e90aaf7a02",
+        "java-backend-449580e69e84",
+        "java-backend-7fb9bd41560f",
+        "java-backend-c69b751a6471",
+        "java-backend-3cce78bda224"
+      ]
+    },
+    {
+      "id": "J02",
+      "roleSlug": "java-backend",
+      "query": "MySQL 联合索引最左前缀原则",
+      "category": "exact",
+      "expectedChapterTitles": [
+        "MySQL 索引与优化"
+      ],
+      "acceptableChapterTitles": [],
+      "irrelevantChapterTitles": [
+        "集合与复杂度",
+        "Spring 事务",
+        "缓存一致性",
+        "高并发扣减",
+        "排障与可观测性"
+      ],
+      "expectedEmpty": false,
+      "expectedChapterIds": [
+        "java-backend-449580e69e84"
+      ],
+      "acceptableChapterIds": [],
+      "irrelevantChapterIds": [
+        "java-backend-89e90aaf7a02",
+        "java-backend-c30b60e26ff8",
+        "java-backend-7fb9bd41560f",
+        "java-backend-c69b751a6471",
+        "java-backend-3cce78bda224"
+      ]
+    },
+    {
+      "id": "J03",
+      "roleSlug": "java-backend",
+      "query": "ArrayList 和 LinkedList 的时间复杂度区别",
+      "category": "exact",
+      "expectedChapterTitles": [
+        "集合与复杂度"
+      ],
+      "acceptableChapterTitles": [],
+      "irrelevantChapterTitles": [
+        "Spring 事务",
+        "MySQL 索引与优化",
+        "缓存一致性",
+        "高并发扣减",
+        "排障与可观测性"
+      ],
+      "expectedEmpty": false,
+      "expectedChapterIds": [
+        "java-backend-89e90aaf7a02"
+      ],
+      "acceptableChapterIds": [],
+      "irrelevantChapterIds": [
+        "java-backend-c30b60e26ff8",
+        "java-backend-449580e69e84",
+        "java-backend-7fb9bd41560f",
+        "java-backend-c69b751a6471",
+        "java-backend-3cce78bda224"
+      ]
+    },
+    {
+      "id": "J04",
+      "roleSlug": "java-backend",
+      "query": "缓存穿透、击穿、雪崩分别怎么处理",
+      "category": "exact",
+      "expectedChapterTitles": [
+        "缓存一致性"
+      ],
+      "acceptableChapterTitles": [],
+      "irrelevantChapterTitles": [
+        "集合与复杂度",
+        "Spring 事务",
+        "MySQL 索引与优化",
+        "高并发扣减",
+        "排障与可观测性"
+      ],
+      "expectedEmpty": false,
+      "expectedChapterIds": [
+        "java-backend-7fb9bd41560f"
+      ],
+      "acceptableChapterIds": [],
+      "irrelevantChapterIds": [
+        "java-backend-89e90aaf7a02",
+        "java-backend-c30b60e26ff8",
+        "java-backend-449580e69e84",
+        "java-backend-c69b751a6471",
+        "java-backend-3cce78bda224"
+      ]
+    },
+    {
+      "id": "J05",
+      "roleSlug": "java-backend",
+      "query": "库存扣减怎么防止超卖",
+      "category": "exact",
+      "expectedChapterTitles": [
+        "高并发扣减"
+      ],
+      "acceptableChapterTitles": [],
+      "irrelevantChapterTitles": [
+        "集合与复杂度",
+        "Spring 事务",
+        "MySQL 索引与优化",
+        "缓存一致性",
+        "排障与可观测性"
+      ],
+      "expectedEmpty": false,
+      "expectedChapterIds": [
+        "java-backend-c69b751a6471"
+      ],
+      "acceptableChapterIds": [],
+      "irrelevantChapterIds": [
+        "java-backend-89e90aaf7a02",
+        "java-backend-c30b60e26ff8",
+        "java-backend-449580e69e84",
+        "java-backend-7fb9bd41560f",
+        "java-backend-3cce78bda224"
+      ]
+    },
+    {
+      "id": "J06",
+      "roleSlug": "java-backend",
+      "query": "接口延迟升高怎么排查",
+      "category": "exact",
+      "expectedChapterTitles": [
+        "排障与可观测性"
+      ],
+      "acceptableChapterTitles": [
+        "MySQL 索引与优化"
+      ],
+      "irrelevantChapterTitles": [
+        "集合与复杂度",
+        "Spring 事务",
+        "缓存一致性",
+        "高并发扣减"
+      ],
+      "expectedEmpty": false,
+      "expectedChapterIds": [
+        "java-backend-3cce78bda224"
+      ],
+      "acceptableChapterIds": [
+        "java-backend-449580e69e84"
+      ],
+      "irrelevantChapterIds": [
+        "java-backend-89e90aaf7a02",
+        "java-backend-c30b60e26ff8",
+        "java-backend-7fb9bd41560f",
+        "java-backend-c69b751a6471"
+      ]
+    },
+    {
+      "id": "J07",
+      "roleSlug": "java-backend",
+      "query": "同一个类里调用自己的方法，事务注解没生效",
+      "category": "paraphrase",
+      "expectedChapterTitles": [
+        "Spring 事务"
+      ],
+      "acceptableChapterTitles": [],
+      "irrelevantChapterTitles": [
+        "集合与复杂度",
+        "MySQL 索引与优化",
+        "缓存一致性",
+        "高并发扣减",
+        "排障与可观测性"
+      ],
+      "expectedEmpty": false,
+      "expectedChapterIds": [
+        "java-backend-c30b60e26ff8"
+      ],
+      "acceptableChapterIds": [],
+      "irrelevantChapterIds": [
+        "java-backend-89e90aaf7a02",
+        "java-backend-449580e69e84",
+        "java-backend-7fb9bd41560f",
+        "java-backend-c69b751a6471",
+        "java-backend-3cce78bda224"
+      ]
+    },
+    {
+      "id": "J08",
+      "roleSlug": "java-backend",
+      "query": "查询条件没有从联合索引最左列开始，还能用索引吗",
+      "category": "paraphrase",
+      "expectedChapterTitles": [
+        "MySQL 索引与优化"
+      ],
+      "acceptableChapterTitles": [],
+      "irrelevantChapterTitles": [
+        "集合与复杂度",
+        "Spring 事务",
+        "缓存一致性",
+        "高并发扣减",
+        "排障与可观测性"
+      ],
+      "expectedEmpty": false,
+      "expectedChapterIds": [
+        "java-backend-449580e69e84"
+      ],
+      "acceptableChapterIds": [],
+      "irrelevantChapterIds": [
+        "java-backend-89e90aaf7a02",
+        "java-backend-c30b60e26ff8",
+        "java-backend-7fb9bd41560f",
+        "java-backend-c69b751a6471",
+        "java-backend-3cce78bda224"
+      ]
+    },
+    {
+      "id": "J09",
+      "roleSlug": "java-backend",
+      "query": "热点 key 过期瞬间大量请求打到数据库怎么办",
+      "category": "paraphrase",
+      "expectedChapterTitles": [
+        "缓存一致性"
+      ],
+      "acceptableChapterTitles": [],
+      "irrelevantChapterTitles": [
+        "集合与复杂度",
+        "Spring 事务",
+        "MySQL 索引与优化",
+        "高并发扣减",
+        "排障与可观测性"
+      ],
+      "expectedEmpty": false,
+      "expectedChapterIds": [
+        "java-backend-7fb9bd41560f"
+      ],
+      "acceptableChapterIds": [],
+      "irrelevantChapterIds": [
+        "java-backend-89e90aaf7a02",
+        "java-backend-c30b60e26ff8",
+        "java-backend-449580e69e84",
+        "java-backend-c69b751a6471",
+        "java-backend-3cce78bda224"
+      ]
+    },
+    {
+      "id": "J10",
+      "roleSlug": "java-backend",
+      "query": "Sprint 事务为什么回滚不了",
+      "category": "typo",
+      "expectedChapterTitles": [
+        "Spring 事务"
+      ],
+      "acceptableChapterTitles": [],
+      "irrelevantChapterTitles": [
+        "集合与复杂度",
+        "MySQL 索引与优化",
+        "缓存一致性",
+        "高并发扣减",
+        "排障与可观测性"
+      ],
+      "expectedEmpty": false,
+      "expectedChapterIds": [
+        "java-backend-c30b60e26ff8"
+      ],
+      "acceptableChapterIds": [],
+      "irrelevantChapterIds": [
+        "java-backend-89e90aaf7a02",
+        "java-backend-449580e69e84",
+        "java-backend-7fb9bd41560f",
+        "java-backend-c69b751a6471",
+        "java-backend-3cce78bda224"
+      ]
+    },
+    {
+      "id": "J11",
+      "roleSlug": "java-backend",
+      "query": "库存扣减怎么防止超买",
+      "category": "typo",
+      "expectedChapterTitles": [
+        "高并发扣减"
+      ],
+      "acceptableChapterTitles": [],
+      "irrelevantChapterTitles": [
+        "集合与复杂度",
+        "Spring 事务",
+        "MySQL 索引与优化",
+        "缓存一致性",
+        "排障与可观测性"
+      ],
+      "expectedEmpty": false,
+      "expectedChapterIds": [
+        "java-backend-c69b751a6471"
+      ],
+      "acceptableChapterIds": [],
+      "irrelevantChapterIds": [
+        "java-backend-89e90aaf7a02",
+        "java-backend-c30b60e26ff8",
+        "java-backend-449580e69e84",
+        "java-backend-7fb9bd41560f",
+        "java-backend-3cce78bda224"
+      ]
+    },
+    {
+      "id": "J12",
+      "roleSlug": "java-backend",
+      "query": "如何做一份好吃的红烧肉",
+      "category": "irrelevant",
+      "expectedChapterTitles": [],
+      "acceptableChapterTitles": [],
+      "irrelevantChapterTitles": [
+        "集合与复杂度",
+        "Spring 事务",
+        "MySQL 索引与优化",
+        "缓存一致性",
+        "高并发扣减",
+        "排障与可观测性"
+      ],
+      "expectedEmpty": true,
+      "expectedChapterIds": [],
+      "acceptableChapterIds": [],
+      "irrelevantChapterIds": [
+        "java-backend-89e90aaf7a02",
+        "java-backend-c30b60e26ff8",
+        "java-backend-449580e69e84",
+        "java-backend-7fb9bd41560f",
+        "java-backend-c69b751a6471",
+        "java-backend-3cce78bda224"
+      ]
+    },
+    {
+      "id": "J13",
+      "roleSlug": "java-backend",
+      "query": "React 组件列表卡顿怎么优化",
+      "category": "cross-role",
+      "expectedChapterTitles": [],
+      "acceptableChapterTitles": [],
+      "irrelevantChapterTitles": [
+        "集合与复杂度",
+        "Spring 事务",
+        "MySQL 索引与优化",
+        "缓存一致性",
+        "高并发扣减",
+        "排障与可观测性"
+      ],
+      "expectedEmpty": true,
+      "expectedChapterIds": [],
+      "acceptableChapterIds": [],
+      "irrelevantChapterIds": [
+        "java-backend-89e90aaf7a02",
+        "java-backend-c30b60e26ff8",
+        "java-backend-449580e69e84",
+        "java-backend-7fb9bd41560f",
+        "java-backend-c69b751a6471",
+        "java-backend-3cce78bda224"
+      ]
+    },
+    {
+      "id": "J14",
+      "roleSlug": "java-backend",
+      "query": "高并发扣减库存时如何保证缓存和数据库一致",
+      "category": "multi-source",
+      "expectedChapterTitles": [
+        "缓存一致性",
+        "高并发扣减"
+      ],
+      "acceptableChapterTitles": [],
+      "irrelevantChapterTitles": [
+        "集合与复杂度",
+        "Spring 事务",
+        "MySQL 索引与优化",
+        "排障与可观测性"
+      ],
+      "expectedEmpty": false,
+      "expectedChapterIds": [
+        "java-backend-7fb9bd41560f",
+        "java-backend-c69b751a6471"
+      ],
+      "acceptableChapterIds": [],
+      "irrelevantChapterIds": [
+        "java-backend-89e90aaf7a02",
+        "java-backend-c30b60e26ff8",
+        "java-backend-449580e69e84",
+        "java-backend-3cce78bda224"
+      ]
+    },
+    {
+      "id": "J15",
+      "roleSlug": "java-backend",
+      "query": "接口变慢时如何结合监控和 MySQL 索引排查",
+      "category": "multi-source",
+      "expectedChapterTitles": [
+        "排障与可观测性",
+        "MySQL 索引与优化"
+      ],
+      "acceptableChapterTitles": [],
+      "irrelevantChapterTitles": [
+        "集合与复杂度",
+        "Spring 事务",
+        "缓存一致性",
+        "高并发扣减"
+      ],
+      "expectedEmpty": false,
+      "expectedChapterIds": [
+        "java-backend-3cce78bda224",
+        "java-backend-449580e69e84"
+      ],
+      "acceptableChapterIds": [],
+      "irrelevantChapterIds": [
+        "java-backend-89e90aaf7a02",
+        "java-backend-c30b60e26ff8",
+        "java-backend-7fb9bd41560f",
+        "java-backend-c69b751a6471"
+      ]
+    },
+    {
+      "id": "P01",
+      "roleSlug": "python-algorithm",
+      "query": "两数之和为什么用哈希表能做到 O(n)",
+      "category": "exact",
+      "expectedChapterTitles": [
+        "哈希与双指针"
+      ],
+      "acceptableChapterTitles": [],
+      "irrelevantChapterTitles": [
+        "解题表达",
+        "动态规划",
+        "Python 数据工程",
+        "模型评估",
+        "推理性能"
+      ],
+      "expectedEmpty": false,
+      "expectedChapterIds": [
+        "python-algorithm-41e61336d9e6"
+      ],
+      "acceptableChapterIds": [],
+      "irrelevantChapterIds": [
+        "python-algorithm-1d250a1b3f63",
+        "python-algorithm-453f9479c05c",
+        "python-algorithm-31fd420a9281",
+        "python-algorithm-aae92f9a25f6",
+        "python-algorithm-27f0f3f19c61"
+      ]
+    },
+    {
+      "id": "P02",
+      "roleSlug": "python-algorithm",
+      "query": "动态规划的状态怎么定义",
+      "category": "exact",
+      "expectedChapterTitles": [
+        "动态规划"
+      ],
+      "acceptableChapterTitles": [],
+      "irrelevantChapterTitles": [
+        "解题表达",
+        "哈希与双指针",
+        "Python 数据工程",
+        "模型评估",
+        "推理性能"
+      ],
+      "expectedEmpty": false,
+      "expectedChapterIds": [
+        "python-algorithm-453f9479c05c"
+      ],
+      "acceptableChapterIds": [],
+      "irrelevantChapterIds": [
+        "python-algorithm-1d250a1b3f63",
+        "python-algorithm-41e61336d9e6",
+        "python-algorithm-31fd420a9281",
+        "python-algorithm-aae92f9a25f6",
+        "python-algorithm-27f0f3f19c61"
+      ]
+    },
+    {
+      "id": "P03",
+      "roleSlug": "python-algorithm",
+      "query": "Python 生成器如何处理大于内存的数据",
+      "category": "exact",
+      "expectedChapterTitles": [
+        "Python 数据工程"
+      ],
+      "acceptableChapterTitles": [],
+      "irrelevantChapterTitles": [
+        "解题表达",
+        "哈希与双指针",
+        "动态规划",
+        "模型评估",
+        "推理性能"
+      ],
+      "expectedEmpty": false,
+      "expectedChapterIds": [
+        "python-algorithm-31fd420a9281"
+      ],
+      "acceptableChapterIds": [],
+      "irrelevantChapterIds": [
+        "python-algorithm-1d250a1b3f63",
+        "python-algorithm-41e61336d9e6",
+        "python-algorithm-453f9479c05c",
+        "python-algorithm-aae92f9a25f6",
+        "python-algorithm-27f0f3f19c61"
+      ]
+    },
+    {
+      "id": "P04",
+      "roleSlug": "python-algorithm",
+      "query": "类别不平衡时为什么不能只看准确率",
+      "category": "exact",
+      "expectedChapterTitles": [
+        "模型评估"
+      ],
+      "acceptableChapterTitles": [],
+      "irrelevantChapterTitles": [
+        "解题表达",
+        "哈希与双指针",
+        "动态规划",
+        "Python 数据工程",
+        "推理性能"
+      ],
+      "expectedEmpty": false,
+      "expectedChapterIds": [
+        "python-algorithm-aae92f9a25f6"
+      ],
+      "acceptableChapterIds": [],
+      "irrelevantChapterIds": [
+        "python-algorithm-1d250a1b3f63",
+        "python-algorithm-41e61336d9e6",
+        "python-algorithm-453f9479c05c",
+        "python-algorithm-31fd420a9281",
+        "python-algorithm-27f0f3f19c61"
+      ]
+    },
+    {
+      "id": "P05",
+      "roleSlug": "python-algorithm",
+      "query": "线上推理性能怎么优化",
+      "category": "exact",
+      "expectedChapterTitles": [
+        "推理性能"
+      ],
+      "acceptableChapterTitles": [],
+      "irrelevantChapterTitles": [
+        "解题表达",
+        "哈希与双指针",
+        "动态规划",
+        "Python 数据工程",
+        "模型评估"
+      ],
+      "expectedEmpty": false,
+      "expectedChapterIds": [
+        "python-algorithm-27f0f3f19c61"
+      ],
+      "acceptableChapterIds": [],
+      "irrelevantChapterIds": [
+        "python-algorithm-1d250a1b3f63",
+        "python-algorithm-41e61336d9e6",
+        "python-algorithm-453f9479c05c",
+        "python-algorithm-31fd420a9281",
+        "python-algorithm-aae92f9a25f6"
+      ]
+    },
+    {
+      "id": "P06",
+      "roleSlug": "python-algorithm",
+      "query": "算法面试开场如何澄清问题",
+      "category": "exact",
+      "expectedChapterTitles": [
+        "解题表达"
+      ],
+      "acceptableChapterTitles": [],
+      "irrelevantChapterTitles": [
+        "哈希与双指针",
+        "动态规划",
+        "Python 数据工程",
+        "模型评估",
+        "推理性能"
+      ],
+      "expectedEmpty": false,
+      "expectedChapterIds": [
+        "python-algorithm-1d250a1b3f63"
+      ],
+      "acceptableChapterIds": [],
+      "irrelevantChapterIds": [
+        "python-algorithm-41e61336d9e6",
+        "python-algorithm-453f9479c05c",
+        "python-algorithm-31fd420a9281",
+        "python-algorithm-aae92f9a25f6",
+        "python-algorithm-27f0f3f19c61"
+      ]
+    },
+    {
+      "id": "P07",
+      "roleSlug": "python-algorithm",
+      "query": "有序数组用双指针求两数之和",
+      "category": "paraphrase",
+      "expectedChapterTitles": [
+        "哈希与双指针"
+      ],
+      "acceptableChapterTitles": [],
+      "irrelevantChapterTitles": [
+        "解题表达",
+        "动态规划",
+        "Python 数据工程",
+        "模型评估",
+        "推理性能"
+      ],
+      "expectedEmpty": false,
+      "expectedChapterIds": [
+        "python-algorithm-41e61336d9e6"
+      ],
+      "acceptableChapterIds": [],
+      "irrelevantChapterIds": [
+        "python-algorithm-1d250a1b3f63",
+        "python-algorithm-453f9479c05c",
+        "python-algorithm-31fd420a9281",
+        "python-algorithm-aae92f9a25f6",
+        "python-algorithm-27f0f3f19c61"
+      ]
+    },
+    {
+      "id": "P08",
+      "roleSlug": "python-algorithm",
+      "query": "模型离线评估为什么要做时间切分",
+      "category": "paraphrase",
+      "expectedChapterTitles": [
+        "模型评估"
+      ],
+      "acceptableChapterTitles": [],
+      "irrelevantChapterTitles": [
+        "解题表达",
+        "哈希与双指针",
+        "动态规划",
+        "Python 数据工程",
+        "推理性能"
+      ],
+      "expectedEmpty": false,
+      "expectedChapterIds": [
+        "python-algorithm-aae92f9a25f6"
+      ],
+      "acceptableChapterIds": [],
+      "irrelevantChapterIds": [
+        "python-algorithm-1d250a1b3f63",
+        "python-algorithm-41e61336d9e6",
+        "python-algorithm-453f9479c05c",
+        "python-algorithm-31fd420a9281",
+        "python-algorithm-27f0f3f19c61"
+      ]
+    },
+    {
+      "id": "P09",
+      "roleSlug": "python-algorithm",
+      "query": "推理服务 P99 延迟高如何验证优化收益",
+      "category": "paraphrase",
+      "expectedChapterTitles": [
+        "推理性能"
+      ],
+      "acceptableChapterTitles": [],
+      "irrelevantChapterTitles": [
+        "解题表达",
+        "哈希与双指针",
+        "动态规划",
+        "Python 数据工程",
+        "模型评估"
+      ],
+      "expectedEmpty": false,
+      "expectedChapterIds": [
+        "python-algorithm-27f0f3f19c61"
+      ],
+      "acceptableChapterIds": [],
+      "irrelevantChapterIds": [
+        "python-algorithm-1d250a1b3f63",
+        "python-algorithm-41e61336d9e6",
+        "python-algorithm-453f9479c05c",
+        "python-algorithm-31fd420a9281",
+        "python-algorithm-aae92f9a25f6"
+      ]
+    },
+    {
+      "id": "P10",
+      "roleSlug": "python-algorithm",
+      "query": "动态规划的最优子结钩怎么判断",
+      "category": "typo",
+      "expectedChapterTitles": [
+        "动态规划"
+      ],
+      "acceptableChapterTitles": [],
+      "irrelevantChapterTitles": [
+        "解题表达",
+        "哈希与双指针",
+        "Python 数据工程",
+        "模型评估",
+        "推理性能"
+      ],
+      "expectedEmpty": false,
+      "expectedChapterIds": [
+        "python-algorithm-453f9479c05c"
+      ],
+      "acceptableChapterIds": [],
+      "irrelevantChapterIds": [
+        "python-algorithm-1d250a1b3f63",
+        "python-algorithm-41e61336d9e6",
+        "python-algorithm-31fd420a9281",
+        "python-algorithm-aae92f9a25f6",
+        "python-algorithm-27f0f3f19c61"
+      ]
+    },
+    {
+      "id": "P11",
+      "roleSlug": "python-algorithm",
+      "query": "哈希表怎么解决两数之合",
+      "category": "typo",
+      "expectedChapterTitles": [
+        "哈希与双指针"
+      ],
+      "acceptableChapterTitles": [],
+      "irrelevantChapterTitles": [
+        "解题表达",
+        "动态规划",
+        "Python 数据工程",
+        "模型评估",
+        "推理性能"
+      ],
+      "expectedEmpty": false,
+      "expectedChapterIds": [
+        "python-algorithm-41e61336d9e6"
+      ],
+      "acceptableChapterIds": [],
+      "irrelevantChapterIds": [
+        "python-algorithm-1d250a1b3f63",
+        "python-algorithm-453f9479c05c",
+        "python-algorithm-31fd420a9281",
+        "python-algorithm-aae92f9a25f6",
+        "python-algorithm-27f0f3f19c61"
+      ]
+    },
+    {
+      "id": "P12",
+      "roleSlug": "python-algorithm",
+      "query": "怎么学习弹钢琴",
+      "category": "irrelevant",
+      "expectedChapterTitles": [],
+      "acceptableChapterTitles": [],
+      "irrelevantChapterTitles": [
+        "解题表达",
+        "哈希与双指针",
+        "动态规划",
+        "Python 数据工程",
+        "模型评估",
+        "推理性能"
+      ],
+      "expectedEmpty": true,
+      "expectedChapterIds": [],
+      "acceptableChapterIds": [],
+      "irrelevantChapterIds": [
+        "python-algorithm-1d250a1b3f63",
+        "python-algorithm-41e61336d9e6",
+        "python-algorithm-453f9479c05c",
+        "python-algorithm-31fd420a9281",
+        "python-algorithm-aae92f9a25f6",
+        "python-algorithm-27f0f3f19c61"
+      ]
+    },
+    {
+      "id": "P13",
+      "roleSlug": "python-algorithm",
+      "query": "Spring 事务为什么失效",
+      "category": "cross-role",
+      "expectedChapterTitles": [],
+      "acceptableChapterTitles": [],
+      "irrelevantChapterTitles": [
+        "解题表达",
+        "哈希与双指针",
+        "动态规划",
+        "Python 数据工程",
+        "模型评估",
+        "推理性能"
+      ],
+      "expectedEmpty": true,
+      "expectedChapterIds": [],
+      "acceptableChapterIds": [],
+      "irrelevantChapterIds": [
+        "python-algorithm-1d250a1b3f63",
+        "python-algorithm-41e61336d9e6",
+        "python-algorithm-453f9479c05c",
+        "python-algorithm-31fd420a9281",
+        "python-algorithm-aae92f9a25f6",
+        "python-algorithm-27f0f3f19c61"
+      ]
+    },
+    {
+      "id": "P14",
+      "roleSlug": "python-algorithm",
+      "query": "不平衡分类的模型评估和线上推理指标怎么一起看",
+      "category": "multi-source",
+      "expectedChapterTitles": [
+        "模型评估",
+        "推理性能"
+      ],
+      "acceptableChapterTitles": [],
+      "irrelevantChapterTitles": [
+        "解题表达",
+        "哈希与双指针",
+        "动态规划",
+        "Python 数据工程"
+      ],
+      "expectedEmpty": false,
+      "expectedChapterIds": [
+        "python-algorithm-aae92f9a25f6",
+        "python-algorithm-27f0f3f19c61"
+      ],
+      "acceptableChapterIds": [],
+      "irrelevantChapterIds": [
+        "python-algorithm-1d250a1b3f63",
+        "python-algorithm-41e61336d9e6",
+        "python-algorithm-453f9479c05c",
+        "python-algorithm-31fd420a9281"
+      ]
+    },
+    {
+      "id": "P15",
+      "roleSlug": "python-algorithm",
+      "query": "处理大文件用生成器时如何说明复杂度和边界验证",
+      "category": "multi-source",
+      "expectedChapterTitles": [
+        "Python 数据工程",
+        "解题表达"
+      ],
+      "acceptableChapterTitles": [],
+      "irrelevantChapterTitles": [
+        "哈希与双指针",
+        "动态规划",
+        "模型评估",
+        "推理性能"
+      ],
+      "expectedEmpty": false,
+      "expectedChapterIds": [
+        "python-algorithm-31fd420a9281",
+        "python-algorithm-1d250a1b3f63"
+      ],
+      "acceptableChapterIds": [],
+      "irrelevantChapterIds": [
+        "python-algorithm-41e61336d9e6",
+        "python-algorithm-453f9479c05c",
+        "python-algorithm-aae92f9a25f6",
+        "python-algorithm-27f0f3f19c61"
+      ]
+    },
+    {
+      "id": "W01",
+      "roleSlug": "web-frontend",
+      "query": "Promise 回调和 setTimeout 谁先执行",
+      "category": "exact",
+      "expectedChapterTitles": [
+        "事件循环"
+      ],
+      "acceptableChapterTitles": [],
+      "irrelevantChapterTitles": [
+        "React 状态更新",
+        "浏览器渲染",
+        "性能优化",
+        "Web 安全",
+        "工程化与发布"
+      ],
+      "expectedEmpty": false,
+      "expectedChapterIds": [
+        "web-frontend-9683c6565c1e"
+      ],
+      "acceptableChapterIds": [],
+      "irrelevantChapterIds": [
+        "web-frontend-02222336e372",
+        "web-frontend-a975414968a4",
+        "web-frontend-70dbf0e197de",
+        "web-frontend-bf710b8d41d6",
+        "web-frontend-2c3e31fb13b5"
+      ]
+    },
+    {
+      "id": "W02",
+      "roleSlug": "web-frontend",
+      "query": "React 闭包为什么拿到旧状态",
+      "category": "exact",
+      "expectedChapterTitles": [
+        "React 状态更新"
+      ],
+      "acceptableChapterTitles": [],
+      "irrelevantChapterTitles": [
+        "事件循环",
+        "浏览器渲染",
+        "性能优化",
+        "Web 安全",
+        "工程化与发布"
+      ],
+      "expectedEmpty": false,
+      "expectedChapterIds": [
+        "web-frontend-02222336e372"
+      ],
+      "acceptableChapterIds": [],
+      "irrelevantChapterIds": [
+        "web-frontend-9683c6565c1e",
+        "web-frontend-a975414968a4",
+        "web-frontend-70dbf0e197de",
+        "web-frontend-bf710b8d41d6",
+        "web-frontend-2c3e31fb13b5"
+      ]
+    },
+    {
+      "id": "W03",
+      "roleSlug": "web-frontend",
+      "query": "浏览器从 DNS 到渲染的流程",
+      "category": "exact",
+      "expectedChapterTitles": [
+        "浏览器渲染"
+      ],
+      "acceptableChapterTitles": [],
+      "irrelevantChapterTitles": [
+        "事件循环",
+        "React 状态更新",
+        "性能优化",
+        "Web 安全",
+        "工程化与发布"
+      ],
+      "expectedEmpty": false,
+      "expectedChapterIds": [
+        "web-frontend-a975414968a4"
+      ],
+      "acceptableChapterIds": [],
+      "irrelevantChapterIds": [
+        "web-frontend-9683c6565c1e",
+        "web-frontend-02222336e372",
+        "web-frontend-70dbf0e197de",
+        "web-frontend-bf710b8d41d6",
+        "web-frontend-2c3e31fb13b5"
+      ]
+    },
+    {
+      "id": "W04",
+      "roleSlug": "web-frontend",
+      "query": "React 列表卡顿怎么优化",
+      "category": "exact",
+      "expectedChapterTitles": [
+        "性能优化"
+      ],
+      "acceptableChapterTitles": [
+        "React 状态更新"
+      ],
+      "irrelevantChapterTitles": [
+        "事件循环",
+        "浏览器渲染",
+        "Web 安全",
+        "工程化与发布"
+      ],
+      "expectedEmpty": false,
+      "expectedChapterIds": [
+        "web-frontend-70dbf0e197de"
+      ],
+      "acceptableChapterIds": [
+        "web-frontend-02222336e372"
+      ],
+      "irrelevantChapterIds": [
+        "web-frontend-9683c6565c1e",
+        "web-frontend-a975414968a4",
+        "web-frontend-bf710b8d41d6",
+        "web-frontend-2c3e31fb13b5"
+      ]
+    },
+    {
+      "id": "W05",
+      "roleSlug": "web-frontend",
+      "query": "CORS 和 CSRF 的区别",
+      "category": "exact",
+      "expectedChapterTitles": [
+        "Web 安全"
+      ],
+      "acceptableChapterTitles": [],
+      "irrelevantChapterTitles": [
+        "事件循环",
+        "React 状态更新",
+        "浏览器渲染",
+        "性能优化",
+        "工程化与发布"
+      ],
+      "expectedEmpty": false,
+      "expectedChapterIds": [
+        "web-frontend-bf710b8d41d6"
+      ],
+      "acceptableChapterIds": [],
+      "irrelevantChapterIds": [
+        "web-frontend-9683c6565c1e",
+        "web-frontend-02222336e372",
+        "web-frontend-a975414968a4",
+        "web-frontend-70dbf0e197de",
+        "web-frontend-2c3e31fb13b5"
+      ]
+    },
+    {
+      "id": "W06",
+      "roleSlug": "web-frontend",
+      "query": "前端静态资源如何做长期缓存",
+      "category": "exact",
+      "expectedChapterTitles": [
+        "工程化与发布"
+      ],
+      "acceptableChapterTitles": [
+        "浏览器渲染"
+      ],
+      "irrelevantChapterTitles": [
+        "事件循环",
+        "React 状态更新",
+        "性能优化",
+        "Web 安全"
+      ],
+      "expectedEmpty": false,
+      "expectedChapterIds": [
+        "web-frontend-2c3e31fb13b5"
+      ],
+      "acceptableChapterIds": [
+        "web-frontend-a975414968a4"
+      ],
+      "irrelevantChapterIds": [
+        "web-frontend-9683c6565c1e",
+        "web-frontend-02222336e372",
+        "web-frontend-70dbf0e197de",
+        "web-frontend-bf710b8d41d6"
+      ]
+    },
+    {
+      "id": "W07",
+      "roleSlug": "web-frontend",
+      "query": "连续 setState 为什么拿到同一个旧值",
+      "category": "paraphrase",
+      "expectedChapterTitles": [
+        "React 状态更新"
+      ],
+      "acceptableChapterTitles": [],
+      "irrelevantChapterTitles": [
+        "事件循环",
+        "浏览器渲染",
+        "性能优化",
+        "Web 安全",
+        "工程化与发布"
+      ],
+      "expectedEmpty": false,
+      "expectedChapterIds": [
+        "web-frontend-02222336e372"
+      ],
+      "acceptableChapterIds": [],
+      "irrelevantChapterIds": [
+        "web-frontend-9683c6565c1e",
+        "web-frontend-a975414968a4",
+        "web-frontend-70dbf0e197de",
+        "web-frontend-bf710b8d41d6",
+        "web-frontend-2c3e31fb13b5"
+      ]
+    },
+    {
+      "id": "W08",
+      "roleSlug": "web-frontend",
+      "query": "微任务和宏任务的执行顺序",
+      "category": "paraphrase",
+      "expectedChapterTitles": [
+        "事件循环"
+      ],
+      "acceptableChapterTitles": [],
+      "irrelevantChapterTitles": [
+        "React 状态更新",
+        "浏览器渲染",
+        "性能优化",
+        "Web 安全",
+        "工程化与发布"
+      ],
+      "expectedEmpty": false,
+      "expectedChapterIds": [
+        "web-frontend-9683c6565c1e"
+      ],
+      "acceptableChapterIds": [],
+      "irrelevantChapterIds": [
+        "web-frontend-02222336e372",
+        "web-frontend-a975414968a4",
+        "web-frontend-70dbf0e197de",
+        "web-frontend-bf710b8d41d6",
+        "web-frontend-2c3e31fb13b5"
+      ]
+    },
+    {
+      "id": "W09",
+      "roleSlug": "web-frontend",
+      "query": "跨域是服务端没做访问控制吗",
+      "category": "paraphrase",
+      "expectedChapterTitles": [
+        "Web 安全"
+      ],
+      "acceptableChapterTitles": [],
+      "irrelevantChapterTitles": [
+        "事件循环",
+        "React 状态更新",
+        "浏览器渲染",
+        "性能优化",
+        "工程化与发布"
+      ],
+      "expectedEmpty": false,
+      "expectedChapterIds": [
+        "web-frontend-bf710b8d41d6"
+      ],
+      "acceptableChapterIds": [],
+      "irrelevantChapterIds": [
+        "web-frontend-9683c6565c1e",
+        "web-frontend-02222336e372",
+        "web-frontend-a975414968a4",
+        "web-frontend-70dbf0e197de",
+        "web-frontend-2c3e31fb13b5"
+      ]
+    },
+    {
+      "id": "W10",
+      "roleSlug": "web-frontend",
+      "query": "浏览器渲染为什么首屏很曼",
+      "category": "typo",
+      "expectedChapterTitles": [
+        "浏览器渲染"
+      ],
+      "acceptableChapterTitles": [],
+      "irrelevantChapterTitles": [
+        "事件循环",
+        "React 状态更新",
+        "性能优化",
+        "Web 安全",
+        "工程化与发布"
+      ],
+      "expectedEmpty": false,
+      "expectedChapterIds": [
+        "web-frontend-a975414968a4"
+      ],
+      "acceptableChapterIds": [],
+      "irrelevantChapterIds": [
+        "web-frontend-9683c6565c1e",
+        "web-frontend-02222336e372",
+        "web-frontend-70dbf0e197de",
+        "web-frontend-bf710b8d41d6",
+        "web-frontend-2c3e31fb13b5"
+      ]
+    },
+    {
+      "id": "W11",
+      "roleSlug": "web-frontend",
+      "query": "React 列表卡屯怎么处理",
+      "category": "typo",
+      "expectedChapterTitles": [
+        "性能优化"
+      ],
+      "acceptableChapterTitles": [],
+      "irrelevantChapterTitles": [
+        "事件循环",
+        "React 状态更新",
+        "浏览器渲染",
+        "Web 安全",
+        "工程化与发布"
+      ],
+      "expectedEmpty": false,
+      "expectedChapterIds": [
+        "web-frontend-70dbf0e197de"
+      ],
+      "acceptableChapterIds": [],
+      "irrelevantChapterIds": [
+        "web-frontend-9683c6565c1e",
+        "web-frontend-02222336e372",
+        "web-frontend-a975414968a4",
+        "web-frontend-bf710b8d41d6",
+        "web-frontend-2c3e31fb13b5"
+      ]
+    },
+    {
+      "id": "W12",
+      "roleSlug": "web-frontend",
+      "query": "如何养一只猫",
+      "category": "irrelevant",
+      "expectedChapterTitles": [],
+      "acceptableChapterTitles": [],
+      "irrelevantChapterTitles": [
+        "事件循环",
+        "React 状态更新",
+        "浏览器渲染",
+        "性能优化",
+        "Web 安全",
+        "工程化与发布"
+      ],
+      "expectedEmpty": true,
+      "expectedChapterIds": [],
+      "acceptableChapterIds": [],
+      "irrelevantChapterIds": [
+        "web-frontend-9683c6565c1e",
+        "web-frontend-02222336e372",
+        "web-frontend-a975414968a4",
+        "web-frontend-70dbf0e197de",
+        "web-frontend-bf710b8d41d6",
+        "web-frontend-2c3e31fb13b5"
+      ]
+    },
+    {
+      "id": "W13",
+      "roleSlug": "web-frontend",
+      "query": "Java 库存扣减怎么防止超卖",
+      "category": "cross-role",
+      "expectedChapterTitles": [],
+      "acceptableChapterTitles": [],
+      "irrelevantChapterTitles": [
+        "事件循环",
+        "React 状态更新",
+        "浏览器渲染",
+        "性能优化",
+        "Web 安全",
+        "工程化与发布"
+      ],
+      "expectedEmpty": true,
+      "expectedChapterIds": [],
+      "acceptableChapterIds": [],
+      "irrelevantChapterIds": [
+        "web-frontend-9683c6565c1e",
+        "web-frontend-02222336e372",
+        "web-frontend-a975414968a4",
+        "web-frontend-70dbf0e197de",
+        "web-frontend-bf710b8d41d6",
+        "web-frontend-2c3e31fb13b5"
+      ]
+    },
+    {
+      "id": "W14",
+      "roleSlug": "web-frontend",
+      "query": "React 列表卡顿如何结合渲染性能优化",
+      "category": "multi-source",
+      "expectedChapterTitles": [
+        "React 状态更新",
+        "性能优化"
+      ],
+      "acceptableChapterTitles": [],
+      "irrelevantChapterTitles": [
+        "事件循环",
+        "浏览器渲染",
+        "Web 安全",
+        "工程化与发布"
+      ],
+      "expectedEmpty": false,
+      "expectedChapterIds": [
+        "web-frontend-02222336e372",
+        "web-frontend-70dbf0e197de"
+      ],
+      "acceptableChapterIds": [],
+      "irrelevantChapterIds": [
+        "web-frontend-9683c6565c1e",
+        "web-frontend-a975414968a4",
+        "web-frontend-bf710b8d41d6",
+        "web-frontend-2c3e31fb13b5"
+      ]
+    },
+    {
+      "id": "W15",
+      "roleSlug": "web-frontend",
+      "query": "发布后 CSS 缓存不更新且首屏慢",
+      "category": "multi-source",
+      "expectedChapterTitles": [
+        "工程化与发布",
+        "浏览器渲染"
+      ],
+      "acceptableChapterTitles": [],
+      "irrelevantChapterTitles": [
+        "事件循环",
+        "React 状态更新",
+        "性能优化",
+        "Web 安全"
+      ],
+      "expectedEmpty": false,
+      "expectedChapterIds": [
+        "web-frontend-2c3e31fb13b5",
+        "web-frontend-a975414968a4"
+      ],
+      "acceptableChapterIds": [],
+      "irrelevantChapterIds": [
+        "web-frontend-9683c6565c1e",
+        "web-frontend-02222336e372",
+        "web-frontend-70dbf0e197de",
+        "web-frontend-bf710b8d41d6"
+      ]
+    },
+    {
+      "id": "Q01",
+      "roleSlug": "qa-engineer",
+      "query": "HTTP 500 可能是哪些层的问题",
+      "category": "exact",
+      "expectedChapterTitles": [
+        "接口测试"
+      ],
+      "acceptableChapterTitles": [
+        "缺陷定位"
+      ],
+      "irrelevantChapterTitles": [
+        "测试设计",
+        "自动化分层",
+        "性能测试",
+        "异步系统测试",
+        "质量度量"
+      ],
+      "expectedEmpty": false,
+      "expectedChapterIds": [
+        "qa-engineer-53f1719d9efa"
+      ],
+      "acceptableChapterIds": [
+        "qa-engineer-1a65f5cbaafe"
+      ],
+      "irrelevantChapterIds": [
+        "qa-engineer-3d9be5fe8cb6",
+        "qa-engineer-40666bbf3e8c",
+        "qa-engineer-ae8a1976196a",
+        "qa-engineer-2e6d564492b1",
+        "qa-engineer-93b707484e03"
+      ]
+    },
+    {
+      "id": "Q02",
+      "roleSlug": "qa-engineer",
+      "query": "登录功能需要哪些测试用例",
+      "category": "exact",
+      "expectedChapterTitles": [
+        "测试设计"
+      ],
+      "acceptableChapterTitles": [],
+      "irrelevantChapterTitles": [
+        "接口测试",
+        "缺陷定位",
+        "自动化分层",
+        "性能测试",
+        "异步系统测试",
+        "质量度量"
+      ],
+      "expectedEmpty": false,
+      "expectedChapterIds": [
+        "qa-engineer-3d9be5fe8cb6"
+      ],
+      "acceptableChapterIds": [],
+      "irrelevantChapterIds": [
+        "qa-engineer-53f1719d9efa",
+        "qa-engineer-1a65f5cbaafe",
+        "qa-engineer-40666bbf3e8c",
+        "qa-engineer-ae8a1976196a",
+        "qa-engineer-2e6d564492b1",
+        "qa-engineer-93b707484e03"
+      ]
+    },
+    {
+      "id": "Q03",
+      "roleSlug": "qa-engineer",
+      "query": "P99 延迟升高可能是什么原因",
+      "category": "exact",
+      "expectedChapterTitles": [
+        "性能测试"
+      ],
+      "acceptableChapterTitles": [],
+      "irrelevantChapterTitles": [
+        "测试设计",
+        "接口测试",
+        "缺陷定位",
+        "自动化分层",
+        "异步系统测试",
+        "质量度量"
+      ],
+      "expectedEmpty": false,
+      "expectedChapterIds": [
+        "qa-engineer-ae8a1976196a"
+      ],
+      "acceptableChapterIds": [],
+      "irrelevantChapterIds": [
+        "qa-engineer-3d9be5fe8cb6",
+        "qa-engineer-53f1719d9efa",
+        "qa-engineer-1a65f5cbaafe",
+        "qa-engineer-40666bbf3e8c",
+        "qa-engineer-2e6d564492b1",
+        "qa-engineer-93b707484e03"
+      ]
+    },
+    {
+      "id": "Q04",
+      "roleSlug": "qa-engineer",
+      "query": "消息重复消费和乱序怎么测试",
+      "category": "exact",
+      "expectedChapterTitles": [
+        "异步系统测试"
+      ],
+      "acceptableChapterTitles": [],
+      "irrelevantChapterTitles": [
+        "测试设计",
+        "接口测试",
+        "缺陷定位",
+        "自动化分层",
+        "性能测试",
+        "质量度量"
+      ],
+      "expectedEmpty": false,
+      "expectedChapterIds": [
+        "qa-engineer-2e6d564492b1"
+      ],
+      "acceptableChapterIds": [],
+      "irrelevantChapterIds": [
+        "qa-engineer-3d9be5fe8cb6",
+        "qa-engineer-53f1719d9efa",
+        "qa-engineer-1a65f5cbaafe",
+        "qa-engineer-40666bbf3e8c",
+        "qa-engineer-ae8a1976196a",
+        "qa-engineer-93b707484e03"
+      ]
+    },
+    {
+      "id": "Q05",
+      "roleSlug": "qa-engineer",
+      "query": "自动化测试应该怎么分层",
+      "category": "exact",
+      "expectedChapterTitles": [
+        "自动化分层"
+      ],
+      "acceptableChapterTitles": [],
+      "irrelevantChapterTitles": [
+        "测试设计",
+        "接口测试",
+        "缺陷定位",
+        "性能测试",
+        "异步系统测试",
+        "质量度量"
+      ],
+      "expectedEmpty": false,
+      "expectedChapterIds": [
+        "qa-engineer-40666bbf3e8c"
+      ],
+      "acceptableChapterIds": [],
+      "irrelevantChapterIds": [
+        "qa-engineer-3d9be5fe8cb6",
+        "qa-engineer-53f1719d9efa",
+        "qa-engineer-1a65f5cbaafe",
+        "qa-engineer-ae8a1976196a",
+        "qa-engineer-2e6d564492b1",
+        "qa-engineer-93b707484e03"
+      ]
+    },
+    {
+      "id": "Q06",
+      "roleSlug": "qa-engineer",
+      "query": "质量度量为什么不能只看覆盖率",
+      "category": "exact",
+      "expectedChapterTitles": [
+        "质量度量"
+      ],
+      "acceptableChapterTitles": [],
+      "irrelevantChapterTitles": [
+        "测试设计",
+        "接口测试",
+        "缺陷定位",
+        "自动化分层",
+        "性能测试",
+        "异步系统测试"
+      ],
+      "expectedEmpty": false,
+      "expectedChapterIds": [
+        "qa-engineer-93b707484e03"
+      ],
+      "acceptableChapterIds": [],
+      "irrelevantChapterIds": [
+        "qa-engineer-3d9be5fe8cb6",
+        "qa-engineer-53f1719d9efa",
+        "qa-engineer-1a65f5cbaafe",
+        "qa-engineer-40666bbf3e8c",
+        "qa-engineer-ae8a1976196a",
+        "qa-engineer-2e6d564492b1"
+      ]
+    },
+    {
+      "id": "Q07",
+      "roleSlug": "qa-engineer",
+      "query": "偶发缺陷无法复现怎么办",
+      "category": "exact",
+      "expectedChapterTitles": [
+        "缺陷定位"
+      ],
+      "acceptableChapterTitles": [],
+      "irrelevantChapterTitles": [
+        "测试设计",
+        "接口测试",
+        "自动化分层",
+        "性能测试",
+        "异步系统测试",
+        "质量度量"
+      ],
+      "expectedEmpty": false,
+      "expectedChapterIds": [
+        "qa-engineer-1a65f5cbaafe"
+      ],
+      "acceptableChapterIds": [],
+      "irrelevantChapterIds": [
+        "qa-engineer-3d9be5fe8cb6",
+        "qa-engineer-53f1719d9efa",
+        "qa-engineer-40666bbf3e8c",
+        "qa-engineer-ae8a1976196a",
+        "qa-engineer-2e6d564492b1",
+        "qa-engineer-93b707484e03"
+      ]
+    },
+    {
+      "id": "Q08",
+      "roleSlug": "qa-engineer",
+      "query": "接口返回 500 是不是一定是后端 bug",
+      "category": "paraphrase",
+      "expectedChapterTitles": [
+        "接口测试"
+      ],
+      "acceptableChapterTitles": [
+        "缺陷定位"
+      ],
+      "irrelevantChapterTitles": [
+        "测试设计",
+        "自动化分层",
+        "性能测试",
+        "异步系统测试",
+        "质量度量"
+      ],
+      "expectedEmpty": false,
+      "expectedChapterIds": [
+        "qa-engineer-53f1719d9efa"
+      ],
+      "acceptableChapterIds": [
+        "qa-engineer-1a65f5cbaafe"
+      ],
+      "irrelevantChapterIds": [
+        "qa-engineer-3d9be5fe8cb6",
+        "qa-engineer-40666bbf3e8c",
+        "qa-engineer-ae8a1976196a",
+        "qa-engineer-2e6d564492b1",
+        "qa-engineer-93b707484e03"
+      ]
+    },
+    {
+      "id": "Q09",
+      "roleSlug": "qa-engineer",
+      "query": "性能测试为什么不能只看平均响应时间",
+      "category": "paraphrase",
+      "expectedChapterTitles": [
+        "性能测试"
+      ],
+      "acceptableChapterTitles": [],
+      "irrelevantChapterTitles": [
+        "测试设计",
+        "接口测试",
+        "缺陷定位",
+        "自动化分层",
+        "异步系统测试",
+        "质量度量"
+      ],
+      "expectedEmpty": false,
+      "expectedChapterIds": [
+        "qa-engineer-ae8a1976196a"
+      ],
+      "acceptableChapterIds": [],
+      "irrelevantChapterIds": [
+        "qa-engineer-3d9be5fe8cb6",
+        "qa-engineer-53f1719d9efa",
+        "qa-engineer-1a65f5cbaafe",
+        "qa-engineer-40666bbf3e8c",
+        "qa-engineer-2e6d564492b1",
+        "qa-engineer-93b707484e03"
+      ]
+    },
+    {
+      "id": "Q10",
+      "roleSlug": "qa-engineer",
+      "query": "测试用例只写输入错误密码够吗",
+      "category": "paraphrase",
+      "expectedChapterTitles": [
+        "测试设计"
+      ],
+      "acceptableChapterTitles": [],
+      "irrelevantChapterTitles": [
+        "接口测试",
+        "缺陷定位",
+        "自动化分层",
+        "性能测试",
+        "异步系统测试",
+        "质量度量"
+      ],
+      "expectedEmpty": false,
+      "expectedChapterIds": [
+        "qa-engineer-3d9be5fe8cb6"
+      ],
+      "acceptableChapterIds": [],
+      "irrelevantChapterIds": [
+        "qa-engineer-53f1719d9efa",
+        "qa-engineer-1a65f5cbaafe",
+        "qa-engineer-40666bbf3e8c",
+        "qa-engineer-ae8a1976196a",
+        "qa-engineer-2e6d564492b1",
+        "qa-engineer-93b707484e03"
+      ]
+    },
+    {
+      "id": "Q11",
+      "roleSlug": "qa-engineer",
+      "query": "消息重复消费的幂等性怎么侧试",
+      "category": "typo",
+      "expectedChapterTitles": [
+        "异步系统测试"
+      ],
+      "acceptableChapterTitles": [],
+      "irrelevantChapterTitles": [
+        "测试设计",
+        "接口测试",
+        "缺陷定位",
+        "自动化分层",
+        "性能测试",
+        "质量度量"
+      ],
+      "expectedEmpty": false,
+      "expectedChapterIds": [
+        "qa-engineer-2e6d564492b1"
+      ],
+      "acceptableChapterIds": [],
+      "irrelevantChapterIds": [
+        "qa-engineer-3d9be5fe8cb6",
+        "qa-engineer-53f1719d9efa",
+        "qa-engineer-1a65f5cbaafe",
+        "qa-engineer-40666bbf3e8c",
+        "qa-engineer-ae8a1976196a",
+        "qa-engineer-93b707484e03"
+      ]
+    },
+    {
+      "id": "Q12",
+      "roleSlug": "qa-engineer",
+      "query": "偶发缺陷怎么定们",
+      "category": "typo",
+      "expectedChapterTitles": [
+        "缺陷定位"
+      ],
+      "acceptableChapterTitles": [],
+      "irrelevantChapterTitles": [
+        "测试设计",
+        "接口测试",
+        "自动化分层",
+        "性能测试",
+        "异步系统测试",
+        "质量度量"
+      ],
+      "expectedEmpty": false,
+      "expectedChapterIds": [
+        "qa-engineer-1a65f5cbaafe"
+      ],
+      "acceptableChapterIds": [],
+      "irrelevantChapterIds": [
+        "qa-engineer-3d9be5fe8cb6",
+        "qa-engineer-53f1719d9efa",
+        "qa-engineer-40666bbf3e8c",
+        "qa-engineer-ae8a1976196a",
+        "qa-engineer-2e6d564492b1",
+        "qa-engineer-93b707484e03"
+      ]
+    },
+    {
+      "id": "Q13",
+      "roleSlug": "qa-engineer",
+      "query": "怎么学习弹钢琴",
+      "category": "irrelevant",
+      "expectedChapterTitles": [],
+      "acceptableChapterTitles": [],
+      "irrelevantChapterTitles": [
+        "测试设计",
+        "接口测试",
+        "缺陷定位",
+        "自动化分层",
+        "性能测试",
+        "异步系统测试",
+        "质量度量"
+      ],
+      "expectedEmpty": true,
+      "expectedChapterIds": [],
+      "acceptableChapterIds": [],
+      "irrelevantChapterIds": [
+        "qa-engineer-3d9be5fe8cb6",
+        "qa-engineer-53f1719d9efa",
+        "qa-engineer-1a65f5cbaafe",
+        "qa-engineer-40666bbf3e8c",
+        "qa-engineer-ae8a1976196a",
+        "qa-engineer-2e6d564492b1",
+        "qa-engineer-93b707484e03"
+      ]
+    },
+    {
+      "id": "Q14",
+      "roleSlug": "qa-engineer",
+      "query": "Spring 事务为什么失效",
+      "category": "cross-role",
+      "expectedChapterTitles": [],
+      "acceptableChapterTitles": [],
+      "irrelevantChapterTitles": [
+        "测试设计",
+        "接口测试",
+        "缺陷定位",
+        "自动化分层",
+        "性能测试",
+        "异步系统测试",
+        "质量度量"
+      ],
+      "expectedEmpty": true,
+      "expectedChapterIds": [],
+      "acceptableChapterIds": [],
+      "irrelevantChapterIds": [
+        "qa-engineer-3d9be5fe8cb6",
+        "qa-engineer-53f1719d9efa",
+        "qa-engineer-1a65f5cbaafe",
+        "qa-engineer-40666bbf3e8c",
+        "qa-engineer-ae8a1976196a",
+        "qa-engineer-2e6d564492b1",
+        "qa-engineer-93b707484e03"
+      ]
+    },
+    {
+      "id": "Q15",
+      "roleSlug": "qa-engineer",
+      "query": "接口偶发 500 如何用缺陷定位和日志排查",
+      "category": "multi-source",
+      "expectedChapterTitles": [
+        "接口测试",
+        "缺陷定位"
+      ],
+      "acceptableChapterTitles": [],
+      "irrelevantChapterTitles": [
+        "测试设计",
+        "自动化分层",
+        "性能测试",
+        "异步系统测试",
+        "质量度量"
+      ],
+      "expectedEmpty": false,
+      "expectedChapterIds": [
+        "qa-engineer-53f1719d9efa",
+        "qa-engineer-1a65f5cbaafe"
+      ],
+      "acceptableChapterIds": [],
+      "irrelevantChapterIds": [
+        "qa-engineer-3d9be5fe8cb6",
+        "qa-engineer-40666bbf3e8c",
+        "qa-engineer-ae8a1976196a",
+        "qa-engineer-2e6d564492b1",
+        "qa-engineer-93b707484e03"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "frozenAt": "2026-12-21",
+  "goldSet": "tests/rag-eval/gold-set.json",
+  "knowledgeBaseCommit": "df6da00",
+  "queryCount": 60,
+  "answerableQueries": 52,
+  "negativeQueries": 8,
+  "byCategory": {
+    "cross-role": 4,
+    "exact": 25,
+    "irrelevant": 4,
+    "multi-source": 7,
+    "paraphrase": 12,
+    "typo": 8
+  },
+  "strict": {
+    "hitAt1": 0.9807692307692307,
+    "hitAt3": 1,
+    "mrr": 0.9903846153846154
+  },
+  "relaxed": {
+    "hitAt1": 0.9807692307692307,
+    "hitAt3": 1,
+    "mrr": 0.9903846153846154
+  },
+  "multiSource": {
+    "queries": 7,
+    "allExpectedAt3": 0.8571428571428571
+  },
+  "irrelevantInjectionRate": 0.49586776859504134,
+  "crossRoleLeakageRate": 0,
+  "noAnswerFalsePositiveRate": 0.375,
+  "negativeFalsePositiveIds": ["J13", "P13", "Q14"],
+  "missedAt1Ids": ["W11"],
+  "multiSourceMissingAt3Ids": ["W15"],
+  "latencyMs": {
+    "median": 0.1320999999999799,
+    "p95": 0.390199999999993,
+    "max": 6.49430000000001
+  },
+  "metricsNote": "Static aggregate; collected on one Windows machine, same process, in-memory SQLite, post-seed. Latency is a local micro-benchmark, not an end-to-end request SLA.",
+  "thresholdStatus": "Baseline recorded; target thresholds are proposed in docs/rag-retrieval-evaluation.md but not yet agreed with C/B."
+}

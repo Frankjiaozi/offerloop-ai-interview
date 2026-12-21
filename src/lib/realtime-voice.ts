@@ -1,9 +1,11 @@
 import {
   RealtimeVoicePlaybackEventSchema,
+  RealtimeVoicePauseMessageSchema,
   RealtimeVoiceSessionSchema,
   RealtimeVoiceSpeakMessageSchema,
   RealtimeVoiceUserTurnMessageSchema,
   type RealtimeVoicePlaybackEvent,
+  type RealtimeVoicePauseMessage,
   type RealtimeVoiceSession,
   type RealtimeVoiceSpeakMessage,
   type RealtimeVoiceUserTurnMessage,
@@ -11,6 +13,8 @@ import {
 
 export const VOICE_USER_TURN_MESSAGE = "offerloop.user-turn";
 export const VOICE_SPEAK_MESSAGE = "offerloop.speak";
+export const VOICE_PAUSE_TURN_MESSAGE = "offerloop.pause-turn";
+export const VOICE_PAUSE_INTERVIEW_MESSAGE = "offerloop.pause-interview";
 export const VOICE_SESSION_STORAGE_PREFIX = "offerloop:voice-session:";
 
 export interface RealtimeVoiceSpeakInput {
@@ -27,6 +31,24 @@ export function buildVoiceSpeakMessage(
     data: input,
   });
   return parsed.success ? parsed.data : null;
+}
+
+export function buildVoicePauseTurnMessage(
+  paused: boolean,
+): RealtimeVoicePauseMessage {
+  return RealtimeVoicePauseMessageSchema.parse({
+    type: VOICE_PAUSE_TURN_MESSAGE,
+    data: { paused },
+  });
+}
+
+export function buildVoicePauseInterviewMessage(
+  paused: boolean,
+): RealtimeVoicePauseMessage {
+  return RealtimeVoicePauseMessageSchema.parse({
+    type: VOICE_PAUSE_INTERVIEW_MESSAGE,
+    data: { paused },
+  });
 }
 
 export function voiceSessionStorageKey(interviewId: string) {

@@ -95,7 +95,7 @@ export const interviewPaths = {
           },
         },
         "404": errorResponse("会话不存在"),
-        "409": errorResponse("会话忙、超时或已结束"),
+        "409": errorResponse("会话忙、面试暂停、超时或已结束"),
         "422": errorResponse("回答参数错误"),
       },
     },
@@ -115,6 +115,37 @@ export const interviewPaths = {
         },
         "404": errorResponse("会话不存在"),
         "409": errorResponse("没有回答或会话正在处理"),
+      },
+    },
+  },
+  "/api/interviews/{id}/pause": {
+    post: {
+      summary: "暂停或继续面试并冻结有效作答时间",
+      parameters: [idParameter],
+      requestBody: {
+        required: true,
+        content: {
+          "application/json": {
+            schema: {
+              $ref: "#/components/schemas/SetInterviewPausedRequest",
+            },
+          },
+        },
+      },
+      responses: {
+        "200": {
+          description: "更新后的面试会话",
+          content: {
+            "application/json": {
+              schema: { $ref: "#/components/schemas/InterviewSession" },
+            },
+          },
+        },
+        "404": errorResponse("会话不存在"),
+        "409": errorResponse(
+          "面试已结束（SESSION_FINISHED）或正在处理回答/报告（SESSION_BUSY）",
+        ),
+        "422": errorResponse("暂停参数错误"),
       },
     },
   },

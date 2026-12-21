@@ -33,6 +33,16 @@
 
 返回四个岗位：Java 后端、Web 前端、Python 算法、测试工程师。每个岗位包含能力项、面试关注点和建议时长。
 
+## Dashboard
+
+`GET /api/dashboard`
+
+返回聚合统计、最近面试、分数趋势、五维平均分、推荐岗位和可选维度趋势：
+
+- `dimensionTrend`：可选，旧服务可以省略；新服务返回最近最多 8 场已完成面试的五维分数。
+- 每场包含 `sessionId`、`completedAt` 和 `dimensions`。
+- `dimensions` 必须恰好 5 项，`key` 覆盖 `technical`、`depth`、`logic`、`communication`、`roleFit` 且不能重复，`score` 为 0～100。
+
 ## RAG 检索
 
 `POST /api/knowledge/search`
@@ -147,6 +157,35 @@
 `GET /api/interviews/{id}`
 
 返回会话、当前问题和按 `sequenceNo` 排序的完整消息流。
+
+契约冻结的会话可选字段：
+
+- `pausedAt`：当前仍在进行中的暂停起点；未暂停时为 `null`。面试进入 `completed` 或 `abandoned` 后必须为 `null`；为支持契约先于实现发布，旧服务可以省略该字段。
+- `pausedDurationMs`：已经完成的暂停累计毫秒数，**不包含当前正在进行的暂停**。恢复时由服务端一次性加上 `now - pausedAt`；新服务在无历史暂停时返回 `0`，旧服务可以省略。
+
+暂停期间 `elapsedSeconds` 与 `deadlineAt` 以 `pausedAt` 为有效时间点冻结；恢复时把本次暂停时长计入 `pausedDurationMs` 后，从当前剩余时间继续。
+
+## 暂停或继续面试
+
+`POST /api/interviews/{id}/pause`
+
+```json
+{
+  "paused": true
+}
+```
+
+请求是幂等的，响应为更新后的 `InterviewSession`。最终报告的 `elapsedSeconds` 只累计有效作答时间，不包含暂停时长。
+
+错误契约如下：
+
+| 错误码 | HTTP | 触发条件 |
+| --- | --- | --- |
+| `SESSION_FINISHED` | 409 | `POST /api/interviews/{id}/pause` 时面试已是 `completed` 或 `abandoned` |
+| `SESSION_BUSY` | 409 | `POST /api/interviews/{id}/pause` 时回答处理锁或报告生成锁尚未释放 |
+| `SESSION_PAUSED` | 409 | 面试处于暂停状态时调用 `POST /api/interviews/{id}/answers` |
+
+暂停接口自身不返回 `SESSION_PAUSED`；它负责暂停/恢复。回答接口在暂停期间不接受新回答，必须先恢复面试。`POST /api/interviews/{id}/pause` 的 409 OpenAPI 描述同时列出 `SESSION_FINISHED` 与 `SESSION_BUSY`，回答接口的 409 描述包含 `SESSION_PAUSED`。
 
 ## 提交回答
 
@@ -391,6 +430,30 @@ V1 采用“一条面试官消息一条 `speak`”的规则，不支持客户端
 
 页面收到新的 `user-turn` 后，不再为旧回合提交新的播报；新回合开始、用户开口或会话结束时，网关立即取消旧播报并按以下状态事件报告结果。
 
+### 暂停消息
+
+页面通过 RTVI client message 发送暂停命令：
+
+```json
+{
+  "type": "offerloop.pause-turn",
+  "data": {
+    "paused": true
+  }
+}
+```
+
+`offerloop.pause-turn` 只冻结当前回答停说后的自动提交窗口；恢复时必须重新等待完整窗口，用户再次开口也会取消冻结。它不调用 REST API，也不改变服务端面试状态或计时。浏览器手动关闭麦克风轨道时使用该消息，避免静音后继续提交旧草稿。
+
+`offerloop.pause-interview` 使用相同 `data.paused` 结构，请求语音网关冻结回合窗口、关闭实时播报并冻结网关侧语音计时；恢复后从被暂停的当前语句开头重播。它同样只是语音运行时控制消息。
+
+整场面试暂停有两个协作面，但只有一个持久化真源：
+
+1. `POST /api/interviews/{id}/pause` 是面试状态、有效作答时间和回答校验的唯一真源。
+2. 页面发起整场暂停时，必须调用该 REST API，并在实时语音已连接时发送 `offerloop.pause-interview`，让麦克风与面试官播报立即停下来。前端允许先发 RTVI 消息以降低音频延迟，但若 API 失败必须反向发送 RTVI 恢复本地播报/采集，不能把页面停在“已暂停”。
+3. 恢复时以 API 成功返回 `pausedAt=null` 为准，再向已连接网关发送 `offerloop.pause-interview { paused: false }`；页面刷新、断线重连或没有实时语音连接时只需恢复 API 状态，并在后续连接建立时按会话当前的 `pausedAt` 同步网关。
+4. **仅发送任一 RTVI 暂停消息不会改变会话的 `pausedAt`、`elapsedSeconds`、`deadlineAt`，也不会让回答接口解除或进入 `SESSION_PAUSED`。** 因此不能只发 RTVI 消息来暂停整场面试。
+
 ### 播报状态事件
 
 网关通过 RTVI server message 发送 `offerloop.playback`，用于关联播放结果和 E2E 断言：
@@ -410,8 +473,8 @@ V1 采用“一条面试官消息一条 `speak`”的规则，不支持客户端
 
 1. `started` 表示网关已开始向输出媒体队列提交该 `utteranceId` 的音频，不携带 `reason`；每个成功开始的可播放尝试只能进入 `completed` 或 `interrupted` 之一。
 2. `completed` 表示该消息的全部音频已从网关合成并提交到输出队列，网关不会再为该 `utteranceId` 合成或提交新音频，不携带 `reason`。
-3. `interrupted` 仅可在以下原因出现：`user-speech`、`new-turn`、`session-released`、`session-expired`、`connection-lost`。网关必须先停止该 `utteranceId` 的 TTS、取消媒体队列中的后续帧，再发送 `interrupted`；发送后不得再向浏览器输出该 `utteranceId` 的音频帧。
-4. 尚未开始播放就被拒绝的消息只发送 `discarded`，原因仅允许 `stale-turn`、`session-released`、`session-expired`，且此前不得出现该尝试的 `started`。
+3. `interrupted` 仅可在以下原因出现：`user-speech`、`new-turn`、`session-released`、`session-expired`、`connection-lost`、`session-paused`。网关必须先停止该 `utteranceId` 的 TTS、取消媒体队列中的后续帧，再发送 `interrupted`；发送后不得再向浏览器输出该 `utteranceId` 的音频帧。
+4. 尚未开始播放就被拒绝的消息只发送 `discarded`，原因仅允许 `stale-turn`、`session-released`、`session-expired`、`session-paused`，且此前不得出现该尝试的 `started`。
 5. `started`/`completed` 不得携带 `reason`；`interrupted`/`discarded` 必须携带 `reason`。状态与原因的合法组合由判别联合 Schema 强制。
 6. 页面收到新回合后不再为旧回合发送播报；旧请求失败或网络迟到时也不能覆盖新回合。浏览器收到 `interrupted` 后必须把它作为终态，立即中止并清空该 `utteranceId` 的本地播放队列，不得恢复残留缓冲。
 7. 在会话仍连接时，`session-released` 和 `session-expired` 终态必须先发送，再关闭 WebRTC。由 `connection-lost` 导致的中断无法在原连接上送达，网关记录待发终态，并在同一会话重连后、接受任何新 `speak` 之前重新发送。

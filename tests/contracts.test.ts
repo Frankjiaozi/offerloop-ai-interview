@@ -1,13 +1,17 @@
 import { describe, expect, it } from "vitest";
 import {
   CreateInterviewRequestSchema,
+  InterviewSessionSchema,
+  SetInterviewPausedRequestSchema,
   SubmitAnswerRequestSchema,
 } from "@/contracts/interview";
+import { DashboardSchema } from "@/contracts/dashboard";
 import { InterviewReportSchema } from "@/contracts/report";
 import {
   RealtimeVoiceIcePatchRequestSchema,
   RealtimeVoiceOfferRequestSchema,
   RealtimeVoiceOfferResponseSchema,
+  RealtimeVoicePauseMessageSchema,
   RealtimeVoicePlaybackEventSchema,
   RealtimeVoiceSessionRequestSchema,
   RealtimeVoiceSessionSchema,
@@ -129,6 +133,99 @@ describe("API 契约", () => {
       focusAreas: [],
       materials: [],
     });
+  });
+
+  it("暂停契约允许旧服务省略计时字段，并保留兼容的新字段校验", () => {
+    expect(SetInterviewPausedRequestSchema.parse({ paused: true })).toEqual({
+      paused: true,
+    });
+    expect(() => SetInterviewPausedRequestSchema.parse({})).toThrow();
+
+    const pausedAt = InterviewSessionSchema.shape.pausedAt;
+    const pausedDurationMs = InterviewSessionSchema.shape.pausedDurationMs;
+    expect(pausedAt.parse(undefined)).toBeUndefined();
+    expect(pausedAt.parse(null)).toBeNull();
+    expect(pausedAt.parse("2026-12-21T10:00:00.000Z")).toBe(
+      "2026-12-21T10:00:00.000Z",
+    );
+    expect(pausedDurationMs.parse(undefined)).toBeUndefined();
+    expect(pausedDurationMs.parse(0)).toBe(0);
+    expect(() => pausedDurationMs.parse(-1)).toThrow();
+
+    const completed = { pausedAt: "2026-12-21T10:00:00.000Z" };
+    expect(() =>
+      InterviewSessionSchema.parse({
+        id: "session-1",
+        roleId: "role-java-backend",
+        roleName: "Java 后端工程师",
+        roleSlug: "java-backend",
+        title: "Java 后端专项练习",
+        mode: "practice",
+        status: "completed",
+        difficulty: "mid",
+        interviewerTone: "neutral",
+        questionCount: 3,
+        currentQuestionIndex: 3,
+        durationMinutes: 20,
+        elapsedSeconds: 60,
+        overallScore: 80,
+        startedAt: "2026-12-21T10:00:00.000Z",
+        completedAt: "2026-12-21T10:01:00.000Z",
+        pausedDurationMs: 0,
+        currentQuestion: null,
+        deadlineAt: "2026-12-21T10:20:00.000Z",
+        ...completed,
+      }),
+    ).toThrow("已结束或已放弃的面试不得保留暂停起点");
+  });
+
+  it("Dashboard 维度趋势保持可选，并约束最多八场、五个唯一且完整的维度", () => {
+    const schema = DashboardSchema.shape.dimensionTrend;
+    expect(schema.parse(undefined)).toBeUndefined();
+    const dimensions = [
+      { key: "technical" as const, score: 80 },
+      { key: "depth" as const, score: 81 },
+      { key: "logic" as const, score: 82 },
+      { key: "communication" as const, score: 83 },
+      { key: "roleFit" as const, score: 84 },
+    ];
+    const trend = {
+      sessionId: "session-1",
+      completedAt: "2026-12-21T10:00:00.000Z",
+      dimensions,
+    };
+    expect(
+      schema.parse([trend]),
+    ).toHaveLength(1);
+    expect(() =>
+      schema.parse([
+        {
+          sessionId: "session-1",
+          completedAt: "2026-12-21T10:00:00.000Z",
+          dimensions: [
+            ...dimensions.slice(0, 4),
+            { key: "technical" as const, score: 80 },
+          ],
+        },
+      ]),
+    ).toThrow("维度趋势不能包含重复维度");
+    expect(() =>
+      schema.parse([
+        {
+          sessionId: "session-1",
+          completedAt: "2026-12-21T10:00:00.000Z",
+          dimensions: dimensions.slice(0, 4),
+        },
+      ]),
+    ).toThrow();
+    expect(() =>
+      schema.parse(
+        Array.from({ length: 9 }, (_, index) => ({
+          ...trend,
+          sessionId: `session-${index}`,
+        })),
+      ),
+    ).toThrow();
   });
 
   it("创建面试请求不传 materials 时默认空数组", () => {
@@ -432,6 +529,33 @@ describe("API 契约", () => {
           utteranceId: "",
           text: "   ",
         },
+      }),
+    ).toThrow();
+  });
+
+  it("实时语音暂停消息只接受回合暂停和整场暂停两种判别联合", () => {
+    expect(
+      RealtimeVoicePauseMessageSchema.parse({
+        type: "offerloop.pause-turn",
+        data: { paused: true },
+      }),
+    ).toEqual({
+      type: "offerloop.pause-turn",
+      data: { paused: true },
+    });
+    expect(
+      RealtimeVoicePauseMessageSchema.parse({
+        type: "offerloop.pause-interview",
+        data: { paused: false },
+      }),
+    ).toEqual({
+      type: "offerloop.pause-interview",
+      data: { paused: false },
+    });
+    expect(() =>
+      RealtimeVoicePauseMessageSchema.parse({
+        type: "offerloop.pause-turn",
+        data: { paused: "yes" },
       }),
     ).toThrow();
   });

@@ -14,6 +14,7 @@ describe("OpenAPI 文档", () => {
       "/api/interviews/{id}",
       "/api/interviews/{id}/answers",
       "/api/interviews/{id}/finish",
+      "/api/interviews/{id}/pause",
       "/api/interviews/{id}/report",
       "/api/knowledge/search",
       "/api/settings",
@@ -26,6 +27,7 @@ describe("OpenAPI 文档", () => {
       "/api/speech/transcribe",
     ]);
     expect(document.components.schemas.InterviewSession).toBeDefined();
+    expect(document.components.schemas.SetInterviewPausedRequest).toBeDefined();
     expect(document.components.schemas.KnowledgeSnippet).toBeDefined();
     expect(document.components.schemas.InterviewReport).toBeDefined();
     expect(document.components.schemas.MaterialImportRequest).toMatchObject({
@@ -65,6 +67,9 @@ describe("OpenAPI 文档", () => {
     expect(
       document.components.schemas.RealtimeVoicePlaybackEvent,
     ).toBeDefined();
+    expect(
+      document.components.schemas.RealtimeVoicePauseMessage,
+    ).toBeDefined();
     const playbackSchema = document.components.schemas
       .RealtimeVoicePlaybackEvent as unknown as {
       oneOf: Array<{
@@ -89,11 +94,13 @@ describe("OpenAPI 文档", () => {
       "session-released",
       "session-expired",
       "connection-lost",
+      "session-paused",
     ]);
     expect(playbackBranches.discarded.properties.reason?.enum).toEqual([
       "stale-turn",
       "session-released",
       "session-expired",
+      "session-paused",
     ]);
     expect(
       document.paths["/api/speech/transcribe"].post.deprecated,

@@ -3,6 +3,7 @@ import { DashboardSchema } from "@/contracts/dashboard";
 import {
   CreateInterviewRequestSchema,
   InterviewSessionSchema,
+  SetInterviewPausedRequestSchema,
   SubmitAnswerRequestSchema,
   SubmitAnswerResponseSchema,
 } from "@/contracts/interview";
@@ -26,6 +27,7 @@ import {
   RealtimeVoiceOfferRequestSchema,
   RealtimeVoiceOfferResponseSchema,
   RealtimeVoicePlaybackEventSchema,
+  RealtimeVoicePauseMessageSchema,
   RealtimeVoiceSessionRequestSchema,
   RealtimeVoiceSessionSchema,
   RealtimeVoiceSpeakMessageSchema,
@@ -72,6 +74,10 @@ export function buildOpenApiDocument() {
           "input",
         ),
         SubmitAnswerRequest: toSchema(SubmitAnswerRequestSchema, "input"),
+        SetInterviewPausedRequest: toSchema(
+          SetInterviewPausedRequestSchema,
+          "input",
+        ),
         SubmitAnswerResponse: toSchema(
           SubmitAnswerResponseSchema,
           "output",
@@ -113,6 +119,10 @@ export function buildOpenApiDocument() {
         RealtimeVoicePlaybackEvent: toSchema(
           RealtimeVoicePlaybackEventSchema,
           "output",
+        ),
+        RealtimeVoicePauseMessage: toSchema(
+          RealtimeVoicePauseMessageSchema,
+          "input",
         ),
         RealtimeVoiceOfferRequest: toSchema(
           RealtimeVoiceOfferRequestSchema,

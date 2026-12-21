@@ -221,6 +221,24 @@ export type RealtimeVoiceSpeakMessage = z.infer<
   typeof RealtimeVoiceSpeakMessageSchema
 >;
 
+export const RealtimeVoicePauseMessageSchema = z.discriminatedUnion("type", [
+  z
+    .object({
+      type: z.literal("offerloop.pause-turn"),
+      data: z.object({ paused: z.boolean() }).strict(),
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("offerloop.pause-interview"),
+      data: z.object({ paused: z.boolean() }).strict(),
+    })
+    .strict(),
+]);
+export type RealtimeVoicePauseMessage = z.infer<
+  typeof RealtimeVoicePauseMessageSchema
+>;
+
 export const RealtimeVoicePlaybackStateSchema = z.enum([
   "started",
   "completed",
@@ -238,6 +256,7 @@ export const RealtimeVoicePlaybackReasonSchema = z.enum([
   "session-expired",
   "stale-turn",
   "connection-lost",
+  "session-paused",
 ]);
 export type RealtimeVoicePlaybackReason = z.infer<
   typeof RealtimeVoicePlaybackReasonSchema
@@ -267,6 +286,7 @@ export const RealtimeVoicePlaybackEventSchema = z.discriminatedUnion(
         "session-released",
         "session-expired",
         "connection-lost",
+        "session-paused",
       ]),
     }).strict(),
     RealtimeVoicePlaybackBaseSchema.extend({
@@ -275,6 +295,7 @@ export const RealtimeVoicePlaybackEventSchema = z.discriminatedUnion(
         "stale-turn",
         "session-released",
         "session-expired",
+        "session-paused",
       ]),
     }).strict(),
   ],

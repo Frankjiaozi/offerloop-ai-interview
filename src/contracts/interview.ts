@@ -41,15 +41,26 @@ export const InterviewSessionSchema = z.object({
   startedAt: IsoDateTimeSchema,
   completedAt: IsoDateTimeSchema.nullable(),
   /**
-   * 暂停起点。暂停状态为进行中的面试时非空；未暂停或尚未部署暂停能力的
-   * 旧服务省略此字段。字段保持可选，允许契约先于实现灰度发布。
+   * 当前进行中暂停的起点。未暂停、已结束/放弃或尚未部署暂停能力的旧服务
+   * 允许省略；已结束/放弃的会话如返回该字段，只能为 null。
    */
   pausedAt: IsoDateTimeSchema.nullable().optional(),
-  /** 已累计的暂停毫秒数；旧服务可省略，新服务在无历史暂停时返回 0。 */
+  /**
+   * 已完成暂停的累计毫秒数，不包含当前仍在进行中的暂停。恢复时由服务端
+   * 一次性加上 now - pausedAt；旧服务可省略，新服务无历史暂停时返回 0。
+   */
   pausedDurationMs: z.number().int().min(0).optional(),
   currentQuestion: QuestionSchema.nullable(),
   messages: z.array(InterviewMessageSchema).optional(),
   deadlineAt: IsoDateTimeSchema,
+}).superRefine((session, context) => {
+  if (session.status !== "in_progress" && session.pausedAt != null) {
+    context.addIssue({
+      code: "custom",
+      path: ["pausedAt"],
+      message: "已结束或已放弃的面试不得保留暂停起点",
+    });
+  }
 });
 export type InterviewSession = z.infer<typeof InterviewSessionSchema>;
 

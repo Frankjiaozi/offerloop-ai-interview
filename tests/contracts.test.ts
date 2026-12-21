@@ -151,24 +151,64 @@ describe("API 契约", () => {
     expect(pausedDurationMs.parse(undefined)).toBeUndefined();
     expect(pausedDurationMs.parse(0)).toBe(0);
     expect(() => pausedDurationMs.parse(-1)).toThrow();
+
+    const completed = { pausedAt: "2026-12-21T10:00:00.000Z" };
+    expect(() =>
+      InterviewSessionSchema.parse({
+        id: "session-1",
+        roleId: "role-java-backend",
+        roleName: "Java 后端工程师",
+        roleSlug: "java-backend",
+        title: "Java 后端专项练习",
+        mode: "practice",
+        status: "completed",
+        difficulty: "mid",
+        interviewerTone: "neutral",
+        questionCount: 3,
+        currentQuestionIndex: 3,
+        durationMinutes: 20,
+        elapsedSeconds: 60,
+        overallScore: 80,
+        startedAt: "2026-12-21T10:00:00.000Z",
+        completedAt: "2026-12-21T10:01:00.000Z",
+        pausedDurationMs: 0,
+        currentQuestion: null,
+        deadlineAt: "2026-12-21T10:20:00.000Z",
+        ...completed,
+      }),
+    ).toThrow("已结束或已放弃的面试不得保留暂停起点");
   });
 
-  it("Dashboard 维度趋势保持可选并约束每场必须包含五个维度", () => {
+  it("Dashboard 维度趋势保持可选，并约束最多八场、五个唯一且完整的维度", () => {
     const schema = DashboardSchema.shape.dimensionTrend;
     expect(schema.parse(undefined)).toBeUndefined();
-    const dimensions = Array.from({ length: 5 }, () => ({
-      key: "technical" as const,
-      score: 80,
-    }));
+    const dimensions = [
+      { key: "technical" as const, score: 80 },
+      { key: "depth" as const, score: 81 },
+      { key: "logic" as const, score: 82 },
+      { key: "communication" as const, score: 83 },
+      { key: "roleFit" as const, score: 84 },
+    ];
+    const trend = {
+      sessionId: "session-1",
+      completedAt: "2026-12-21T10:00:00.000Z",
+      dimensions,
+    };
     expect(
+      schema.parse([trend]),
+    ).toHaveLength(1);
+    expect(() =>
       schema.parse([
         {
           sessionId: "session-1",
           completedAt: "2026-12-21T10:00:00.000Z",
-          dimensions,
+          dimensions: [
+            ...dimensions.slice(0, 4),
+            { key: "technical" as const, score: 80 },
+          ],
         },
       ]),
-    ).toHaveLength(1);
+    ).toThrow("维度趋势不能包含重复维度");
     expect(() =>
       schema.parse([
         {
@@ -177,6 +217,14 @@ describe("API 契约", () => {
           dimensions: dimensions.slice(0, 4),
         },
       ]),
+    ).toThrow();
+    expect(() =>
+      schema.parse(
+        Array.from({ length: 9 }, (_, index) => ({
+          ...trend,
+          sessionId: `session-${index}`,
+        })),
+      ),
     ).toThrow();
   });
 

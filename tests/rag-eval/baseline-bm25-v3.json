@@ -1,0 +1,51 @@
+{
+  "version": 3,
+  "phase": "pre-threshold-bm25",
+  "generatedAt": "2026-12-22",
+  "goldSet": "tests/rag-eval/gold-set.json",
+  "retrieval": "pure-js-bm25",
+  "implementationPr": 53,
+  "comparisonBaseline": "tests/rag-eval/baseline-phase2-revised.json",
+  "knowledgeBaseCommit": "df6da00",
+  "queryCount": 80,
+  "answerableQueries": 64,
+  "negativeQueries": 16,
+  "byCategory": {
+    "cross-role": 8,
+    "exact": 25,
+    "irrelevant": 8,
+    "multi-source": 7,
+    "paraphrase": 12,
+    "production-all-answers": 4,
+    "production-answer": 4,
+    "production-reference": 4,
+    "typo": 8
+  },
+  "strict": {
+    "hitAt1": 0.953125,
+    "hitAt3": 1,
+    "mrr": 0.9739583333333334
+  },
+  "relaxed": {
+    "hitAt1": 1,
+    "hitAt3": 1,
+    "mrr": 1
+  },
+  "multiSource": {
+    "queries": 7,
+    "allExpectedAt3": 0.8571428571428571
+  },
+  "irrelevantInjectionRate": 0.17894736842105263,
+  "crossRoleLeakageRate": 0,
+  "noAnswerFalsePositiveRate": 0,
+  "negativeFalsePositiveIds": [],
+  "missedAt1Ids": ["P18", "W18", "Q18"],
+  "multiSourceMissingAt3Ids": ["W15"],
+  "latencyMs": {
+    "median": 0.14910000000003265,
+    "p95": 0.37069999999999936,
+    "max": 7.635700000000043
+  },
+  "metricsNote": "Same-process in-memory SQLite after seed, measured on main at 1a5676d (PR #53). Latency is a local micro-benchmark, not an end-to-end SLA.",
+  "thresholdStatus": "Pre-threshold only. BM25 v3 metrics are recorded after #53 merge; thresholds remain unfrozen until #36 expansion and a C/B decision."
+}

@@ -75,4 +75,55 @@ describe("岗位知识库 RAG", () => {
       .get() as { count: number };
     expect(count.count).toBe(headingCount);
   });
+
+  it("只包含停用疑问词的查询不作为相关性证据，返回空结果", () => {
+    const db = createDatabase(":memory:");
+    databases.push(db);
+    seedDatabase(db);
+    const role = findRoleBySlug(db, "java-backend");
+
+    expect(retrieveKnowledge(db, role!.id, "为什么 怎么 如何", 3)).toEqual(
+      [],
+    );
+  });
+
+  it("跨岗位问题不会被本岗位章节误命中", () => {
+    const db = createDatabase(":memory:");
+    databases.push(db);
+    seedDatabase(db);
+    const role = findRoleBySlug(db, "java-backend");
+
+    expect(
+      retrieveKnowledge(
+        db,
+        role!.id,
+        "React 组件列表卡顿怎么优化",
+        3,
+      ),
+    ).toEqual([]);
+  });
+
+  it("常见错别字与同义表达能命中对应章节", () => {
+    const db = createDatabase(":memory:");
+    databases.push(db);
+    seedDatabase(db);
+    const webRole = findRoleBySlug(db, "web-frontend");
+
+    expect(
+      retrieveKnowledge(
+        db,
+        webRole!.id,
+        "React 列表卡屯怎么处理",
+        3,
+      )[0]?.title,
+    ).toBe("性能优化");
+    expect(
+      retrieveKnowledge(
+        db,
+        webRole!.id,
+        "连续 setState 为什么拿到同一个旧值",
+        3,
+      )[0]?.title,
+    ).toBe("React 状态更新");
+  });
 });

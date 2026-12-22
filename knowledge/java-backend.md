@@ -83,3 +83,89 @@ InnoDB 使用 B+ 树组织索引。联合索引遵循最左前缀原则，范围
 **例子与追问**：例如双方对是否先缓存存在分歧，可先对齐 P99 与成本目标，用生产流量回放验证缓存命中率和一致性风险，再决定是否上线并保留回滚开关。常见追问：如果最后证明你的方案有问题怎么办？如果对方始终不同意呢？如何记录决策并保证后续复盘？
 
 来源：《关键对话：如何高效能沟通》（Kerry Patterson 等）；C 侧整理；负责人：processguo。
+
+## 并发编程与线程池
+**核心原理**：线程安全的基础是原子性、可见性和有序性。`volatile` 保证可见性和部分顺序约束，但不保证复合操作的原子性；`synchronized` 与 `ReentrantLock` 提供互斥和内存可见性；CAS 与原子类适合无锁计数和状态切换。ThreadPoolExecutor 的行为由核心线程数、最大线程数、空闲回收时间、工作队列、线程工厂和拒绝策略共同决定：任务先交给核心线程，再入队，队列满后扩容到最大线程数，仍无法接收时触发拒绝策略。线程数要结合 CPU 核数、任务等待时间、内存和可接受排队延迟估算。
+
+**适用场景**：接口并行调用、异步任务、批量处理、定时任务和高并发服务。线程数不是越大越好；应监控活跃线程、队列长度、拒绝数、执行耗时和线程池饱和度，并区分 CPU 密集型与 I/O 密集型任务。
+
+**常见误区**：使用无界队列导致任务无限堆积和内存溢出；只调大最大线程数而忽略队列与拒绝策略；在锁内做远程调用或长耗时 I/O；不同业务共享线程池被慢依赖拖垮；忽略 ThreadLocal 的清理和上下文传递。**方案取舍**：有界队列加明确拒绝策略形成背压，通常比无限扩容更可控；不同下游使用隔离线程池能防止级联阻塞，但资源占用和调优成本更高；异步化提升吞吐，也增加一致性、追踪和排障难度。
+
+**例子与追问**：下游变慢导致接口 P99 升高时，先看线程池队列、拒绝情况和线程堆栈，再检查超时、重试、锁与下游耗时，不能只增加线程池大小。常见追问：核心线程数与最大线程数的区别？队列满了会发生什么？如何避免线程池打满和死锁？ThreadLocal 为什么会泄漏？
+
+来源：[Java SE 21 API: ThreadPoolExecutor](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/concurrent/ThreadPoolExecutor.html)；《Java Concurrency in Practice》；负责人：processguo。
+
+## Java 集合与并发容器
+**核心原理**：HashMap 基于数组、链表和红黑树组织数据，依赖键的 hashCode/equals；TreeMap 提供有序访问；LinkedHashMap 保留插入或访问顺序；ArrayList 与 LinkedList 的差异主要在随机访问、插入位置和内存局部性。普通集合不是线程安全的；`Collections.synchronizedXxx`、`ConcurrentHashMap`、`CopyOnWriteArrayList` 和 `BlockingQueue` 提供不同形式的并发支持。ConcurrentHashMap 通过 CAS 和桶级同步提高并发，迭代器是弱一致的；CopyOnWriteArrayList 通过写入时复制换取读多写少场景的读性能。
+
+**适用场景**：本地缓存、并发统计、事件订阅列表、生产者-消费者队列和线程间协调。选型要看读写比例、是否允许弱一致读、元素规模、迭代频率以及是否需要阻塞或有序语义。
+
+**常见误区**：多线程共享 HashMap 却只做“看起来安全”的读取；containsKey 后再 get/put 形成竞态；迭代时忽略并发修改；用同步集合包装后仍以为复合操作原子；把 CopyOnWriteArrayList 用在频繁写场景导致反复复制；误以为 ConcurrentHashMap 的迭代结果一定是某一时刻的完整快照。
+
+**方案取舍**：ConcurrentHashMap 读性能好，但单个方法内的复合逻辑仍要用 `computeIfAbsent`、`compute` 或显式同步保证原子性；CopyOnWriteArrayList 读多写少但写入成本高；阻塞队列能解耦生产与消费，但容量和拒绝策略必须明确。例子：本地缓存可使用有容量上限和过期策略的 ConcurrentHashMap；任务分发可使用有界 BlockingQueue。常见追问：ConcurrentHashMap 为什么不允许 null？fail-fast 与 fail-safe 的区别？如何避免 check-then-act 竞态？
+
+来源：[Java SE 21 API: ConcurrentHashMap](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/concurrent/ConcurrentHashMap.html)；[Java SE 21 API: Collections](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/Collections.html)；负责人：processguo。
+
+## 分布式一致性与补偿
+**核心原理**：跨服务、跨数据库的本地事务无法直接组成一个全局 ACID 事务。常见方案有 2PC/XA、TCC、Saga、本地消息表（Outbox）和基于事件流的最终一致性。Saga 把业务拆成多个本地事务，每一步有对应的补偿动作，失败时按相反顺序补偿或进入人工/定时对账；TCC 通过 Try/Confirm/Cancel 三个阶段预留资源；Outbox 把业务写入与消息发送放在同一本地事务中，再由中继可靠投递。无论哪种方案都需要幂等、超时和重试边界，以及可核对最终状态的对账任务。
+
+**适用场景**：订单、支付、库存、优惠券、积分等跨服务写操作；对强一致要求不高的业务流程可用最终一致性，资金类关键操作要更谨慎地选择强一致或对账补偿。
+
+**常见误区**：以为分布式锁能代替跨库事务；把补偿理解成数据库回滚（业务副作用往往只能用反向业务动作抵消）；重试没有幂等键；忽略“请求成功但响应丢失”和“执行结果未知”；补偿失败没有重试、告警和人工兜底。
+
+**方案取舍**：2PC 强一致但协调者阻塞、扩展性差；Saga/TCC 可用性和扩展性更好，但业务侵入、状态机和补偿逻辑更复杂。优先选择简单、可回滚、可对账的方案，并用可验证的最终状态验收；对不可自动补偿的步骤提前约定人工介入流程。例子：下单先写本地订单和 Outbox，支付成功后通过消息扣减库存，失败则退款或恢复库存，并有定时对账。常见追问：TCC 和 Saga 怎么选？如何保证补偿幂等？如何发现长期不一致？
+
+来源：《Designing Data-Intensive Applications》；[Microsoft Azure Architecture Center: Saga pattern](https://learn.microsoft.com/en-us/azure/architecture/patterns/saga)；负责人：processguo。
+
+## Redis 实战与数据结构
+**核心原理**：Redis 以内存为主，支持 String、Hash、List、Set、ZSet、HyperLogLog 等数据结构和 TTL；`SET key value NX PX` 可用于带过期时间的互斥键，ZSet 适合排行榜和带分数排序，Hash 适合对象字段，Lua 脚本可在服务端原子执行多步逻辑。持久化有 RDB 和 AOF，复制、Sentinel、Cluster 分别解决可用性和分片问题；Redis 的原子性只在单条命令或脚本执行边界内，不能替代数据库事务。
+
+**适用场景**：缓存、计数器、限流、排行榜、分布式锁和热点数据访问。分析问题时要看缓存读写策略、TTL、淘汰策略、命中率、慢查询、大 key、热 key、内存用量和持久化配置。
+
+**常见误区**：用 `KEYS *` 扫描大实例；把 Redis 当唯一持久化存储却忽略数据丢失风险；分布式锁不加过期时间或释放时不校验持有者；锁过期后业务仍在执行导致并发冲突；缓存与数据库双写没有一致性策略；滥用大 key、热 key 造成单线程阻塞。
+
+**方案取舍**：缓存能降低延迟但引入一致性、失效和穿透风险；RDB 恢复快但可能丢最近数据，AOF 更完整但体积和恢复成本更高；单机简单，集群可扩展但多 key 事务和跨槽操作受限。例子：分布式锁使用唯一 token 和过期时间，释放时用 Lua 校验 token 后删除；限流可使用固定窗口计数或 Lua 令牌桶；排行榜可使用 ZSet。常见追问：缓存穿透、击穿、雪崩如何区分？如何避免锁误删？热 key 如何发现和治理？
+
+来源：[Redis Documentation: Data types](https://redis.io/docs/latest/develop/data-types/)；[Redis Documentation: Distributed locks](https://redis.io/docs/latest/develop/use-patterns/distributed-locks/)；负责人：processguo。
+
+## 服务治理与高可用
+**核心原理**：服务治理围绕超时、重试、退避与抖动、熔断、隔离舱、限流、降级、负载均衡、健康检查、优雅停机和灰度发布展开。核心原则是快速失败、限制爆炸半径、保护调用方资源并让故障可观测。重试只能用于可重试且幂等的操作，并设置次数上限、退避和抖动；熔断在错误率或超时率超过阈值时打开，并通过半开探测恢复；隔离舱为不同依赖分配独立的线程或连接资源，避免一个慢依赖拖垮全部请求。
+
+**适用场景**：下游延迟抖动、依赖故障、突发流量、批量任务、发布回滚和跨服务级联故障。需要配置超时、重试、熔断和限流指标，并明确降级时返回缓存、简化结果还是直接失败，不能悄悄返回错误数据。
+
+**常见误区**：重试没有上限或叠加多层重试导致流量放大；写操作没有幂等键也重试；超时设置过长导致线程长期占用；熔断阈值没有数据依据；降级结果不标明来源或过期时间；健康检查只看端口而不验证关键依赖。
+
+**方案取舍**：提高可用性可能牺牲一致性或功能完整性（返回旧缓存、关闭非核心功能）；重试提高成功率但增加延迟和下游压力；熔断快速失败但需要恢复探测。例子：下游 P99 升高时限制并发、缩短超时、隔离线程池，对可安全重试的读操作做少量退避重试，对写操作依赖幂等键；监控中区分降级与正常结果。常见追问：哪些操作可重试？熔断和限流的区别？如何防止重试风暴？如何优雅停机？
+
+来源：[Microsoft Azure Architecture Center: Retry pattern](https://learn.microsoft.com/en-us/azure/architecture/patterns/retry)；[Circuit Breaker pattern](https://learn.microsoft.com/en-us/azure/architecture/patterns/circuit-breaker)；[Bulkhead pattern](https://learn.microsoft.com/en-us/azure/architecture/patterns/bulkhead)；负责人：processguo。
+
+## 数据库设计与优化实践
+**核心原理**：数据库设计先看读写模式、数据规模和一致性要求，再决定表结构、主键、索引、事务边界和访问路径。索引要结合选择性、覆盖索引、联合索引列顺序和查询条件形态；分页优先使用基于游标的 keyset 分页避免深 offset；避免在索引列上做函数或隐式转换、前导模糊匹配和无索引的范围扫描；批量写入、连接池复用、慢查询与执行计划分析、冷数据归档共同影响可扩展性。
+
+**适用场景**：接口慢 SQL、分页查询、批量导入、统计查询和高写入业务。排查时先看慢查询、`EXPLAIN`、实际扫描行数、返回行数、排序/临时表和连接池，再判断是索引、SQL 写法、事务粒度还是数据模型问题。
+
+**常见误区**：认为索引越多越好，忽视写入和存储成本；用 SELECT * 传输大字段；对低区分度列单独建索引；在 WHERE 条件中对索引列使用函数或隐式类型转换；大表深分页使用 offset；长事务持有锁和 undo；忽略数据增长与归档。
+
+**方案取舍**：规范化减少冗余但增加 join，反规范化提升读取却带来一致性维护；覆盖索引减少回表但占用空间；分库分表解决规模和写入瓶颈，却引入跨分片查询与事务复杂度。例子：为“按用户查询最近订单”建立 `(user_id, created_at)` 联合索引并用游标分页；批量语句代替逐条插入；用缓存分担读多写少热点，但明确失效策略。常见追问：如何判断索引是否生效？什么时候需要反规范化？深分页如何优化？大事务有什么风险？
+
+来源：[MySQL 8.0 Reference Manual: Optimization](https://dev.mysql.com/doc/refman/8.0/en/optimization.html)；[Use The Index, Luke!](https://use-the-index-luke.com/)；负责人：processguo。
+
+## 系统设计与架构取舍
+**核心原理**：系统设计应从需求、约束和非功能目标出发：谁在用、核心读写路径、峰值 QPS、数据量与增长、延迟和一致性要求、预算、运维能力。先画核心数据流和接口边界，再估算容量与瓶颈，选择数据模型、缓存、同步或异步、存储与部署方案；每项选择都要说明收益、成本、失败模式和替代方案，并预留监控、回滚和演进路径。架构不是组件堆叠，而是对不确定性的取舍。
+
+**适用场景**：库存与订单类高并发系统、异步任务、读写分离、缓存加速、跨服务流程和容量评估。回答要把业务目标、技术方案和取舍串起来，而不是先报技术栈。
+
+**常见误区**：一上来就选微服务、消息队列或分布式缓存；不做容量和失败模式分析；忽略一致性、幂等、重试、监控与运维成本；把 CAP 当口号；只给“能扩展”的结论却没有基线、瓶颈和验证方法。
+
+**方案取舍**：加缓存、异步化、读写分离、分片或分库分表能提升扩展性，但增加一致性、复杂度和运维成本；单体更简单，微服务边界更清晰但交付与观测成本更高；强一致保障正确性，最终一致提升可用性和吞吐。例子：设计高并发扣减时，先明确是否允许超卖和最终一致，再组合 Redis/Lua、数据库条件更新、消息补偿与对账，避免同时引入过多复杂度。常见追问：峰值 QPS 和容量怎么估算？系统瓶颈在哪里？为什么不用另一种方案？故障时如何降级？
+
+来源：《Designing Data-Intensive Applications》；[AWS Well-Architected Framework](https://aws.amazon.com/architecture/well-architected/)；负责人：processguo。
+
+## 工程沟通与决策记录
+**核心原理**：技术决策要能追溯背景、约束、备选方案、取舍、结论、影响范围和后续验证。常用做法是写 ADR（Architecture Decision Record）：记录问题与上下文、考虑过的方案及代价、最终决定、负责人和日期、已知风险与复审时间；把决策链接到 PR、Issue 或方案文档，并在实施偏离时补充记录。异步沟通先给结论和影响，再给证据、选项和建议，减少只靠聊天窗口形成的口头决定。
+
+**适用场景**：选型、缓存或消息方案、接口或数据模型变更、质量策略和跨团队协作。需要先对齐目标和评审标准，按风险分级评审，明确决定人和截止时间；有分歧时把事实、假设和偏好分开，用数据或小实验验证。
+
+**常见误区**：只在聊天中做决定且没有记录；只写最终方案，不写为什么排除其他方案；缺少负责人、影响范围、回滚和复审条件；文档过长没人维护；把口头一致当成已确认。**方案取舍**：决策记录增加短期成本，却减少反复讨论和新人理解成本；轻量模板适合小变更，高风险、跨团队变更需要更完整评审。例子：引入缓存的 ADR 写清 P99 目标、一致性风险、容量、回滚方案和负责人，用基准测试和灰度数据验证后决定是否扩大。常见追问：如何让文档真正被执行？决策被推翻后怎么办？如何记录实施中的偏差？
+
+来源：Michael Nygard, [Documenting Architecture Decisions](https://cognitect.com/blog/2011/11/15/documenting-architecture-decisions)；[Architecture Decision Records](https://adr.github.io/)；负责人：processguo。

@@ -292,7 +292,8 @@
 
 ```json
 {
-  "interviewId": "2f3cb13c-8fc4-41e2-8f16-3e1d420e1c06"
+  "interviewId": "2f3cb13c-8fc4-41e2-8f16-3e1d420e1c06",
+  "inputMode": "manual"
 }
 ```
 
@@ -303,10 +304,15 @@
   "sessionId": "8e4c7eb1-b16f-4d28-a561-c55a03f5a9b2",
   "interviewId": "2f3cb13c-8fc4-41e2-8f16-3e1d420e1c06",
   "transport": "small-webrtc",
+  "inputMode": "manual",
   "offerUrl": "/api/speech/realtime/sessions/8e4c7eb1-b16f-4d28-a561-c55a03f5a9b2/offer",
   "expiresAt": "2026-12-16T12:00:00.000Z"
 }
 ```
+
+`inputMode` 可选，取值为 `auto` 或 `manual`，省略时为 `auto`；响应返回创建会话时选定的模式。旧服务省略响应字段时，前端必须按 `auto` 处理。输入模式在会话创建后固定，同一会话断线重连继续使用原模式；切换模式必须先释放旧会话再重新创建。非法值返回 `422 VOICE_SESSION_INVALID`。
+
+契约合并不代表运行时已经支持 `manual`。在 Next.js 服务端和 Voice Gateway 完成手动模式实现前，服务端收到 `inputMode="manual"` 必须明确返回 `422 VOICE_SESSION_INVALID`，不得静默降级为 `auto`；省略 `inputMode` 的现有客户端仍按 `auto` 运行。实现完成后也必须先按“服务端和网关 -> 前端接入”的顺序启用 `manual`。
 
 `offerUrl` 必须是 `/api/speech/realtime/sessions/{sessionId}/offer`，且其中的 UUID 必须与同一响应里的 `sessionId` 严格一致。`expiresAt` 由服务端设置，最晚不晚于绑定面试的 `deadlineAt`。
 
@@ -321,6 +327,22 @@
 `DELETE /api/speech/realtime/sessions/{sessionId}`
 
 显式释放当前语音会话并取消播报、识别与 WebRTC 连接，返回 `204`。会话已过期或不存在时同样幂等返回 `204`。该接口同样要求本机访问。
+
+### 输入模式与提交责任
+
+`inputMode="auto"` 是现有默认模式：浏览器可以保持麦克风开启，网关在 VAD 停说后等待提交窗口，并通过 `offerloop.user-turn` 把最终文本和 `turnId` 交给页面。原有自动模式规则保持不变。
+
+`inputMode="manual"` 用于“点击开始回答、编辑草稿、点击回答完毕提交”的流程：
+
+1. 麦克风默认关闭。页面点击“开始回答”后自行启用采集并开始接收实时转写；点击“回答完毕”后立即关闭麦克风，不等待网关停说计时。
+2. 网关继续通过标准 RTVI `user-transcription` 消息发送实时识别的 interim / final 结果。`final=true` 只表示当前 STT 句子片段结束，不代表整轮回答或 REST 提交结束。
+3. 页面拥有本轮回答草稿。多句转写必须按顺序累计，后面的句子不能覆盖前面已经确认的片段；用户用键盘修改后的内容优先于识别结果。点击“回答完毕”后，页面丢弃该轮迟到的转写事件，不能再改动已提交文本。
+4. 页面点击“回答完毕”后直接调用 `POST /api/interviews/{id}/answers`，以 `inputMode: "voice"` 提交当前编辑后的草稿。首次真正向 REST 接口发送当前草稿时生成一个 UUID `turnId`，作为回答接口的 `clientMessageId`。若请求可能已经到达服务端（网络中断、超时、响应无法解析、5xx 或其他结果未知），页面必须保持该轮文本不可编辑，并使用同一文本和同一 `turnId` 重试；服务端收到重复的 `clientMessageId` 时返回首次已落库的回答与面试官回复，不得拿新文本覆盖旧记录。只有本地校验失败，或服务端返回契约明确保证尚未落库的确定性校验失败（例如 `422` 参数校验）时，页面才可重新开放草稿编辑；若文本发生变化，下一次实际发送使用新的 UUID `turnId`，文本未变化时可继续使用原 `turnId`。
+5. 保存成功后，页面发送 `offerloop.speak` 以及接收 `offerloop.playback` 时，`replyToTurnId` 使用上述页面生成的 `turnId`。它会关联本轮回答与后续面试官播报。
+6. 手动模式网关不得自动发送 `offerloop.user-turn`，也不得自动调用回答接口。手动模式不使用 `offerloop.pause-turn`；该消息只保留给 `auto` 模式的停说窗口控制。
+7. 空白、不足 2 字、超过 5000 字、暂停中提交或接口失败的校验与提示仍以回答接口契约为准。本地校验失败或契约明确未落库的确定性校验失败不创建回答记录，可按第 4 条重新编辑；结果未知的失败不得改变文本或 `turnId`。
+
+手动模式不新增“开始回答”或“回答完毕”RTVI 消息；这两个动作由页面本地控制麦克风、草稿和 REST 提交。`inputMode` 只改变回答结束由谁判定和谁提交，不改变 STT/TTS 提供方、面试官播报打断或整场暂停协议。
 
 ### 同源 offer 与 ICE 代理
 
@@ -338,6 +360,23 @@
   "restart_pc": false
 }
 ```
+
+Next.js 服务端向内部 Voice Gateway `POST /api/offer` 转发时，必须在 `request_data` 中同时携带创建会话时固定的会话标识和输入模式：
+
+```json
+{
+  "sdp": "v=0...",
+  "type": "offer",
+  "pc_id": null,
+  "restart_pc": false,
+  "request_data": {
+    "offerloopSessionId": "8e4c7eb1-b16f-4d28-a561-c55a03f5a9b2",
+    "inputMode": "manual"
+  }
+}
+```
+
+`request_data.offerloopSessionId` 必须等于服务端会话记录里的 `sessionId`，`request_data.inputMode` 必须等于该会话创建时固定在服务端记录中的模式，不能由当前 offer 请求或浏览器提交的值决定；页面可在 `sessionStorage` 缓存同一模式以复用原会话。同一会话的重连、重发 offer 或 `restart_pc=true` 必须继续使用同一个 `inputMode`，不能让浏览器在 offer 中重新指定。新服务端始终显式发送该字段；旧服务端未发送时，Voice Gateway 必须按 `auto` 兼容。`request_data` 是 Next.js 服务端与 Voice Gateway 之间的内部字段，不属于浏览器可写的公开 offer 请求，也不应出现在 OpenAPI 或同源代理响应中。
 
 成功返回 `200`，响应只包含 SDP answer 与连接标识：
 
@@ -392,7 +431,7 @@
 
 ### 实时语音消息
 
-实时语音使用 RTVI 自定义消息。Voice Gateway 在一轮用户回答停止并聚合后向页面发送：
+实时语音使用 RTVI 自定义消息。以下 `offerloop.user-turn` 只用于 `inputMode="auto"`：Voice Gateway 在一轮用户回答停止并聚合后向页面发送：
 
 ```json
 {
@@ -405,7 +444,7 @@
 
 `timestamp` 是可选的 UTC ISO 8601 时间，必须带时区偏移；Pipecat 当前使用毫秒精度格式，例如 `2026-12-16T11:00:00.000+00:00`。
 
-`turnId` 必须是 UUID。页面直接把它作为 `POST /api/interviews/{id}/answers` 的 `clientMessageId`，并以 `inputMode: "voice"` 提交；重试同一回合必须复用同一个 `turnId`，不再生成新的幂等键。`text` 与回答接口保持一致，trim 后长度为 2～5000 个字符；聚合结果不足 2 个字符时，网关不发送该 `user-turn`。
+`turnId` 必须是 UUID。自动模式下页面直接把它作为 `POST /api/interviews/{id}/answers` 的 `clientMessageId`，并以 `inputMode: "voice"` 提交；重试同一回合必须复用同一个 `turnId`，不再生成新的幂等键。`text` 与回答接口保持一致，trim 后长度为 2～5000 个字符；聚合结果不足 2 个字符时，网关不发送该 `user-turn`。`inputMode="manual"` 时网关不得发送该消息，提交键由页面按上一节的手动模式规则生成。
 
 页面调用正式回答接口保存该文本并获得真实面试官回复，再通过当前 RTVI 连接发送：
 
@@ -420,7 +459,7 @@
 }
 ```
 
-`utteranceId` 必须直接使用待播报的 `InterviewMessage.id`（非空字符串，最长 128 字符），在单次语音会话内保持稳定。`replyToTurnId` 对应触发本次回复的用户 `turnId`；开场白没有对应用户回合，因此省略该字段。
+`utteranceId` 必须直接使用待播报的 `InterviewMessage.id`（非空字符串，最长 128 字符），在单次语音会话内保持稳定。`replyToTurnId` 对应触发本次回复的用户 `turnId`：自动模式使用 `offerloop.user-turn.turnId`，手动模式使用页面首次提交时生成的 UUID；开场白没有对应用户回合，因此省略该字段。
 
 同一 `utteranceId` 的去重与重试规则：
 
@@ -430,7 +469,7 @@
 
 V1 采用“一条面试官消息一条 `speak`”的规则，不支持客户端分段。单条 `text` 必须与完整的面试官消息一致且不超过 5000 字符；超过上限时页面不得静默截断或拆分发送，应记录协议错误并保留文字消息。如果后续需要长文本分段，必须通过新契约版本增加明确的 `segmentIndex`、`segmentCount` 和缺段处理规则。
 
-页面收到新的 `user-turn` 后，不再为旧回合提交新的播报；新回合开始、用户开口或会话结束时，网关立即取消旧播报并按以下状态事件报告结果。
+自动模式下，页面收到新的 `user-turn` 后不再为旧回合提交新的播报；新回合开始、用户开口或会话结束时，网关立即取消旧播报并按以下状态事件报告结果。手动模式使用页面生成的 `turnId` 遵循相同的新回合、打断和会话结束规则。
 
 ### 暂停消息
 
@@ -445,9 +484,11 @@ V1 采用“一条面试官消息一条 `speak`”的规则，不支持客户端
 }
 ```
 
-`offerloop.pause-turn` 只冻结当前回答停说后的自动提交窗口；恢复时必须重新等待完整窗口，用户再次开口也会取消冻结。它不调用 REST API，也不改变服务端面试状态或计时。浏览器手动关闭麦克风轨道时使用该消息，避免静音后继续提交旧草稿。
+`offerloop.pause-turn` 只用于 `inputMode="auto"`，冻结当前回答停说后的自动提交窗口；恢复时必须重新等待完整窗口，用户再次开口也会取消冻结。它不调用 REST API，也不改变服务端面试状态或计时。`inputMode="manual"` 没有自动提交窗口，页面不得使用该消息充当录音锁；网关收到后应忽略当前会话里的停说窗口控制。它不能用于整场面试暂停。
 
 `offerloop.pause-interview` 使用相同 `data.paused` 结构，请求语音网关冻结回合窗口、关闭实时播报并冻结网关侧语音计时；恢复后从被暂停的当前语句开头重播。它同样只是语音运行时控制消息。
+
+整场暂停对两种输入模式都生效。手动模式下进入暂停时页面必须立刻停止采集并丢弃暂停后的迟到转写；恢复后页面必须保持麦克风关闭，只有用户再次明确点击“开始回答”才能重新采集，不能因恢复会话自动开麦。尚未提交的草稿可以保留供用户编辑。
 
 整场面试暂停有两个协作面，但只有一个持久化真源：
 

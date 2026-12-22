@@ -167,10 +167,20 @@ export type SpeechTranscription = z.infer<
   typeof SpeechTranscriptionSchema
 >;
 
+export const RealtimeVoiceInputModeSchema = z.enum(["auto", "manual"]);
+export type RealtimeVoiceInputMode = z.infer<
+  typeof RealtimeVoiceInputModeSchema
+>;
+
 export const RealtimeVoiceSessionRequestSchema = z.object({
   interviewId: z.uuid(),
+  /**
+   * `auto` 保留现有停说自动提交；`manual` 由页面控制录音并在“回答完毕”时
+   * 直接提交可编辑草稿。省略时为 `auto`，保证旧客户端保持兼容。
+   */
+  inputMode: RealtimeVoiceInputModeSchema.default("auto"),
 });
-export type RealtimeVoiceSessionRequest = z.infer<
+export type RealtimeVoiceSessionRequest = z.input<
   typeof RealtimeVoiceSessionRequestSchema
 >;
 
@@ -178,6 +188,8 @@ export const RealtimeVoiceSessionSchema = z.object({
   sessionId: z.uuid(),
   interviewId: z.uuid(),
   transport: z.literal("small-webrtc"),
+  /** 旧服务可省略该字段，前端按现有自动模式解释。 */
+  inputMode: RealtimeVoiceInputModeSchema.default("auto"),
   offerUrl: z
     .string()
     .trim()
@@ -312,6 +324,23 @@ export const RealtimeVoiceOfferRequestSchema = z.object({
 });
 export type RealtimeVoiceOfferRequest = z.infer<
   typeof RealtimeVoiceOfferRequestSchema
+>;
+
+/**
+ * Next.js 服务端转发给内部 Voice Gateway `/api/offer` 的载荷。
+ *
+ * `inputMode` 必须来自会话创建时固定的模式，不能让浏览器通过 offer 重新指定。
+ * 旧 Next.js 服务未发送该字段时，Voice Gateway 按 `auto` 兼容。
+ */
+export const RealtimeVoiceGatewayOfferRequestSchema =
+  RealtimeVoiceOfferRequestSchema.extend({
+    request_data: z.object({
+      offerloopSessionId: z.uuid(),
+      inputMode: RealtimeVoiceInputModeSchema.default("auto"),
+    }),
+  });
+export type RealtimeVoiceGatewayOfferRequest = z.infer<
+  typeof RealtimeVoiceGatewayOfferRequestSchema
 >;
 
 export const RealtimeVoiceOfferResponseSchema = z.object({

@@ -70,6 +70,28 @@ describe("OpenAPI 文档", () => {
     expect(
       document.components.schemas.RealtimeVoicePauseMessage,
     ).toBeDefined();
+    expect(
+      document.components.schemas.RealtimeVoiceSessionRequest,
+    ).toMatchObject({
+      properties: {
+        inputMode: {
+          type: "string",
+          enum: ["auto", "manual"],
+          default: "auto",
+        },
+      },
+    });
+    expect(
+      document.components.schemas.RealtimeVoiceSession,
+    ).toMatchObject({
+      properties: {
+        inputMode: {
+          type: "string",
+          enum: ["auto", "manual"],
+          default: "auto",
+        },
+      },
+    });
     const playbackSchema = document.components.schemas
       .RealtimeVoicePlaybackEvent as unknown as {
       oneOf: Array<{

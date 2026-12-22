@@ -167,10 +167,20 @@ export type SpeechTranscription = z.infer<
   typeof SpeechTranscriptionSchema
 >;
 
+export const RealtimeVoiceInputModeSchema = z.enum(["auto", "manual"]);
+export type RealtimeVoiceInputMode = z.infer<
+  typeof RealtimeVoiceInputModeSchema
+>;
+
 export const RealtimeVoiceSessionRequestSchema = z.object({
   interviewId: z.uuid(),
+  /**
+   * `auto` 保留现有停说自动提交；`manual` 由页面控制录音并在“回答完毕”时
+   * 直接提交可编辑草稿。省略时为 `auto`，保证旧客户端保持兼容。
+   */
+  inputMode: RealtimeVoiceInputModeSchema.default("auto"),
 });
-export type RealtimeVoiceSessionRequest = z.infer<
+export type RealtimeVoiceSessionRequest = z.input<
   typeof RealtimeVoiceSessionRequestSchema
 >;
 
@@ -178,6 +188,8 @@ export const RealtimeVoiceSessionSchema = z.object({
   sessionId: z.uuid(),
   interviewId: z.uuid(),
   transport: z.literal("small-webrtc"),
+  /** 旧服务可省略该字段，前端按现有自动模式解释。 */
+  inputMode: RealtimeVoiceInputModeSchema.default("auto"),
   offerUrl: z
     .string()
     .trim()

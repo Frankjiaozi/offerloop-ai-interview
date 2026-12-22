@@ -151,6 +151,7 @@ describe("实时语音网关消息", () => {
       sessionId,
       interviewId,
       transport: "small-webrtc" as const,
+      inputMode: "auto" as const,
       offerUrl: `/api/speech/realtime/sessions/${sessionId}/offer`,
       expiresAt: new Date(Date.now() + 60_000).toISOString(),
     };

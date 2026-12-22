@@ -13,6 +13,7 @@ import {
   RealtimeVoiceOfferResponseSchema,
   RealtimeVoicePauseMessageSchema,
   RealtimeVoicePlaybackEventSchema,
+  RealtimeVoiceInputModeSchema,
   RealtimeVoiceSessionRequestSchema,
   RealtimeVoiceSessionSchema,
   RealtimeVoiceSpeakMessageSchema,
@@ -432,7 +433,19 @@ describe("API 契约", () => {
     const interviewId = "2f3cb13c-8fc4-41e2-8f16-3e1d420e1c06";
     expect(
       RealtimeVoiceSessionRequestSchema.parse({ interviewId }),
-    ).toEqual({ interviewId });
+    ).toEqual({ interviewId, inputMode: "auto" });
+    expect(
+      RealtimeVoiceSessionRequestSchema.parse({
+        interviewId,
+        inputMode: "manual",
+      }),
+    ).toEqual({ interviewId, inputMode: "manual" });
+    expect(() =>
+      RealtimeVoiceSessionRequestSchema.parse({
+        interviewId,
+        inputMode: "push-to-talk",
+      }),
+    ).toThrow();
 
     const session = RealtimeVoiceSessionSchema.parse({
       sessionId: "8e4c7eb1-b16f-4d28-a561-c55a03f5a9b2",
@@ -443,6 +456,19 @@ describe("API 契约", () => {
       expiresAt: "2026-12-16T12:00:00.000Z",
     });
     expect(session.transport).toBe("small-webrtc");
+    expect(session.inputMode).toBe("auto");
+    expect(
+      RealtimeVoiceSessionSchema.parse({
+        ...session,
+        inputMode: "manual",
+      }).inputMode,
+    ).toBe("manual");
+    expect(() =>
+      RealtimeVoiceSessionSchema.parse({
+        ...session,
+        inputMode: "unknown",
+      }),
+    ).toThrow();
     expect(() =>
       RealtimeVoiceSessionSchema.parse({
         ...session,
@@ -462,6 +488,13 @@ describe("API 契约", () => {
         offerUrl: "/api/speech/realtime/sessions/../offer",
       }),
     ).toThrow();
+  });
+
+  it("实时语音输入模式只允许冻结的 auto 与 manual", () => {
+    expect(RealtimeVoiceInputModeSchema.options).toEqual([
+      "auto",
+      "manual",
+    ]);
   });
 
   it("实时语音回合把 UUID turnId 直接用作回答幂等键", () => {

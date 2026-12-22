@@ -53,7 +53,7 @@ describe("Issue #37 检索基线评估", () => {
     databases.push(db);
     seedDatabase(db);
 
-    expect(gold.version).toBe(2);
+    expect(gold.version).toBe(3);
     expect(gold.knowledgeBaseCommit).toBe("df6da00");
     expect(gold.queryCount).toBe(80);
     expect(gold.queries).toHaveLength(80);
@@ -96,9 +96,31 @@ describe("Issue #37 检索基线评估", () => {
     expect(
       production.filter((query) => query.shape === "all-answers"),
     ).toHaveLength(4);
+
+    const allAnswers = gold.queries.filter(
+      (query) => query.category === "production-all-answers",
+    );
+    for (const query of allAnswers) {
+      expect(
+        query.expectedChapterIds.length + query.acceptableChapterIds.length,
+        `${query.id} 的 all-answers 应同时标注主期望和可接受主题`,
+      ).toBeGreaterThanOrEqual(3);
+      expect(
+        new Set([
+          ...query.expectedChapterIds,
+          ...query.acceptableChapterIds,
+          ...query.irrelevantChapterIds,
+        ]).size,
+        `${query.id} 的 expected/acceptable/irrelevant 不应重叠`,
+      ).toBe(
+        query.expectedChapterIds.length +
+          query.acceptableChapterIds.length +
+          query.irrelevantChapterIds.length,
+      );
+    }
   });
 
-  it("记录当前词法检索的 Phase 2 预冻结基线", () => {
+  it("记录当前词法检索的 Phase 2 标签审计修订基线", () => {
     const db = createDatabase(":memory:");
     databases.push(db);
     seedDatabase(db);

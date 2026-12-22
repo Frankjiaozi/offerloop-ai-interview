@@ -1,9 +1,9 @@
 {
-  "version": 2,
+  "version": 3,
   "generatedAt": "2026-12-22",
   "knowledgeBaseCommit": "df6da00",
-  "purpose": "Issue #37 pre-threshold evaluation set v2 (D-side)",
-  "notes": "Adds 12 production-shaped queries (question+referencePoints, question+answer, all-answers; 4 roles x 3 shapes) and 8 negative queries (4 irrelevant + 4 cross-role), so negative samples reach 16. Knowledge still has 25 chapters at df6da00. C decided Phase 1 uses pure-JS BM25 without FTS5, vectors, model settings, contracts, or migrations; thresholds remain unfrozen until #36 expansion and a later C/B decision.",
+  "purpose": "Issue #37 pre-threshold evaluation set v3 (D-side label audit)",
+  "notes": "Adds 12 production-shaped queries (question+referencePoints, question+answer, all-answers; 4 roles x 3 shapes) and 8 negative queries (4 irrelevant + 4 cross-role), so negative samples reach 16. Knowledge still has 25 chapters at df6da00. C decided Phase 1 uses pure-JS BM25 without FTS5, vectors, model settings, contracts, or migrations; thresholds remain unfrozen until #36 expansion and a later C/B decision. Label audit (2026-12-22): production-all-answers contain answers from three different chapters. Keep the first as primary expected and mark the other two relevant topics as acceptable instead of irrelevant for J18/P18/W18/Q18; thresholds remain unfrozen.",
   "queryCount": 80,
   "queries": [
     {
@@ -2023,25 +2023,27 @@
       "expectedChapterTitles": [
         "缓存一致性"
       ],
-      "acceptableChapterTitles": [],
+      "acceptableChapterTitles": [
+        "排障与可观测性",
+        "高并发扣减"
+      ],
       "irrelevantChapterTitles": [
         "集合与复杂度",
         "Spring 事务",
-        "MySQL 索引与优化",
-        "高并发扣减",
-        "排障与可观测性"
+        "MySQL 索引与优化"
       ],
       "expectedEmpty": false,
       "expectedChapterIds": [
         "java-backend-7fb9bd41560f"
       ],
-      "acceptableChapterIds": [],
+      "acceptableChapterIds": [
+        "java-backend-3cce78bda224",
+        "java-backend-c69b751a6471"
+      ],
       "irrelevantChapterIds": [
         "java-backend-89e90aaf7a02",
         "java-backend-c30b60e26ff8",
-        "java-backend-449580e69e84",
-        "java-backend-c69b751a6471",
-        "java-backend-3cce78bda224"
+        "java-backend-449580e69e84"
       ]
     },
     {
@@ -2053,25 +2055,27 @@
       "expectedChapterTitles": [
         "动态规划"
       ],
-      "acceptableChapterTitles": [],
+      "acceptableChapterTitles": [
+        "Python 数据工程",
+        "推理性能"
+      ],
       "irrelevantChapterTitles": [
         "解题表达",
         "哈希与双指针",
-        "Python 数据工程",
-        "模型评估",
-        "推理性能"
+        "模型评估"
       ],
       "expectedEmpty": false,
       "expectedChapterIds": [
         "python-algorithm-453f9479c05c"
       ],
-      "acceptableChapterIds": [],
+      "acceptableChapterIds": [
+        "python-algorithm-31fd420a9281",
+        "python-algorithm-27f0f3f19c61"
+      ],
       "irrelevantChapterIds": [
         "python-algorithm-1d250a1b3f63",
         "python-algorithm-41e61336d9e6",
-        "python-algorithm-31fd420a9281",
-        "python-algorithm-aae92f9a25f6",
-        "python-algorithm-27f0f3f19c61"
+        "python-algorithm-aae92f9a25f6"
       ]
     },
     {
@@ -2083,25 +2087,27 @@
       "expectedChapterTitles": [
         "浏览器渲染"
       ],
-      "acceptableChapterTitles": [],
+      "acceptableChapterTitles": [
+        "Web 安全",
+        "工程化与发布"
+      ],
       "irrelevantChapterTitles": [
         "事件循环",
         "React 状态更新",
-        "性能优化",
-        "Web 安全",
-        "工程化与发布"
+        "性能优化"
       ],
       "expectedEmpty": false,
       "expectedChapterIds": [
         "web-frontend-a975414968a4"
       ],
-      "acceptableChapterIds": [],
+      "acceptableChapterIds": [
+        "web-frontend-bf710b8d41d6",
+        "web-frontend-2c3e31fb13b5"
+      ],
       "irrelevantChapterIds": [
         "web-frontend-9683c6565c1e",
         "web-frontend-02222336e372",
-        "web-frontend-70dbf0e197de",
-        "web-frontend-bf710b8d41d6",
-        "web-frontend-2c3e31fb13b5"
+        "web-frontend-70dbf0e197de"
       ]
     },
     {
@@ -2113,26 +2119,28 @@
       "expectedChapterTitles": [
         "缺陷定位"
       ],
-      "acceptableChapterTitles": [],
+      "acceptableChapterTitles": [
+        "性能测试",
+        "异步系统测试"
+      ],
       "irrelevantChapterTitles": [
         "测试设计",
         "接口测试",
         "自动化分层",
-        "性能测试",
-        "异步系统测试",
         "质量度量"
       ],
       "expectedEmpty": false,
       "expectedChapterIds": [
         "qa-engineer-1a65f5cbaafe"
       ],
-      "acceptableChapterIds": [],
+      "acceptableChapterIds": [
+        "qa-engineer-ae8a1976196a",
+        "qa-engineer-2e6d564492b1"
+      ],
       "irrelevantChapterIds": [
         "qa-engineer-3d9be5fe8cb6",
         "qa-engineer-53f1719d9efa",
         "qa-engineer-40666bbf3e8c",
-        "qa-engineer-ae8a1976196a",
-        "qa-engineer-2e6d564492b1",
         "qa-engineer-93b707484e03"
       ]
     },

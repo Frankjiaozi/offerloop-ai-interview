@@ -1,10 +1,10 @@
 {
-  "version": 1,
-  "generatedAt": "2026-12-21",
+  "version": 2,
+  "generatedAt": "2026-12-22",
   "knowledgeBaseCommit": "df6da00",
-  "purpose": "Issue #37 stage-1 RAG retrieval gold set (D-side baseline)",
-  "notes": "This first version targets the current 25 knowledge chapters at df6da00. After Issue #36 expands the knowledge base, extend and relabel this set before final hybrid-retrieval acceptance. Irrelevant titles are all same-role chapters outside expected+acceptable, so not every query has a hand-picked negative distractor.",
-  "queryCount": 60,
+  "purpose": "Issue #37 pre-threshold evaluation set v2 (D-side)",
+  "notes": "Adds 12 production-shaped queries (question+referencePoints, question+answer, all-answers; 4 roles x 3 shapes) and 8 negative queries (4 irrelevant + 4 cross-role), so negative samples reach 16. Knowledge still has 25 chapters at df6da00. C decided Phase 1 uses pure-JS BM25 without FTS5, vectors, model settings, contracts, or migrations; thresholds remain unfrozen until #36 expansion and a later C/B decision.",
+  "queryCount": 80,
   "queries": [
     {
       "id": "J01",
@@ -1764,6 +1764,592 @@
       "acceptableChapterIds": [],
       "irrelevantChapterIds": [
         "qa-engineer-3d9be5fe8cb6",
+        "qa-engineer-40666bbf3e8c",
+        "qa-engineer-ae8a1976196a",
+        "qa-engineer-2e6d564492b1",
+        "qa-engineer-93b707484e03"
+      ]
+    },
+    {
+      "id": "J16",
+      "roleSlug": "java-backend",
+      "query": "Spring 事务在什么情况下会失效？请至少说明三种场景和规避方式。 代理调用 public 方法 异常回滚规则 事务传播 自调用",
+      "category": "production-reference",
+      "shape": "question+referencePoints",
+      "expectedChapterTitles": [
+        "Spring 事务"
+      ],
+      "acceptableChapterTitles": [],
+      "irrelevantChapterTitles": [
+        "集合与复杂度",
+        "MySQL 索引与优化",
+        "缓存一致性",
+        "高并发扣减",
+        "排障与可观测性"
+      ],
+      "expectedEmpty": false,
+      "expectedChapterIds": [
+        "java-backend-c30b60e26ff8"
+      ],
+      "acceptableChapterIds": [],
+      "irrelevantChapterIds": [
+        "java-backend-89e90aaf7a02",
+        "java-backend-449580e69e84",
+        "java-backend-7fb9bd41560f",
+        "java-backend-c69b751a6471",
+        "java-backend-3cce78bda224"
+      ]
+    },
+    {
+      "id": "P16",
+      "roleSlug": "python-algorithm",
+      "query": "如何判断一个链表是否存在环？请说明快慢指针的正确性。 快慢指针 相对速度 相遇 数学推导",
+      "category": "production-reference",
+      "shape": "question+referencePoints",
+      "expectedChapterTitles": [
+        "哈希与双指针"
+      ],
+      "acceptableChapterTitles": [],
+      "irrelevantChapterTitles": [
+        "解题表达",
+        "动态规划",
+        "Python 数据工程",
+        "模型评估",
+        "推理性能"
+      ],
+      "expectedEmpty": false,
+      "expectedChapterIds": [
+        "python-algorithm-41e61336d9e6"
+      ],
+      "acceptableChapterIds": [],
+      "irrelevantChapterIds": [
+        "python-algorithm-1d250a1b3f63",
+        "python-algorithm-453f9479c05c",
+        "python-algorithm-31fd420a9281",
+        "python-algorithm-aae92f9a25f6",
+        "python-algorithm-27f0f3f19c61"
+      ]
+    },
+    {
+      "id": "W16",
+      "roleSlug": "web-frontend",
+      "query": "请解释 JavaScript 事件循环中宏任务和微任务的执行顺序。 调用栈 任务队列 微任务清空 渲染时机",
+      "category": "production-reference",
+      "shape": "question+referencePoints",
+      "expectedChapterTitles": [
+        "事件循环"
+      ],
+      "acceptableChapterTitles": [],
+      "irrelevantChapterTitles": [
+        "React 状态更新",
+        "浏览器渲染",
+        "性能优化",
+        "Web 安全",
+        "工程化与发布"
+      ],
+      "expectedEmpty": false,
+      "expectedChapterIds": [
+        "web-frontend-9683c6565c1e"
+      ],
+      "acceptableChapterIds": [],
+      "irrelevantChapterIds": [
+        "web-frontend-02222336e372",
+        "web-frontend-a975414968a4",
+        "web-frontend-70dbf0e197de",
+        "web-frontend-bf710b8d41d6",
+        "web-frontend-2c3e31fb13b5"
+      ]
+    },
+    {
+      "id": "Q16",
+      "roleSlug": "qa-engineer",
+      "query": "登录功能需要哪些测试用例？请从正常、异常、安全和兼容性角度说明。 等价类 边界值 错误提示 限流 SQL 注入",
+      "category": "production-reference",
+      "shape": "question+referencePoints",
+      "expectedChapterTitles": [
+        "测试设计"
+      ],
+      "acceptableChapterTitles": [],
+      "irrelevantChapterTitles": [
+        "接口测试",
+        "缺陷定位",
+        "自动化分层",
+        "性能测试",
+        "异步系统测试",
+        "质量度量"
+      ],
+      "expectedEmpty": false,
+      "expectedChapterIds": [
+        "qa-engineer-3d9be5fe8cb6"
+      ],
+      "acceptableChapterIds": [],
+      "irrelevantChapterIds": [
+        "qa-engineer-53f1719d9efa",
+        "qa-engineer-1a65f5cbaafe",
+        "qa-engineer-40666bbf3e8c",
+        "qa-engineer-ae8a1976196a",
+        "qa-engineer-2e6d564492b1",
+        "qa-engineer-93b707484e03"
+      ]
+    },
+    {
+      "id": "J17",
+      "roleSlug": "java-backend",
+      "query": "MySQL 联合索引为什么强调最左前缀？请结合查询优化说明。 我会先看 B+ 树索引的列顺序：查询条件必须从最左列开始连续匹配，遇到范围查询后后续列通常不能继续用于精确排序。可以用覆盖索引减少回表，并用 EXPLAIN 查看 type、key、key_len 和 Extra，排查隐式类型转换或函数包裹列导致的索引失效。",
+      "category": "production-answer",
+      "shape": "question+answer",
+      "expectedChapterTitles": [
+        "MySQL 索引与优化"
+      ],
+      "acceptableChapterTitles": [],
+      "irrelevantChapterTitles": [
+        "集合与复杂度",
+        "Spring 事务",
+        "缓存一致性",
+        "高并发扣减",
+        "排障与可观测性"
+      ],
+      "expectedEmpty": false,
+      "expectedChapterIds": [
+        "java-backend-449580e69e84"
+      ],
+      "acceptableChapterIds": [],
+      "irrelevantChapterIds": [
+        "java-backend-89e90aaf7a02",
+        "java-backend-c30b60e26ff8",
+        "java-backend-7fb9bd41560f",
+        "java-backend-c69b751a6471",
+        "java-backend-3cce78bda224"
+      ]
+    },
+    {
+      "id": "P17",
+      "roleSlug": "python-algorithm",
+      "query": "模型评估时为什么不能只看准确率？请结合类别不平衡说明。 类别不平衡时准确率会掩盖少数类错误，我会看混淆矩阵、Precision、Recall、F1 和 AUC，并结合业务代价选择阈值。离线评估要先做时间切分，避免未来信息泄漏，再用简单基线、误差分析和冷启动专项验证。",
+      "category": "production-answer",
+      "shape": "question+answer",
+      "expectedChapterTitles": [
+        "模型评估"
+      ],
+      "acceptableChapterTitles": [],
+      "irrelevantChapterTitles": [
+        "解题表达",
+        "哈希与双指针",
+        "动态规划",
+        "Python 数据工程",
+        "推理性能"
+      ],
+      "expectedEmpty": false,
+      "expectedChapterIds": [
+        "python-algorithm-aae92f9a25f6"
+      ],
+      "acceptableChapterIds": [],
+      "irrelevantChapterIds": [
+        "python-algorithm-1d250a1b3f63",
+        "python-algorithm-41e61336d9e6",
+        "python-algorithm-453f9479c05c",
+        "python-algorithm-31fd420a9281",
+        "python-algorithm-27f0f3f19c61"
+      ]
+    },
+    {
+      "id": "W17",
+      "roleSlug": "web-frontend",
+      "query": "React 中状态更新为什么可能表现得不及时？请说明批处理与闭包陷阱。 事件处理中 React 会批处理状态更新；闭包捕获的是某次渲染的状态快照，连续基于旧状态更新时应使用函数式更新。复杂页面要区分服务端状态、页面状态和派生状态，避免重复存储。",
+      "category": "production-answer",
+      "shape": "question+answer",
+      "expectedChapterTitles": [
+        "React 状态更新"
+      ],
+      "acceptableChapterTitles": [],
+      "irrelevantChapterTitles": [
+        "事件循环",
+        "浏览器渲染",
+        "性能优化",
+        "Web 安全",
+        "工程化与发布"
+      ],
+      "expectedEmpty": false,
+      "expectedChapterIds": [
+        "web-frontend-02222336e372"
+      ],
+      "acceptableChapterIds": [],
+      "irrelevantChapterIds": [
+        "web-frontend-9683c6565c1e",
+        "web-frontend-a975414968a4",
+        "web-frontend-70dbf0e197de",
+        "web-frontend-bf710b8d41d6",
+        "web-frontend-2c3e31fb13b5"
+      ]
+    },
+    {
+      "id": "Q17",
+      "roleSlug": "qa-engineer",
+      "query": "接口测试中，HTTP 500 是否一定是后端问题？请说明你的判断流程。 不一定。先核对请求是否到达服务、入参是否通过，再看网关和服务日志、链路追踪、响应体，区分参数校验、网关错误和服务端异常；不能只凭状态码归责。",
+      "category": "production-answer",
+      "shape": "question+answer",
+      "expectedChapterTitles": [
+        "接口测试"
+      ],
+      "acceptableChapterTitles": [],
+      "irrelevantChapterTitles": [
+        "测试设计",
+        "缺陷定位",
+        "自动化分层",
+        "性能测试",
+        "异步系统测试",
+        "质量度量"
+      ],
+      "expectedEmpty": false,
+      "expectedChapterIds": [
+        "qa-engineer-53f1719d9efa"
+      ],
+      "acceptableChapterIds": [],
+      "irrelevantChapterIds": [
+        "qa-engineer-3d9be5fe8cb6",
+        "qa-engineer-1a65f5cbaafe",
+        "qa-engineer-40666bbf3e8c",
+        "qa-engineer-ae8a1976196a",
+        "qa-engineer-2e6d564492b1",
+        "qa-engineer-93b707484e03"
+      ]
+    },
+    {
+      "id": "J18",
+      "roleSlug": "java-backend",
+      "query": "我在项目里用 Redis 做缓存：对不存在的 key 做空值缓存和短过期防穿透，热点 key 用互斥重建防击穿，过期时间加随机值防雪崩。 JVM 频繁 Full GC 时我会先看 GC 日志和堆转储，用 jmap 查对象是否被错误持有，区分内存泄漏和晋升失败。 消息消费按业务唯一键做幂等，失败重试超过次数后进入死信队列，并保留补偿任务。",
+      "category": "production-all-answers",
+      "shape": "all-answers",
+      "expectedChapterTitles": [
+        "缓存一致性"
+      ],
+      "acceptableChapterTitles": [],
+      "irrelevantChapterTitles": [
+        "集合与复杂度",
+        "Spring 事务",
+        "MySQL 索引与优化",
+        "高并发扣减",
+        "排障与可观测性"
+      ],
+      "expectedEmpty": false,
+      "expectedChapterIds": [
+        "java-backend-7fb9bd41560f"
+      ],
+      "acceptableChapterIds": [],
+      "irrelevantChapterIds": [
+        "java-backend-89e90aaf7a02",
+        "java-backend-c30b60e26ff8",
+        "java-backend-449580e69e84",
+        "java-backend-c69b751a6471",
+        "java-backend-3cce78bda224"
+      ]
+    },
+    {
+      "id": "P18",
+      "roleSlug": "python-algorithm",
+      "query": "动态规划设计时我会先定义状态含义，再写转移方程、初始化、遍历顺序和复杂度，并用小样本验证状态是否足够描述后续决策。 Python 生成器通过迭代器协议惰性产出元素，处理大文件时分块读取和哈希分桶，避免一次性加载内存。 线上推理我会区分模型计算、数据处理、网络和排队延迟，再评估量化、缓存、批处理和并发，最后看 P99、吞吐量与错误率。",
+      "category": "production-all-answers",
+      "shape": "all-answers",
+      "expectedChapterTitles": [
+        "动态规划"
+      ],
+      "acceptableChapterTitles": [],
+      "irrelevantChapterTitles": [
+        "解题表达",
+        "哈希与双指针",
+        "Python 数据工程",
+        "模型评估",
+        "推理性能"
+      ],
+      "expectedEmpty": false,
+      "expectedChapterIds": [
+        "python-algorithm-453f9479c05c"
+      ],
+      "acceptableChapterIds": [],
+      "irrelevantChapterIds": [
+        "python-algorithm-1d250a1b3f63",
+        "python-algorithm-41e61336d9e6",
+        "python-algorithm-31fd420a9281",
+        "python-algorithm-aae92f9a25f6",
+        "python-algorithm-27f0f3f19c61"
+      ]
+    },
+    {
+      "id": "W18",
+      "roleSlug": "web-frontend",
+      "query": "浏览器从 URL 到可交互会经历 DNS、TCP/TLS、HTML 解析、CSSOM、布局、绘制和合成，主线程长任务和字体加载会拖慢可交互时间。 CORS 是服务端授权浏览器跨域读取的机制，不是服务端访问控制；CSRF 要结合 SameSite Cookie、Token 和来源校验。 发布时静态资源用内容哈希做长期缓存，入口 HTML 保持短缓存，并支持灰度、监控和快速回滚。",
+      "category": "production-all-answers",
+      "shape": "all-answers",
+      "expectedChapterTitles": [
+        "浏览器渲染"
+      ],
+      "acceptableChapterTitles": [],
+      "irrelevantChapterTitles": [
+        "事件循环",
+        "React 状态更新",
+        "性能优化",
+        "Web 安全",
+        "工程化与发布"
+      ],
+      "expectedEmpty": false,
+      "expectedChapterIds": [
+        "web-frontend-a975414968a4"
+      ],
+      "acceptableChapterIds": [],
+      "irrelevantChapterIds": [
+        "web-frontend-9683c6565c1e",
+        "web-frontend-02222336e372",
+        "web-frontend-70dbf0e197de",
+        "web-frontend-bf710b8d41d6",
+        "web-frontend-2c3e31fb13b5"
+      ]
+    },
+    {
+      "id": "Q18",
+      "roleSlug": "qa-engineer",
+      "query": "生产偶发缺陷我会记录环境、版本、请求特征、时间窗口和用户影响，通过日志、埋点、链路追踪和灰度流量缩小范围。 性能测试不只看平均响应时间，还要关注 P95、P99、吞吐量、错误率和资源使用；P99 升高可能来自锁竞争、连接池耗尽、GC 或少量异常请求。 消息链路要验证重复消费、乱序、重试、死信、积压和补偿，测试发布过程中新旧消费者兼容。",
+      "category": "production-all-answers",
+      "shape": "all-answers",
+      "expectedChapterTitles": [
+        "缺陷定位"
+      ],
+      "acceptableChapterTitles": [],
+      "irrelevantChapterTitles": [
+        "测试设计",
+        "接口测试",
+        "自动化分层",
+        "性能测试",
+        "异步系统测试",
+        "质量度量"
+      ],
+      "expectedEmpty": false,
+      "expectedChapterIds": [
+        "qa-engineer-1a65f5cbaafe"
+      ],
+      "acceptableChapterIds": [],
+      "irrelevantChapterIds": [
+        "qa-engineer-3d9be5fe8cb6",
+        "qa-engineer-53f1719d9efa",
+        "qa-engineer-40666bbf3e8c",
+        "qa-engineer-ae8a1976196a",
+        "qa-engineer-2e6d564492b1",
+        "qa-engineer-93b707484e03"
+      ]
+    },
+    {
+      "id": "J19",
+      "roleSlug": "java-backend",
+      "query": "周末去爬山需要准备哪些装备",
+      "category": "irrelevant",
+      "expectedChapterTitles": [],
+      "acceptableChapterTitles": [],
+      "irrelevantChapterTitles": [
+        "集合与复杂度",
+        "Spring 事务",
+        "MySQL 索引与优化",
+        "缓存一致性",
+        "高并发扣减",
+        "排障与可观测性"
+      ],
+      "expectedEmpty": true,
+      "expectedChapterIds": [],
+      "acceptableChapterIds": [],
+      "irrelevantChapterIds": [
+        "java-backend-89e90aaf7a02",
+        "java-backend-c30b60e26ff8",
+        "java-backend-449580e69e84",
+        "java-backend-7fb9bd41560f",
+        "java-backend-c69b751a6471",
+        "java-backend-3cce78bda224"
+      ]
+    },
+    {
+      "id": "P19",
+      "roleSlug": "python-algorithm",
+      "query": "篮球比赛有哪些基本规则",
+      "category": "irrelevant",
+      "expectedChapterTitles": [],
+      "acceptableChapterTitles": [],
+      "irrelevantChapterTitles": [
+        "解题表达",
+        "哈希与双指针",
+        "动态规划",
+        "Python 数据工程",
+        "模型评估",
+        "推理性能"
+      ],
+      "expectedEmpty": true,
+      "expectedChapterIds": [],
+      "acceptableChapterIds": [],
+      "irrelevantChapterIds": [
+        "python-algorithm-1d250a1b3f63",
+        "python-algorithm-41e61336d9e6",
+        "python-algorithm-453f9479c05c",
+        "python-algorithm-31fd420a9281",
+        "python-algorithm-aae92f9a25f6",
+        "python-algorithm-27f0f3f19c61"
+      ]
+    },
+    {
+      "id": "W19",
+      "roleSlug": "web-frontend",
+      "query": "怎么挑选一台适合视频剪辑的相机",
+      "category": "irrelevant",
+      "expectedChapterTitles": [],
+      "acceptableChapterTitles": [],
+      "irrelevantChapterTitles": [
+        "事件循环",
+        "React 状态更新",
+        "浏览器渲染",
+        "性能优化",
+        "Web 安全",
+        "工程化与发布"
+      ],
+      "expectedEmpty": true,
+      "expectedChapterIds": [],
+      "acceptableChapterIds": [],
+      "irrelevantChapterIds": [
+        "web-frontend-9683c6565c1e",
+        "web-frontend-02222336e372",
+        "web-frontend-a975414968a4",
+        "web-frontend-70dbf0e197de",
+        "web-frontend-bf710b8d41d6",
+        "web-frontend-2c3e31fb13b5"
+      ]
+    },
+    {
+      "id": "Q19",
+      "roleSlug": "qa-engineer",
+      "query": "明天杭州天气怎么样",
+      "category": "irrelevant",
+      "expectedChapterTitles": [],
+      "acceptableChapterTitles": [],
+      "irrelevantChapterTitles": [
+        "测试设计",
+        "接口测试",
+        "缺陷定位",
+        "自动化分层",
+        "性能测试",
+        "异步系统测试",
+        "质量度量"
+      ],
+      "expectedEmpty": true,
+      "expectedChapterIds": [],
+      "acceptableChapterIds": [],
+      "irrelevantChapterIds": [
+        "qa-engineer-3d9be5fe8cb6",
+        "qa-engineer-53f1719d9efa",
+        "qa-engineer-1a65f5cbaafe",
+        "qa-engineer-40666bbf3e8c",
+        "qa-engineer-ae8a1976196a",
+        "qa-engineer-2e6d564492b1",
+        "qa-engineer-93b707484e03"
+      ]
+    },
+    {
+      "id": "J20",
+      "roleSlug": "java-backend",
+      "query": "如何为 REST API 设计稳定的自动化测试分层",
+      "category": "cross-role",
+      "expectedChapterTitles": [],
+      "acceptableChapterTitles": [],
+      "irrelevantChapterTitles": [
+        "集合与复杂度",
+        "Spring 事务",
+        "MySQL 索引与优化",
+        "缓存一致性",
+        "高并发扣减",
+        "排障与可观测性"
+      ],
+      "expectedEmpty": true,
+      "expectedChapterIds": [],
+      "acceptableChapterIds": [],
+      "irrelevantChapterIds": [
+        "java-backend-89e90aaf7a02",
+        "java-backend-c30b60e26ff8",
+        "java-backend-449580e69e84",
+        "java-backend-7fb9bd41560f",
+        "java-backend-c69b751a6471",
+        "java-backend-3cce78bda224"
+      ]
+    },
+    {
+      "id": "P20",
+      "roleSlug": "python-algorithm",
+      "query": "React 列表滚动明显卡顿如何优化",
+      "category": "cross-role",
+      "expectedChapterTitles": [],
+      "acceptableChapterTitles": [],
+      "irrelevantChapterTitles": [
+        "解题表达",
+        "哈希与双指针",
+        "动态规划",
+        "Python 数据工程",
+        "模型评估",
+        "推理性能"
+      ],
+      "expectedEmpty": true,
+      "expectedChapterIds": [],
+      "acceptableChapterIds": [],
+      "irrelevantChapterIds": [
+        "python-algorithm-1d250a1b3f63",
+        "python-algorithm-41e61336d9e6",
+        "python-algorithm-453f9479c05c",
+        "python-algorithm-31fd420a9281",
+        "python-algorithm-aae92f9a25f6",
+        "python-algorithm-27f0f3f19c61"
+      ]
+    },
+    {
+      "id": "W20",
+      "roleSlug": "web-frontend",
+      "query": "Redis 缓存穿透、击穿和雪崩如何治理",
+      "category": "cross-role",
+      "expectedChapterTitles": [],
+      "acceptableChapterTitles": [],
+      "irrelevantChapterTitles": [
+        "事件循环",
+        "React 状态更新",
+        "浏览器渲染",
+        "性能优化",
+        "Web 安全",
+        "工程化与发布"
+      ],
+      "expectedEmpty": true,
+      "expectedChapterIds": [],
+      "acceptableChapterIds": [],
+      "irrelevantChapterIds": [
+        "web-frontend-9683c6565c1e",
+        "web-frontend-02222336e372",
+        "web-frontend-a975414968a4",
+        "web-frontend-70dbf0e197de",
+        "web-frontend-bf710b8d41d6",
+        "web-frontend-2c3e31fb13b5"
+      ]
+    },
+    {
+      "id": "Q20",
+      "roleSlug": "qa-engineer",
+      "query": "MySQL 联合索引为什么强调最左前缀",
+      "category": "cross-role",
+      "expectedChapterTitles": [],
+      "acceptableChapterTitles": [],
+      "irrelevantChapterTitles": [
+        "测试设计",
+        "接口测试",
+        "缺陷定位",
+        "自动化分层",
+        "性能测试",
+        "异步系统测试",
+        "质量度量"
+      ],
+      "expectedEmpty": true,
+      "expectedChapterIds": [],
+      "acceptableChapterIds": [],
+      "irrelevantChapterIds": [
+        "qa-engineer-3d9be5fe8cb6",
+        "qa-engineer-53f1719d9efa",
+        "qa-engineer-1a65f5cbaafe",
         "qa-engineer-40666bbf3e8c",
         "qa-engineer-ae8a1976196a",
         "qa-engineer-2e6d564492b1",

@@ -9,6 +9,7 @@ import { DashboardSchema } from "@/contracts/dashboard";
 import { InterviewReportSchema } from "@/contracts/report";
 import {
   RealtimeVoiceIcePatchRequestSchema,
+  RealtimeVoiceGatewayOfferRequestSchema,
   RealtimeVoiceOfferRequestSchema,
   RealtimeVoiceOfferResponseSchema,
   RealtimeVoicePauseMessageSchema,
@@ -495,6 +496,36 @@ describe("API 契约", () => {
       "auto",
       "manual",
     ]);
+  });
+
+  it("内部 offer 载荷透传会话输入模式，并为旧服务默认 auto", () => {
+    const sessionId = "8e4c7eb1-b16f-4d28-a561-c55a03f5a9b2";
+    const offer = {
+      sdp: "v=0",
+      type: "offer" as const,
+      request_data: {
+        offerloopSessionId: sessionId,
+      },
+    };
+
+    expect(
+      RealtimeVoiceGatewayOfferRequestSchema.parse(offer).request_data,
+    ).toEqual({
+      offerloopSessionId: sessionId,
+      inputMode: "auto",
+    });
+    expect(
+      RealtimeVoiceGatewayOfferRequestSchema.parse({
+        ...offer,
+        request_data: {
+          offerloopSessionId: sessionId,
+          inputMode: "manual",
+        },
+      }).request_data,
+    ).toEqual({
+      offerloopSessionId: sessionId,
+      inputMode: "manual",
+    });
   });
 
   it("实时语音回合把 UUID turnId 直接用作回答幂等键", () => {

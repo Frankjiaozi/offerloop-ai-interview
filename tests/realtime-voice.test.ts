@@ -166,4 +166,32 @@ describe("实时语音网关消息", () => {
     clearStoredVoiceSession(storage, interviewId);
     expect(readStoredVoiceSession(storage, interviewId)).toBeNull();
   });
+
+  it("旧存储会话缺少 inputMode 时继续按 auto 复用", () => {
+    const interviewId = "8e4c7eb1-b16f-4d28-a561-c55a03f5a9b2";
+    const sessionId = "2f3cb13c-8fc4-41e2-8f16-3e1d420e1c06";
+    const storage = new Map<string, string>();
+    storage.set(
+      `offerloop:voice-session:${interviewId}`,
+      JSON.stringify({
+        sessionId,
+        interviewId,
+        transport: "small-webrtc",
+        offerUrl: `/api/speech/realtime/sessions/${sessionId}/offer`,
+        expiresAt: new Date(Date.now() + 60_000).toISOString(),
+      }),
+    );
+
+    expect(
+      readStoredVoiceSession(
+        {
+          getItem: (key) => storage.get(key) ?? null,
+        },
+        interviewId,
+      ),
+    ).toMatchObject({
+      sessionId,
+      inputMode: "auto",
+    });
+  });
 });

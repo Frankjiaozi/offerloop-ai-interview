@@ -326,6 +326,23 @@ export type RealtimeVoiceOfferRequest = z.infer<
   typeof RealtimeVoiceOfferRequestSchema
 >;
 
+/**
+ * Next.js 服务端转发给内部 Voice Gateway `/api/offer` 的载荷。
+ *
+ * `inputMode` 必须来自会话创建时固定的模式，不能让浏览器通过 offer 重新指定。
+ * 旧 Next.js 服务未发送该字段时，Voice Gateway 按 `auto` 兼容。
+ */
+export const RealtimeVoiceGatewayOfferRequestSchema =
+  RealtimeVoiceOfferRequestSchema.extend({
+    request_data: z.object({
+      offerloopSessionId: z.uuid(),
+      inputMode: RealtimeVoiceInputModeSchema.default("auto"),
+    }),
+  });
+export type RealtimeVoiceGatewayOfferRequest = z.infer<
+  typeof RealtimeVoiceGatewayOfferRequestSchema
+>;
+
 export const RealtimeVoiceOfferResponseSchema = z.object({
   sdp: z.string().min(1).max(1_000_000),
   type: z.literal("answer"),

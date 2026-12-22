@@ -312,6 +312,8 @@
 
 `inputMode` 可选，取值为 `auto` 或 `manual`，省略时为 `auto`；响应返回创建会话时选定的模式。旧服务省略响应字段时，前端必须按 `auto` 处理。输入模式在会话创建后固定，同一会话断线重连继续使用原模式；切换模式必须先释放旧会话再重新创建。非法值返回 `422 VOICE_SESSION_INVALID`。
 
+契约合并不代表运行时已经支持 `manual`。在 Next.js 服务端和 Voice Gateway 完成手动模式实现前，服务端收到 `inputMode="manual"` 必须明确返回 `422 VOICE_SESSION_INVALID`，不得静默降级为 `auto`；省略 `inputMode` 的现有客户端仍按 `auto` 运行。实现完成后也必须先按“服务端和网关 -> 前端接入”的顺序启用 `manual`。
+
 `offerUrl` 必须是 `/api/speech/realtime/sessions/{sessionId}/offer`，且其中的 UUID 必须与同一响应里的 `sessionId` 严格一致。`expiresAt` 由服务端设置，最晚不晚于绑定面试的 `deadlineAt`。
 
 生命周期规则：
@@ -335,10 +337,10 @@
 1. 麦克风默认关闭。页面点击“开始回答”后自行启用采集并开始接收实时转写；点击“回答完毕”后立即关闭麦克风，不等待网关停说计时。
 2. 网关继续通过标准 RTVI `user-transcription` 消息发送实时识别的 interim / final 结果。`final=true` 只表示当前 STT 句子片段结束，不代表整轮回答或 REST 提交结束。
 3. 页面拥有本轮回答草稿。多句转写必须按顺序累计，后面的句子不能覆盖前面已经确认的片段；用户用键盘修改后的内容优先于识别结果。点击“回答完毕”后，页面丢弃该轮迟到的转写事件，不能再改动已提交文本。
-4. 页面点击“回答完毕”后直接调用 `POST /api/interviews/{id}/answers`，以 `inputMode: "voice"` 提交当前编辑后的草稿。首次提交该轮回答时生成一个 UUID `turnId`，作为回答接口的 `clientMessageId`；网络失败重试必须复用同一 `turnId` 和同一文本，不得重新生成幂等键。
+4. 页面点击“回答完毕”后直接调用 `POST /api/interviews/{id}/answers`，以 `inputMode: "voice"` 提交当前编辑后的草稿。首次真正向 REST 接口发送当前草稿时生成一个 UUID `turnId`，作为回答接口的 `clientMessageId`。若请求可能已经到达服务端（网络中断、超时、响应无法解析、5xx 或其他结果未知），页面必须保持该轮文本不可编辑，并使用同一文本和同一 `turnId` 重试；服务端收到重复的 `clientMessageId` 时返回首次已落库的回答与面试官回复，不得拿新文本覆盖旧记录。只有本地校验失败，或服务端返回契约明确保证尚未落库的确定性校验失败（例如 `422` 参数校验）时，页面才可重新开放草稿编辑；若文本发生变化，下一次实际发送使用新的 UUID `turnId`，文本未变化时可继续使用原 `turnId`。
 5. 保存成功后，页面发送 `offerloop.speak` 以及接收 `offerloop.playback` 时，`replyToTurnId` 使用上述页面生成的 `turnId`。它会关联本轮回答与后续面试官播报。
 6. 手动模式网关不得自动发送 `offerloop.user-turn`，也不得自动调用回答接口。手动模式不使用 `offerloop.pause-turn`；该消息只保留给 `auto` 模式的停说窗口控制。
-7. 空白、不足 2 字、超过 5000 字、暂停中提交或接口失败的校验与提示仍以回答接口契约为准。未成功提交前，页面保留可编辑草稿和同一 `turnId` 供重试。
+7. 空白、不足 2 字、超过 5000 字、暂停中提交或接口失败的校验与提示仍以回答接口契约为准。本地校验失败或契约明确未落库的确定性校验失败不创建回答记录，可按第 4 条重新编辑；结果未知的失败不得改变文本或 `turnId`。
 
 手动模式不新增“开始回答”或“回答完毕”RTVI 消息；这两个动作由页面本地控制麦克风、草稿和 REST 提交。`inputMode` 只改变回答结束由谁判定和谁提交，不改变 STT/TTS 提供方、面试官播报打断或整场暂停协议。
 
@@ -358,6 +360,23 @@
   "restart_pc": false
 }
 ```
+
+Next.js 服务端向内部 Voice Gateway `POST /api/offer` 转发时，必须在 `request_data` 中同时携带创建会话时固定的会话标识和输入模式：
+
+```json
+{
+  "sdp": "v=0...",
+  "type": "offer",
+  "pc_id": null,
+  "restart_pc": false,
+  "request_data": {
+    "offerloopSessionId": "8e4c7eb1-b16f-4d28-a561-c55a03f5a9b2",
+    "inputMode": "manual"
+  }
+}
+```
+
+`request_data.offerloopSessionId` 必须等于服务端会话记录里的 `sessionId`，`request_data.inputMode` 必须等于该会话创建时固定在服务端记录中的模式，不能由当前 offer 请求或浏览器提交的值决定；页面可在 `sessionStorage` 缓存同一模式以复用原会话。同一会话的重连、重发 offer 或 `restart_pc=true` 必须继续使用同一个 `inputMode`，不能让浏览器在 offer 中重新指定。新服务端始终显式发送该字段；旧服务端未发送时，Voice Gateway 必须按 `auto` 兼容。`request_data` 是 Next.js 服务端与 Voice Gateway 之间的内部字段，不属于浏览器可写的公开 offer 请求，也不应出现在 OpenAPI 或同源代理响应中。
 
 成功返回 `200`，响应只包含 SDP answer 与连接标识：
 

@@ -38,7 +38,7 @@ export const PEAK_DEFS: readonly PeakDef[] = [
     z: -1.1,
     sigma: 0.78,
     off: [0, -66, 1],
-    hue: "#E77F66",
+    hue: "#CE7A5C",
   },
   {
     key: "technical",
@@ -46,7 +46,7 @@ export const PEAK_DEFS: readonly PeakDef[] = [
     z: -0.4,
     sigma: 0.7,
     off: [-54, -58, -1],
-    hue: "#EDA262",
+    hue: "#D4A066",
   },
   {
     key: "logic",
@@ -54,7 +54,7 @@ export const PEAK_DEFS: readonly PeakDef[] = [
     z: 0.75,
     sigma: 0.62,
     off: [52, -58, 1],
-    hue: "#DF8A92",
+    hue: "#BC6456",
   },
   {
     key: "depth",
@@ -62,7 +62,7 @@ export const PEAK_DEFS: readonly PeakDef[] = [
     z: 1.85,
     sigma: 0.64,
     off: [0, -78, 1],
-    hue: "#C695A5",
+    hue: "#AD8472",
   },
   {
     key: "roleFit",
@@ -70,7 +70,7 @@ export const PEAK_DEFS: readonly PeakDef[] = [
     z: 0.95,
     sigma: 0.6,
     off: [46, -48, 1],
-    hue: "#D8979C",
+    hue: "#CC917F",
   },
 ];
 
@@ -142,10 +142,10 @@ const PARAMS = {
   mapMix: 0.25,
   mapFloor: 0.28,
   mapGamma: 1.0,
-  cLow: "#B4C2A6",
+  cLow: "#D8CAB3",
   cHigh: "#FBF8F1",
-  cRed: "#D84C43",
-  cSlab: "#EDEAE4",
+  cRed: "#C8554A",
+  cSlab: "#EAE5DD",
   redMin: 75,
   redLayers: 3,
   pn: 30000,
@@ -265,16 +265,16 @@ function fbm(x: number, z: number) {
   return s;
 }
 
-/* ===== 高度色带：鼠尾草绿 → 奶黄 → 蜜桃 → 玫瑰，峰顶留白 ===== */
+/* ===== 高度色带：暖灰纸 → 沙色 → 焦糖 → 陶土，峰顶留白 ===== */
 const RAMP_STOPS: Array<[number, string]> = [
-  [0.0, "#B4C2A6"],
-  [0.13, "#C7CFAF"],
-  [0.27, "#E2DDB7"],
-  [0.43, "#F1E1B9"],
-  [0.59, "#F3C79B"],
-  [0.75, "#EDA98A"],
-  [0.89, "#E38D85"],
-  [1.0, "#D97F89"],
+  [0.0, "#D8CAB3"],
+  [0.13, "#DFD1BA"],
+  [0.27, "#E5D6BC"],
+  [0.43, "#E9D2B0"],
+  [0.59, "#E4C2A0"],
+  [0.75, "#D8A684"],
+  [0.89, "#CB8E6D"],
+  [1.0, "#BD7B5E"],
 ];
 function rampAt(stops: Array<[number, THREE.Color]>, t: number) {
   for (let i = 1; i < stops.length; i += 1) {
@@ -597,7 +597,7 @@ export function createTerrainScene(
     scene.add(dot);
     const ringMat = () =>
       new THREE.MeshBasicMaterial({
-        color: 0xd84c43,
+        color: 0xc8554a,
         transparent: true,
         opacity: 0,
         depthWrite: false,
@@ -669,7 +669,7 @@ export function createTerrainScene(
         [t, new THREE.Color(i === 0 ? P.cLow : hex)] as [number, THREE.Color],
     );
     const cCap = new THREE.Color(P.cHigh);
-    const cSand = new THREE.Color("#EFE4C6");
+    const cSand = new THREE.Color("#F0E7D6");
     const hues = peaks.map((p) => new THREE.Color(p.hue));
     U.uAccent.value.set(P.cRed);
     U.uStep.value = P.step;

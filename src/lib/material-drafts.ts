@@ -34,21 +34,21 @@ export const MATERIAL_DRAFT_DEFINITIONS: Record<
 > = {
   resume: {
     label: "简历",
-    description: "让面试官围绕你的真实项目、技术栈和经历追问。",
+    description: "围绕真实项目、技术栈和经历追问。",
     titlePlaceholder: "例如：后端开发实习简历",
     contentPlaceholder:
       "粘贴简历正文。可以保留教育经历、项目经历、技术栈和成果。",
   },
   jd: {
     label: "目标 JD",
-    description: "系统会结合岗位要求和你填写的 JD，调整追问重点和岗位匹配度评分。",
+    description: "结合岗位要求，强化追问重点和匹配度评分。",
     titlePlaceholder: "例如：某公司 Java 后端校招 JD",
     contentPlaceholder:
       "粘贴目标岗位的职责、任职要求、技术栈和加分项。",
   },
   project: {
     label: "项目材料",
-    description: "补充一个最希望被深挖的项目，建议写清背景、职责和结果。",
+    description: "补充最想被深挖的项目、职责与结果。",
     titlePlaceholder: "例如：校园二手交易平台",
     contentPlaceholder:
       "说明项目背景、你的职责、关键取舍、技术难点、指标和最终结果。",

@@ -16,17 +16,26 @@ import {
 import type { InterviewSession } from "@/contracts/interview";
 import { interviewApi } from "@/lib/api/interview";
 import { cn, formatDuration } from "@/lib/utils";
-import { AppShell } from "@/components/app-shell";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 
 type FilterValue = "all" | "in_progress" | "completed";
+
+const statusFilters: readonly {
+  value: FilterValue;
+  label: string;
+}[] = [
+  { value: "all", label: "全部" },
+  { value: "in_progress", label: "进行中" },
+  { value: "completed", label: "已完成" },
+];
 
 function formatDate(value: string) {
   return new Intl.DateTimeFormat("zh-CN", {
     year: "numeric",
-    month: "short",
-    day: "numeric",
+    month: "2-digit",
+    day: "2-digit",
     hour: "2-digit",
     minute: "2-digit",
   }).format(new Date(value));
@@ -84,164 +93,169 @@ export default function HistoryPage() {
   );
 
   return (
-    <AppShell>
-      <div className="page-container rise-in">
-        <div className="page-header">
-          <div>
-            <span className="page-eyebrow">
-              <Clock3 size={12} />
-              Practice archive
-            </span>
-            <h1 className="page-title">练习记录</h1>
-            <p className="page-subtitle">
-              每一场面试都会保留对话、得分和改进建议。未完成会话可以继续，不必一次练完。
-            </p>
-          </div>
-          <Button asChild>
-            <Link href="/interview/new">
-              <Mic2 size={16} />
-              新建面试
-            </Link>
-          </Button>
+    <div className="page-container rise-in workspace-page history-page">
+      <header className="workspace-page-heading">
+        <div>
+          <span className="workspace-kicker">
+            <Clock3 size={13} />
+            PRACTICE ARCHIVE
+          </span>
+          <h1>练习记录</h1>
+          <p>
+            每一场面试都会保留对话、得分和改进建议。未完成会话可以继续，
+            不必一次练完。
+          </p>
+        </div>
+        <Button asChild className="workspace-primary-action">
+          <Link href="/interview/new">
+            <Mic2 size={16} />
+            新建面试
+          </Link>
+        </Button>
+      </header>
+
+      <section className="history-filter-bar" aria-label="练习记录筛选">
+        <div className="history-status-filter">
+          <SegmentedControl
+            ariaLabel="按状态筛选"
+            options={statusFilters}
+            value={filter}
+            onChange={setFilter}
+          />
         </div>
 
-        <div className="mb-5 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="segmented" role="group" aria-label="按状态筛选">
-              {[
-                { value: "all" as const, label: "全部" },
-                { value: "in_progress" as const, label: "进行中" },
-                { value: "completed" as const, label: "已完成" },
-              ].map((item) => (
-                <button
-                  type="button"
-                  key={item.value}
-                  className={`segment ${filter === item.value ? "active" : ""}`}
-                  onClick={() => setFilter(item.value)}
-                  aria-pressed={filter === item.value}
-                >
-                  {item.label}
-                </button>
-              ))}
-            </div>
-            <Badge>
-              <Filter size={12} />
-              {filtered.length} 条记录
-            </Badge>
-          </div>
-          {roleOptions.length > 0 && (
-            <div
-              className="flex flex-wrap items-center gap-2"
-              role="group"
-              aria-label="按岗位筛选"
+        {roleOptions.length > 0 && (
+          <div
+            className="history-role-filter"
+            role="group"
+            aria-label="按岗位筛选"
+          >
+            <span>岗位</span>
+            <button
+              type="button"
+              className={cn(roleFilter === "all" && "selected")}
+              onClick={() => setRoleFilter("all")}
+              aria-pressed={roleFilter === "all"}
             >
-              <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--muted)]">
-                岗位
-              </span>
+              全部岗位
+            </button>
+            {roleOptions.map((role) => (
               <button
                 type="button"
-                className={cn(
-                  "chip cursor-pointer",
-                  roleFilter === "all" && "accent",
-                )}
-                onClick={() => setRoleFilter("all")}
-                aria-pressed={roleFilter === "all"}
+                key={role.value}
+                className={cn(roleFilter === role.value && "selected")}
+                onClick={() => setRoleFilter(role.value)}
+                aria-pressed={roleFilter === role.value}
               >
-                全部岗位
+                {role.label}
               </button>
-              {roleOptions.map((role) => (
-                <button
-                  type="button"
-                  key={role.value}
-                  className={cn(
-                    "chip cursor-pointer",
-                    roleFilter === role.value && "accent",
-                  )}
-                  onClick={() => setRoleFilter(role.value)}
-                  aria-pressed={roleFilter === role.value}
-                >
-                  {role.label}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
+            ))}
+          </div>
+        )}
 
-        <section className="panel overflow-hidden">
-          {loading ? (
-            Array.from({ length: 4 }).map((_, index) => (
-              <div className="list-card animate-pulse" key={index}>
-                <div className="h-9 w-9 rounded-xl bg-black/5" />
-                <div className="flex-1">
-                  <div className="h-4 w-1/3 rounded bg-black/5" />
-                  <div className="mt-2 h-3 w-1/2 rounded bg-black/5" />
-                </div>
-              </div>
-            ))
-          ) : error ? (
-            <div className="empty-state" role="alert">
+        <span className="history-count">
+          <Filter size={13} />
+          {filtered.length} 条记录
+        </span>
+      </section>
+
+      <section className="history-list-panel">
+        {loading ? (
+          Array.from({ length: 6 }).map((_, index) => (
+            <div className="history-row history-row-skeleton" key={index}>
+              <span />
               <div>
-                <div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-[var(--danger-soft)] text-[var(--danger)]">
-                  <AlertCircle size={21} />
-                </div>
-                <h3>练习记录加载失败</h3>
-                <p>{error}</p>
-                <Button type="button" onClick={loadSessions} className="mt-5">
-                  <RefreshCw size={16} />
-                  重试
-                </Button>
+                <i />
+                <i />
               </div>
             </div>
-          ) : filtered.length ? (
-            filtered.map((session) => (
+          ))
+        ) : error ? (
+          <EmptyState
+            role="alert"
+            tone="danger"
+            icon={<AlertCircle size={21} />}
+            title="练习记录加载失败"
+            description={error}
+            action={
+              <Button type="button" onClick={loadSessions}>
+                <RefreshCw size={16} />
+                重试
+              </Button>
+            }
+          />
+        ) : filtered.length ? (
+          filtered.map((session) => {
+            const completed = session.status === "completed";
+            return (
               <Link
                 href={
-                  session.status === "completed"
+                  completed
                     ? `/report/${session.id}`
                     : `/interview/${session.id}`
                 }
-                className="list-card"
+                className="history-row"
                 key={session.id}
               >
-                <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent)]">
-                  {session.status === "completed" ? (
-                    <CheckCircle2 size={19} />
-                  ) : (
-                    <PlayCircle size={19} />
+                <span
+                  className={cn(
+                    "history-row-icon",
+                    completed && "completed",
                   )}
-                </div>
-                <div className="list-card-main">
-                  <h3>{session.title}</h3>
-                  <p>
+                  aria-hidden="true"
+                >
+                  {completed ? (
+                    <CheckCircle2 size={18} />
+                  ) : (
+                    <PlayCircle size={18} />
+                  )}
+                </span>
+                <span className="history-row-main">
+                  <strong>{session.title}</strong>
+                  <small>
                     {session.roleName} · {formatDate(session.startedAt)} ·{" "}
                     {formatDuration(session.elapsedSeconds)}
-                  </p>
-                </div>
-                <Badge tone={session.status === "completed" ? "accent" : "signal"}>
-                  {session.status === "completed" ? "已完成" : "进行中"}
-                </Badge>
-                <span className="hidden w-14 text-right font-display text-xl font-bold text-[var(--accent)] sm:block">
-                  {session.overallScore ?? "—"}
+                  </small>
                 </span>
-                <ArrowRight size={16} className="text-[var(--muted)]" />
+                <span
+                  className={cn(
+                    "history-status",
+                    completed && "completed",
+                  )}
+                >
+                  {completed ? "已完成" : "进行中"}
+                </span>
+                <span
+                  className={cn(
+                    "history-score",
+                    session.overallScore == null && "empty",
+                  )}
+                >
+                  {session.overallScore ?? "—"}
+                  {session.overallScore != null && <small>分</small>}
+                </span>
+                <ArrowRight
+                  size={16}
+                  className="history-row-arrow"
+                  aria-hidden="true"
+                />
               </Link>
-            ))
-          ) : (
-            <div className="empty-state">
-              <div>
-                <div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-[var(--signal-soft)] text-[var(--signal)]">
-                  <CalendarDays size={21} />
-                </div>
-                <h3>这个筛选下还没有记录</h3>
-                <p>换一个筛选条件，或者开始一场新的岗位模拟。</p>
-                <Button asChild className="mt-5">
-                  <Link href="/interview/new">开始第一场面试</Link>
-                </Button>
-              </div>
-            </div>
-          )}
-        </section>
-      </div>
-    </AppShell>
+            );
+          })
+        ) : (
+          <EmptyState
+            tone="warning"
+            icon={<CalendarDays size={21} />}
+            title="这个筛选下还没有记录"
+            description="换一个筛选条件，或者开始一场新的岗位模拟。"
+            action={
+              <Button asChild>
+                <Link href="/interview/new">开始第一场面试</Link>
+              </Button>
+            }
+          />
+        )}
+      </section>
+    </div>
   );
 }

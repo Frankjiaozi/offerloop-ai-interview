@@ -1,10 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
+  applyVoiceTranscriptResult,
   buildVoicePauseInterviewMessage,
   buildVoicePauseTurnMessage,
   buildVoiceSpeakMessage,
   clearStoredVoiceSession,
+  createEmptyVoiceTranscriptAccumulator,
   isOversizedVoiceUserTurnMessage,
+  mergeVoiceTranscriptIntoDraft,
+  noteVoiceTranscriptBoundary,
   parseRealtimeVoicePlaybackEvent,
   parseVoiceUserTurnMessage,
   readRealtimeVoiceError,
@@ -68,6 +72,114 @@ describe("实时语音网关消息", () => {
         reason: "session-paused",
       }),
     ).toMatchObject({ reason: "session-paused" });
+  });
+
+  it("实时转写增量写入草稿时不会覆盖键盘修改", () => {
+    expect(
+      mergeVoiceTranscriptIntoDraft("", "", "我会先说明幂等边界。"),
+    ).toBe("我会先说明幂等边界。");
+    expect(
+      mergeVoiceTranscriptIntoDraft(
+        "我会先说明",
+        "我会先说明",
+        "我会先说明幂等边界。",
+      ),
+    ).toBe("我会先说明幂等边界。");
+    expect(
+      mergeVoiceTranscriptIntoDraft(
+        "重点：我会先说明",
+        "我会先说明",
+        "我会先说明幂等边界。",
+      ),
+    ).toBe("重点：我会先说明幂等边界。");
+    expect(
+      mergeVoiceTranscriptIntoDraft(
+        "我的重点：我会先说明幂等边界。",
+        "我会先说明幂等边界。",
+        "我会先说明幂等边界。再补充事务设计。",
+      ),
+    ).toBe("我的重点：我会先说明幂等边界。再补充事务设计。");
+  });
+
+  it("语音停顿后累计多句内容，不再用后一句覆盖前一句", () => {
+    let state = createEmptyVoiceTranscriptAccumulator();
+
+    const first = applyVoiceTranscriptResult(state, "好的", false);
+    state = first.state;
+    expect(first.next).toBe("好的");
+
+    state = noteVoiceTranscriptBoundary(state);
+    const second = applyVoiceTranscriptResult(
+      state,
+      "我会先说明幂等边界",
+      false,
+    );
+    state = second.state;
+    expect(second.previous).toBe("好的");
+    expect(second.next).toBe("好的\n我会先说明幂等边界");
+
+    const completed = applyVoiceTranscriptResult(
+      state,
+      "我会先说明幂等边界。",
+      true,
+    );
+    state = completed.state;
+    expect(completed.next).toBe("好的\n我会先说明幂等边界。");
+
+    const third = applyVoiceTranscriptResult(
+      state,
+      "然后补充事务设计。",
+      false,
+    );
+    expect(third.next).toBe(
+      "好的\n我会先说明幂等边界。\n然后补充事务设计。",
+    );
+  });
+
+  it("同一句识别纠错不会残留旧文本，停顿后继续说也不会重复前缀", () => {
+    let state = applyVoiceTranscriptResult(
+      createEmptyVoiceTranscriptAccumulator(),
+      "我要",
+      false,
+    ).state;
+    const corrected = applyVoiceTranscriptResult(state, "我会", false);
+    state = corrected.state;
+    expect(corrected.next).toBe("我会");
+
+    state = noteVoiceTranscriptBoundary(state);
+    const continued = applyVoiceTranscriptResult(
+      state,
+      "我会继续说明。",
+      false,
+    );
+    expect(continued.previous).toBe("我会");
+    expect(continued.next).toBe("我会继续说明。");
+  });
+
+  it("多段累计结果写入可编辑草稿后保留开头键盘修改", () => {
+    let state = createEmptyVoiceTranscriptAccumulator();
+    let draft = "";
+
+    const record = (text: string, final = false) => {
+      const update = applyVoiceTranscriptResult(state, text, final);
+      state = update.state;
+      draft = mergeVoiceTranscriptIntoDraft(
+        draft,
+        update.previous,
+        update.next,
+      );
+    };
+
+    record("好的");
+    state = noteVoiceTranscriptBoundary(state);
+    record("我会说明幂等边界");
+    draft = `重点：${draft}`;
+    record("我会说明幂等边界。", true);
+    record("最后补充事务设计。");
+
+    expect(draft).toBe(
+      "重点：好的\n我会说明幂等边界。\n最后补充事务设计。",
+    );
   });
 
   it("暂停消息按契约区分停顿自动提交和暂停整场面试", () => {

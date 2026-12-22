@@ -1,89 +1,125 @@
-import { Lightbulb, Sparkles, Square } from "lucide-react";
-import type { InterviewSession } from "@/contracts/interview";
-import { Button } from "@/components/ui/button";
+"use client";
+
+import { AudioLines, MessageSquareText } from "lucide-react";
+import type {
+  InterviewMessage,
+  InterviewSession,
+} from "@/contracts/interview";
+import {
+  InterviewMessageList,
+  type PendingTranscriptAnswer,
+} from "./interview-message-list";
 
 interface InterviewSidebarProps {
   session: InterviewSession;
+  messages?: InterviewMessage[];
   progressPercent: number;
   questionNumber: number;
+  elapsedSeconds?: number;
+  timeExpired?: boolean;
   sending: boolean;
+  pendingAnswer?: PendingTranscriptAnswer | null;
   finishing: boolean;
   voiceConnecting: boolean;
   onRequestFinish: () => void;
 }
 
+const categoryLabels = {
+  technical: "专业能力",
+  project: "项目经验",
+  scenario: "问题解决",
+  behavior: "表达与协作",
+} as const;
+
 export function InterviewSidebar({
   session,
+  messages = [],
   progressPercent,
   questionNumber,
+  elapsedSeconds = session.elapsedSeconds,
+  timeExpired = false,
   sending,
-  finishing,
-  voiceConnecting,
-  onRequestFinish,
+  pendingAnswer = null,
 }: InterviewSidebarProps) {
+  const remainingMinutes = Math.max(
+    0,
+    Math.ceil(
+      (session.durationMinutes * 60 - Math.max(0, elapsedSeconds)) / 60,
+    ),
+  );
+  const candidateTurnCount = messages.filter(
+    (message) => message.role === "candidate",
+  ).length;
+  const answeredCount = Math.min(
+    session.questionCount,
+    Math.max(session.currentQuestionIndex, candidateTurnCount),
+  );
+  const displayedProgress = Math.max(
+    progressPercent,
+    Math.min(1, answeredCount / Math.max(session.questionCount, 1)) * 100,
+  );
+  const currentDimension = session.currentQuestion
+    ? categoryLabels[session.currentQuestion.category]
+    : "综合能力";
+
   return (
-    <aside className="chat-aside">
-      <section className="panel aside-card">
-        <div className="flex items-center justify-between">
-          <h3>
-            <Sparkles size={14} className="text-[var(--accent)]" />
-            面试进度
-          </h3>
-          <span className="font-display text-lg font-bold">
-            {questionNumber}/{session.questionCount}
-          </span>
+    <aside className="room-transcript-panel">
+      <div className="room-transcript-heading">
+        <div>
+          <MessageSquareText size={19} />
+          <h2>实时转录</h2>
         </div>
-        <div className="progress-track">
-          <div style={{ width: `${progressPercent}%` }} />
-        </div>
-        {session.currentQuestion && (
-          <div className="question-preview">
-            <span className="mb-1 block text-[10px] font-extrabold uppercase tracking-wider text-[var(--accent)]">
-              Current focus
-            </span>
-            {session.currentQuestion.prompt}
+        <span>
+          <AudioLines size={18} />
+          <span className="sr-only">语音活动指示</span>
+        </span>
+      </div>
+
+      <div className="room-transcript-body">
+        {messages.length === 0 && !pendingAnswer ? (
+          <div className="room-transcript-empty">
+            <span>对话开始后，回答与面试官追问会实时显示在这里。</span>
           </div>
+        ) : (
+          <InterviewMessageList
+            messages={messages}
+            sending={sending}
+            pendingAnswer={pendingAnswer}
+            plain
+          />
         )}
-      </section>
+      </div>
 
-      <section className="panel aside-card">
-        <h3>
-          <Lightbulb size={14} className="text-[var(--signal)]" />
-          回答提示
-        </h3>
-        <div className="space-y-3 text-[11px] leading-5 text-[var(--muted)]">
-          <p className="m-0">
-            <strong className="text-[var(--ink-soft)]">先结论：</strong>
-            用一句话正面回答，再展开原理。
-          </p>
-          <p className="m-0">
-            <strong className="text-[var(--ink-soft)]">再取舍：</strong>
-            说明方案边界、成本或失败场景。
-          </p>
-          <p className="m-0">
-            <strong className="text-[var(--ink-soft)]">补证据：</strong>
-            用项目、数据或验证方式证明判断。
-          </p>
+      <div className="room-transcript-progress">
+        <div>
+          <span>本场进度</span>
+          <strong>{Math.round(displayedProgress)}% 完成</strong>
         </div>
-      </section>
+        <div className="room-progress-track">
+          <div style={{ width: `${displayedProgress}%` }} />
+        </div>
+      </div>
 
-      <section className="panel aside-card">
-        <h3>
-          <Square size={13} className="text-[var(--danger)]" />
-          提前结束
-        </h3>
-        <p className="mb-3 text-[11px] leading-5 text-[var(--muted)]">
-          至少保存一条回答后，才能基于当前内容生成报告。
-        </p>
-        <Button
-          variant="danger"
-          className="w-full"
-          onClick={onRequestFinish}
-          disabled={sending || finishing || voiceConnecting}
-        >
-          结束并生成报告
-        </Button>
-      </section>
+      <div className="room-transcript-stats">
+        <div>
+          <strong>
+            {String(Math.min(questionNumber, session.questionCount)).padStart(
+              2,
+              "0",
+            )}{" "}
+            / {String(session.questionCount).padStart(2, "0")}
+          </strong>
+          <span>已完成 {answeredCount} 题</span>
+        </div>
+        <div>
+          <strong>{timeExpired ? "00" : `约 ${remainingMinutes}`} 分钟</strong>
+          <span>{timeExpired ? "时间已到" : "剩余时间"}</span>
+        </div>
+        <div>
+          <strong>{currentDimension}</strong>
+          <span>当前维度</span>
+        </div>
+      </div>
     </aside>
   );
 }

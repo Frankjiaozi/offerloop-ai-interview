@@ -2,9 +2,6 @@
 
 import { useEffect, useState } from "react";
 import {
-  CheckCircle2,
-  Eye,
-  EyeOff,
   KeyRound,
   LoaderCircle,
   Save,
@@ -22,6 +19,21 @@ import type {
 import { settingsApi } from "@/lib/api/settings";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
+import { FormField } from "@/components/ui/form-field";
+import { PasswordInput } from "@/components/ui/password-input";
+import { ResultNotice } from "@/components/ui/result-notice";
+import { SegmentedControl } from "@/components/ui/segmented-control";
+
+const providerOptions = [
+  { value: "mock", label: "离线规则引擎" },
+  { value: "openai-compatible", label: "OpenCode Go / 兼容接口" },
+] as const;
+
+const wireApiOptions = [
+  { value: "responses", label: "Responses（OpenCode Go）" },
+  { value: "chat-completions", label: "Chat Completions" },
+] as const;
 
 export function ModelSettingsPanel() {
   const [settings, setSettings] = useState<ProviderSettings | null>(null);
@@ -99,16 +111,22 @@ export function ModelSettingsPanel() {
 
   if (loading) {
     return (
-      <div className="panel empty-state">
-        <p>正在读取模型配置……</p>
-      </div>
+      <EmptyState className="panel" description="正在读取模型配置……" />
     );
   }
 
   return (
-    <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
-      <section className="panel form-section mt-0">
-        <div className="mb-4 flex justify-end">
+    <div className="settings-model-layout">
+      <section
+        id="model-settings"
+        className="settings-card settings-form-card scroll-mt-24"
+      >
+        <div className="settings-card-heading">
+          <div>
+            <span>MODEL PROVIDER</span>
+            <h2>推理服务</h2>
+            <p>配置模型协议、连接地址和生成参数。</p>
+          </div>
           {settings?.hasApiKey ? (
             <Badge tone="accent">
               <ShieldCheck size={12} />
@@ -123,73 +141,29 @@ export function ModelSettingsPanel() {
         </div>
 
         <div className="form-label">推理提供方</div>
-        <div className="segmented">
-          <button
-            type="button"
-            className={`segment ${form.provider === "mock" ? "active" : ""}`}
-            aria-pressed={form.provider === "mock"}
-            onClick={() =>
-              setForm((current) => ({ ...current, provider: "mock" }))
-            }
-          >
-            离线规则引擎
-          </button>
-          <button
-            type="button"
-            className={`segment ${
-              form.provider === "openai-compatible" ? "active" : ""
-            }`}
-            aria-pressed={form.provider === "openai-compatible"}
-            onClick={() =>
-              setForm((current) => ({
-                ...current,
-                provider: "openai-compatible",
-              }))
-            }
-          >
-            OpenCode Go / 兼容接口
-          </button>
-        </div>
+        <SegmentedControl
+          ariaLabel="推理提供方"
+          options={providerOptions}
+          value={form.provider}
+          onChange={(provider) =>
+            setForm((current) => ({ ...current, provider }))
+          }
+        />
 
         <div className="mt-6">
           <div className="form-label">接口协议</div>
-          <div className="segmented">
-            <button
-              type="button"
-              className={`segment ${
-                form.wireApi === "responses" ? "active" : ""
-              }`}
-              aria-pressed={form.wireApi === "responses"}
-              onClick={() =>
-                setForm((current) => ({
-                  ...current,
-                  wireApi: "responses",
-                }))
-              }
-            >
-              Responses（OpenCode Go）
-            </button>
-            <button
-              type="button"
-              className={`segment ${
-                form.wireApi === "chat-completions" ? "active" : ""
-              }`}
-              aria-pressed={form.wireApi === "chat-completions"}
-              onClick={() =>
-                setForm((current) => ({
-                  ...current,
-                  wireApi: "chat-completions",
-                }))
-              }
-            >
-              Chat Completions
-            </button>
-          </div>
+          <SegmentedControl
+            ariaLabel="接口协议"
+            options={wireApiOptions}
+            value={form.wireApi}
+            onChange={(wireApi) =>
+              setForm((current) => ({ ...current, wireApi }))
+            }
+          />
         </div>
 
         <div className="mt-6 grid gap-4 sm:grid-cols-2">
-          <label className="block">
-            <span className="form-label">Base URL</span>
+          <FormField label="Base URL">
             <input
               className="text-input"
               value={form.baseUrl}
@@ -202,9 +176,8 @@ export function ModelSettingsPanel() {
               }
               placeholder="http://127.0.0.1:57321/v1"
             />
-          </label>
-          <label className="block">
-            <span className="form-label">模型名称</span>
+          </FormField>
+          <FormField label="模型名称">
             <input
               className="text-input"
               value={form.model}
@@ -217,37 +190,29 @@ export function ModelSettingsPanel() {
               }
               placeholder="deepseek-v4.1-flash"
             />
-          </label>
+          </FormField>
         </div>
 
-        <label className="mt-4 block">
-          <span className="form-label">API Key</span>
-          <div className="relative">
-            <input
-              className="text-input pr-12"
-              type={showKey ? "text" : "password"}
-              value={apiKey}
-              disabled={form.provider === "mock"}
-              onChange={(event) => setApiKey(event.target.value)}
-              placeholder={
-                settings?.hasApiKey
-                  ? "已配置，留空表示不修改"
-                  : "输入 OpenCode Go Token"
-              }
-              autoComplete="new-password"
-            />
-            <button
-              type="button"
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--muted)]"
-              onClick={() => setShowKey((current) => !current)}
-              aria-label={showKey ? "隐藏 API Key" : "显示 API Key"}
-            >
-              {showKey ? <EyeOff size={16} /> : <Eye size={16} />}
-            </button>
-          </div>
-        </label>
+        <FormField label="API Key" className="mt-4">
+          <PasswordInput
+            value={apiKey}
+            onChange={setApiKey}
+            visible={showKey}
+            onToggleVisibility={() => setShowKey((current) => !current)}
+            showLabel="显示 API Key"
+            hideLabel="隐藏 API Key"
+            ariaLabel="API Key"
+            disabled={form.provider === "mock"}
+            placeholder={
+              settings?.hasApiKey
+                ? "已配置，留空表示不修改"
+                : "输入 OpenCode Go Token"
+            }
+            autoComplete="new-password"
+          />
+        </FormField>
         {settings?.hasApiKey && (
-          <label className="mt-3 flex items-center gap-2 text-xs text-[var(--muted)]">
+          <label className="mt-3 flex items-center gap-2 text-xs text-muted">
             <input
               type="checkbox"
               checked={form.clearApiKey}
@@ -264,8 +229,7 @@ export function ModelSettingsPanel() {
         )}
 
         <div className="mt-6 grid gap-4 sm:grid-cols-3">
-          <label className="block">
-            <span className="form-label">最大输出 Token</span>
+          <FormField label="最大输出 Token">
             <input
               className="text-input"
               type="number"
@@ -279,9 +243,8 @@ export function ModelSettingsPanel() {
                 }))
               }
             />
-          </label>
-          <label className="block">
-            <span className="form-label">超时（毫秒）</span>
+          </FormField>
+          <FormField label="超时（毫秒）">
             <input
               className="text-input"
               type="number"
@@ -296,9 +259,8 @@ export function ModelSettingsPanel() {
                 }))
               }
             />
-          </label>
-          <label className="block">
-            <span className="form-label">语音语言</span>
+          </FormField>
+          <FormField label="语音语言">
             <input
               className="text-input"
               value={form.speechLanguage}
@@ -310,10 +272,33 @@ export function ModelSettingsPanel() {
               }
               placeholder="zh-CN"
             />
-          </label>
+          </FormField>
         </div>
 
-        <div className="mt-7 flex flex-wrap gap-2">
+        <div className="settings-actions mt-7 flex flex-wrap gap-2">
+          <Button
+            variant="secondary"
+            onClick={testConnection}
+            disabled={testing}
+          >
+            {testing ? (
+              <LoaderCircle size={16} className="animate-spin" />
+            ) : (
+              <Wifi size={16} />
+            )}
+            {testing ? "正在测试" : "测试连接"}
+          </Button>
+          <Button onClick={saveSettings} disabled={saving}>
+            {saving ? (
+              <LoaderCircle size={16} className="animate-spin" />
+            ) : (
+              <Save size={16} />
+            )}
+            {saving ? "正在保存" : "保存设置"}
+          </Button>
+        </div>
+
+        <div className="settings-mobile-actions" aria-label="模型设置快捷操作">
           <Button
             variant="secondary"
             onClick={testConnection}
@@ -337,39 +322,27 @@ export function ModelSettingsPanel() {
         </div>
 
         {testResult && (
-          <div
-            className={`mt-5 rounded-2xl border p-4 text-sm leading-6 ${
+          <ResultNotice
+            ok={testResult.ok}
+            title={testResult.message}
+            detail={
               testResult.ok
-                ? "border-[rgba(20,107,79,0.16)] bg-[var(--accent-soft)] text-[var(--accent-ink)]"
-                : "border-[rgba(181,73,63,0.18)] bg-[var(--danger-soft)] text-[var(--danger)]"
-            }`}
-          >
-            <div className="flex items-center gap-2 font-bold">
-              {testResult.ok ? (
-                <CheckCircle2 size={16} />
-              ) : (
-                <TriangleAlert size={16} />
-              )}
-              {testResult.message}
-            </div>
-            {testResult.ok && (
-              <div className="mt-1 text-xs opacity-75">
-                实测延迟：{testResult.latencyMs} ms
-              </div>
-            )}
-          </div>
+                ? `实测延迟：${testResult.latencyMs} ms`
+                : undefined
+            }
+          />
         )}
       </section>
 
-      <aside className="space-y-4">
-        <section className="panel-strong p-5">
-          <div className="flex items-center gap-2 font-display text-lg font-bold">
-            <Sparkles size={17} className="text-[var(--accent)]" />
+      <aside className="settings-side">
+        <section className="settings-card settings-status-card">
+          <div className="settings-side-title">
+            <Sparkles size={17} className="text-accent" />
             当前状态
           </div>
-          <dl className="mt-4 space-y-3 text-xs">
+          <dl>
             <div className="flex justify-between gap-3">
-              <dt className="text-[var(--muted)]">运行提供方</dt>
+              <dt className="text-muted">运行提供方</dt>
               <dd className="font-bold">
                 {settings?.provider === "openai-compatible"
                   ? settings.wireApi === "responses"
@@ -379,30 +352,30 @@ export function ModelSettingsPanel() {
               </dd>
             </div>
             <div className="flex justify-between gap-3">
-              <dt className="text-[var(--muted)]">密钥状态</dt>
+              <dt className="text-muted">密钥状态</dt>
               <dd className="font-bold">
                 {settings?.hasApiKey ? "已配置" : "未配置"}
               </dd>
             </div>
             <div className="flex justify-between gap-3">
-              <dt className="text-[var(--muted)]">模型</dt>
+              <dt className="text-muted">模型</dt>
               <dd className="max-w-[170px] truncate font-bold">
                 {settings?.model}
               </dd>
             </div>
             <div className="flex justify-between gap-3">
-              <dt className="text-[var(--muted)]">配置文件</dt>
+              <dt className="text-muted">配置文件</dt>
               <dd className="font-bold">.env.local</dd>
             </div>
           </dl>
         </section>
 
-        <section className="panel p-5">
-          <div className="flex items-center gap-2 text-sm font-bold">
-            <ShieldCheck size={16} className="text-[var(--accent)]" />
+        <section className="settings-card settings-security-card">
+          <div className="settings-side-title">
+            <ShieldCheck size={16} className="text-accent" />
             安全说明
           </div>
-          <ul className="mt-3 space-y-2 pl-4 text-[11px] leading-5 text-[var(--muted)]">
+          <ul>
             <li>密钥不会返回到浏览器。</li>
             <li>密钥只保存在本机 .env.local。</li>
             <li>该文件已被 Git 忽略。</li>
@@ -410,16 +383,16 @@ export function ModelSettingsPanel() {
           </ul>
         </section>
 
-        <section className="rounded-2xl border border-[rgba(238,139,70,0.18)] bg-[var(--signal-soft)] p-4 text-xs leading-6 text-[#88411d]">
+        <section className="settings-warning-card">
           <TriangleAlert size={15} className="mb-1 inline-block" />
           保存设置后需要重启开发服务才会生效。当前页面会保留已保存的密钥，
           但不会显示原文。
         </section>
 
         {restartRequired && (
-          <div className="rounded-2xl border border-[var(--line)] bg-white/65 p-4 text-xs leading-6 text-[var(--ink-soft)]">
+          <div className="settings-restart-card">
             已写入配置。请停止当前服务，然后重新执行：
-            <code className="mt-2 block rounded-lg bg-black/5 px-3 py-2 font-mono">
+            <code>
               pnpm dev
             </code>
           </div>

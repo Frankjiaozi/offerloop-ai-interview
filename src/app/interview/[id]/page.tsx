@@ -1,19 +1,47 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import { useParams, useRouter } from "next/navigation";
-import { ArrowLeft, Clock3 } from "lucide-react";
+import {
+  ArrowLeft,
+  AudioLines,
+  Clock3,
+  LogOut,
+  MicOff,
+  Pause,
+  Play,
+} from "lucide-react";
 import { toast } from "sonner";
-import { AppShell } from "@/components/app-shell";
 import { FinishInterviewDialog } from "@/components/interview/finish-interview-dialog";
 import { InterviewComposer } from "@/components/interview/interview-composer";
-import { InterviewMessageList } from "@/components/interview/interview-message-list";
+import type { PendingTranscriptAnswer } from "@/components/interview/interview-message-list";
 import { InterviewSidebar } from "@/components/interview/interview-sidebar";
+import { InterviewerSpeechStream } from "@/components/interview/interviewer-speech-stream";
 import { useInterviewSession } from "@/components/interview/use-interview-session";
 import { useRealtimeInterviewVoice } from "@/components/interview/use-realtime-interview-voice";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
+import { mergeVoiceTranscriptIntoDraft } from "@/lib/realtime-voice";
 import { formatDuration } from "@/lib/utils";
+
+// 球体依赖 WebGL，只在浏览器里渲染；加载完成前先用原来的静态图占位。
+const InterviewerOrb = dynamic(
+  () =>
+    import("@/components/interview/interviewer-orb").then(
+      (mod) => mod.InterviewerOrb,
+    ),
+  {
+    ssr: false,
+    loading: () => (
+      <img className="interviewer-orb" src="/interviewer-orb.png" alt="" />
+    ),
+  },
+);
+
+function modeLabel(value: "practice" | "stress") {
+  return value === "stress" ? "压力面试" : "自由模拟";
+}
 
 export default function InterviewRoomPage() {
   const params = useParams<{ id: string }>();
@@ -21,7 +49,11 @@ export default function InterviewRoomPage() {
   const id = Array.isArray(params.id) ? params.id[0] : params.id;
   const [input, setInput] = useState("");
   const [finishConfirm, setFinishConfirm] = useState(false);
+  const [showVoiceWaveform, setShowVoiceWaveform] = useState(false);
+  const [pendingTextAnswer, setPendingTextAnswer] =
+    useState<PendingTranscriptAnswer | null>(null);
   const room = useInterviewSession(id);
+  const isPaused = Boolean(room.session?.pausedAt);
   const latestInterviewerMessage =
     [...(room.session?.messages ?? [])]
       .reverse()
@@ -56,11 +88,46 @@ export default function InterviewRoomPage() {
         errorMessage: null,
       };
     },
+    onVoiceTranscript(previousTranscript, nextTranscript) {
+      setInput((current) =>
+        mergeVoiceTranscriptIntoDraft(
+          current,
+          previousTranscript,
+          nextTranscript,
+        ),
+      );
+    },
+    onAnswerAccepted() {
+      setInput("");
+    },
   });
+  const autoVoiceConnectAttemptedRef = useRef(false);
 
-  function handleInputChange(value: string) {
-    setInput(value);
-  }
+  useEffect(() => {
+    if (
+      !room.session ||
+      room.session.pausedAt ||
+      room.isComplete ||
+      autoVoiceConnectAttemptedRef.current ||
+      voice.status !== "disconnected"
+    ) {
+      return;
+    }
+    autoVoiceConnectAttemptedRef.current = true;
+    void voice.connect();
+  }, [
+    room.isComplete,
+    room.session,
+    room.session?.pausedAt,
+    voice.connect,
+    voice.status,
+  ]);
+
+  useEffect(() => {
+    if (room.isComplete && voice.connected) {
+      void voice.disconnect();
+    }
+  }, [room.isComplete, voice.connected, voice.disconnect]);
 
   async function sendAnswer() {
     const session = room.session;
@@ -68,30 +135,56 @@ export default function InterviewRoomPage() {
       !session ||
       !input.trim() ||
       room.sending ||
+      session.pausedAt ||
       voice.status === "connecting" ||
       voice.connected
     ) {
       return;
     }
-    const deadlineReached =
-      Date.now() >=
-      Date.parse(session.startedAt) + session.durationMinutes * 60_000;
+    const deadlineReached = Date.now() >= Date.parse(session.deadlineAt);
     if (deadlineReached) {
       toast.error("本次面试时间已到，请先生成能力报告");
       return;
     }
 
     const content = input.trim();
-    const outcome = await room.submitAnswer(content, "text");
-    if (outcome.applied) {
-      setInput("");
-      if (outcome.interviewerMessage) {
-        voice.speak({
-          utteranceId: outcome.interviewerMessage.id,
-          text: outcome.interviewerMessage.content,
-        });
+    setPendingTextAnswer({ text: content, inputMode: "text" });
+    try {
+      const outcome = await room.submitAnswer(content, "text");
+      if (outcome.applied) {
+        setInput("");
+        if (outcome.interviewerMessage) {
+          voice.speak({
+            utteranceId: outcome.interviewerMessage.id,
+            text: outcome.interviewerMessage.content,
+          });
+        }
       }
+    } finally {
+      setPendingTextAnswer(null);
     }
+  }
+
+  async function toggleInterviewPause() {
+    if (
+      !room.session ||
+      room.pauseUpdating ||
+      room.sending ||
+      room.finishing ||
+      voice.status === "connecting"
+    ) {
+      return;
+    }
+    if (isPaused) {
+      const resumed = await room.setPaused(false);
+      if (!resumed) return;
+      voice.resumeInterview();
+      if (voice.status === "disconnected") void voice.connect();
+      return;
+    }
+    voice.pauseInterview();
+    const paused = await room.setPaused(true);
+    if (!paused) voice.resumeInterview();
   }
 
   async function finishInterview() {
@@ -114,80 +207,253 @@ export default function InterviewRoomPage() {
 
   if (room.loading) {
     return (
-      <AppShell>
-        <div className="page-container py-20">
-          <div className="panel empty-state">
-            <p>正在连接面试间……</p>
-          </div>
+      <div className="interview-room-page">
+        <div className="room-state-card">
+          <EmptyState description="正在连接面试间……" />
         </div>
-      </AppShell>
+      </div>
     );
   }
 
   if (!room.session) {
     return (
-      <AppShell>
-        <div className="page-container py-20">
-          <div className="panel empty-state">
-            <div>
-              <h3>无法加载这场面试</h3>
-              <p>会话可能已删除，或者链接不完整。</p>
-              <Button className="mt-5" onClick={() => router.push("/history")}>
+      <div className="interview-room-page">
+        <div className="room-state-card">
+          <EmptyState
+            title="无法加载这场面试"
+            description="会话可能已删除，或者链接不完整。"
+            action={
+              <Button onClick={() => router.push("/history")}>
                 返回练习记录
               </Button>
-            </div>
-          </div>
+            }
+          />
         </div>
-      </AppShell>
+      </div>
     );
   }
 
   const { session } = room;
-  return (
-    <AppShell>
-      <div className="page-container rise-in">
-        <div className="chat-shell">
-          <section className="panel chat-main">
-            <header className="chat-topbar">
-              <div>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="-ml-2 mr-2 inline-flex align-middle"
-                  onClick={() => router.push("/history")}
-                  aria-label="返回练习记录"
-                >
-                  <ArrowLeft size={17} />
-                </Button>
-                <div className="inline-block align-middle">
-                  <h1>{session.title}</h1>
-                  <p>
-                    {session.roleName} ·{" "}
-                    {session.difficulty === "junior"
-                      ? "基础"
-                      : session.difficulty === "mid"
-                        ? "进阶"
-                        : "挑战"}{" "}
-                    · AI 面试官
-                  </p>
-                </div>
-              </div>
-              <div className="chip-row">
-                <Badge>
-                  <Clock3 size={12} />
-                  {formatDuration(room.elapsed)}
-                </Badge>
-                <Badge tone="accent">
-                  {Math.round(room.progressPercent)}% 完成
-                </Badge>
-                {room.timeExpired && <Badge tone="signal">时间已到</Badge>}
-              </div>
-            </header>
+  const interviewerSpeech =
+    latestInterviewerMessage?.content.trim() ||
+    session.currentQuestion?.prompt?.trim() ||
+    (room.isComplete
+      ? room.timeExpired
+        ? "面试时间已到，可以生成当前能力报告。"
+        : "所有问题已经完成，可以生成能力报告。"
+      : "正在准备下一道面试题……");
+  const interviewerSpeechStreaming = !room.isComplete && voice.botSpeaking;
+  const pendingAnswer: PendingTranscriptAnswer | null =
+    pendingTextAnswer ??
+    (voice.submitting && input.trim().length >= 2
+      ? { text: input.trim(), inputMode: "voice" }
+      : null);
+  const interviewerStatus = isPaused
+    ? "面试已暂停"
+    : room.isComplete
+    ? room.timeExpired
+      ? "面试时间已到"
+      : "本轮问题已经全部完成"
+    : voice.status === "connecting"
+      ? "正在连接实时语音"
+      : voice.botSpeaking
+        ? "正在向你提问"
+        : voice.submitting || room.sending
+          ? "正在整理下一条问题"
+          : voice.userSpeaking
+            ? "正在聆听你的回答"
+            : voice.connected
+              ? "实时语音已连接"
+              : "已准备就绪";
 
-            <InterviewMessageList
-              messages={session.messages ?? []}
-              sending={room.sending}
-            />
+  return (
+    <>
+      <div
+        className={`interview-room-page rise-in ${isPaused ? "paused" : ""}`}
+      >
+        <div
+          className="room-active-content"
+          inert={isPaused}
+          aria-hidden={isPaused || undefined}
+        >
+          <header className="room-topbar">
+          <div className="room-topbar-brand">
+            <span className="room-brand-wave" aria-hidden="true">
+              {Array.from({ length: 6 }).map((_, index) => (
+                <i key={index} />
+              ))}
+            </span>
+            <strong>AI Interview</strong>
+            <span className="room-topbar-divider" />
+            <button
+              type="button"
+              className="room-back-button"
+              onClick={() => router.push("/history")}
+              aria-label="返回练习记录"
+            >
+              <ArrowLeft size={18} />
+            </button>
+          </div>
+
+          <div className="room-topbar-context">
+            <h1>{session.title}</h1>
+            <span aria-hidden="true" />
+            <p>{modeLabel(session.mode)}</p>
+            <span aria-hidden="true" />
+            <p>
+              第 {room.questionNumber} / {session.questionCount} 题
+            </p>
+          </div>
+
+          <div className="room-topbar-status">
+            <span className="room-online">
+              <i />
+              {isPaused ? "面试已暂停" : "AI 面试官在线"}
+            </span>
+            <span>
+              <Clock3 size={16} />
+              {formatDuration(room.elapsed)}
+            </span>
+            <button
+              type="button"
+              className="room-pause-interview-button"
+              onClick={() => void toggleInterviewPause()}
+              disabled={
+                room.pauseUpdating ||
+                room.sending ||
+                room.finishing ||
+                voice.status === "connecting"
+              }
+              aria-label={isPaused ? "继续面试" : "暂停面试"}
+            >
+              {isPaused ? <Play size={16} /> : <Pause size={16} />}
+              <span>{isPaused ? "继续面试" : "暂停面试"}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setFinishConfirm(true)}
+              disabled={
+                room.sending ||
+                room.finishing ||
+                voice.status === "connecting"
+              }
+              aria-label="退出面试间"
+              title="退出面试间并生成报告"
+            >
+              <LogOut size={18} />
+            </button>
+          </div>
+          </header>
+
+          <div className="room-layout">
+          <section className="room-stage">
+            <div
+              className={`interviewer-presence ${
+                showVoiceWaveform ? "waveform-visible" : ""
+              }`}
+            >
+              <div className="interviewer-orb-wrap" aria-hidden="true">
+                <InterviewerOrb
+                  getAudioLevel={voice.getAudioLevel}
+                  userSpeaking={voice.userSpeaking}
+                  botSpeaking={voice.botSpeaking}
+                  paused={isPaused}
+                />
+              </div>
+              <div className="interviewer-presence-copy">
+                <strong>AI 面试官</strong>
+                <span>
+                  <i
+                    className={
+                      voice.userSpeaking ||
+                      voice.botSpeaking ||
+                      voice.submitting ||
+                      room.sending
+                        ? "active"
+                        : ""
+                    }
+                  />
+                  {interviewerStatus}
+                </span>
+                <button
+                  type="button"
+                  className="room-waveform-toggle"
+                  onClick={() =>
+                    setShowVoiceWaveform((current) => !current)
+                  }
+                  aria-label={
+                    showVoiceWaveform
+                      ? "隐藏麦克风声波"
+                      : "显示麦克风声波"
+                  }
+                  aria-pressed={showVoiceWaveform}
+                  aria-controls="room-voice-waveform"
+                  title={
+                    showVoiceWaveform
+                      ? "隐藏麦克风声波"
+                      : "显示麦克风声波"
+                  }
+                >
+                  <AudioLines size={13} />
+                </button>
+              </div>
+              {showVoiceWaveform && (
+                <div
+                  id="room-voice-waveform"
+                  className={`room-waveform ${
+                    voice.userSpeaking ||
+                    voice.botSpeaking ||
+                    voice.submitting ||
+                    room.sending
+                      ? "active"
+                      : ""
+                  }`}
+                  aria-hidden="true"
+                >
+                  {Array.from({ length: 43 }).map((_, index) => (
+                    <i
+                      key={index}
+                      style={{
+                        animationDelay: `${-((index % 7) * 0.11)}s`,
+                      }}
+                    />
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <article
+              className={`room-question-card ${
+                room.isComplete ? "complete" : ""
+              }`}
+            >
+              <div className="room-question-kicker">
+                {room.isComplete
+                  ? "INTERVIEW COMPLETE"
+                  : voice.botSpeaking
+                    ? "INTERVIEWER SPEAKING"
+                    : latestInterviewerMessage?.isFollowUp
+                      ? "FOLLOW-UP"
+                      : `QUESTION ${String(room.questionNumber).padStart(2, "0")}`}
+              </div>
+              <h2>
+                <InterviewerSpeechStream
+                  text={interviewerSpeech}
+                  streaming={interviewerSpeechStreaming}
+                />
+              </h2>
+              <div className="room-question-meta">
+                <AudioLines size={15} />
+                {room.isComplete
+                  ? "报告会基于已保存的回答完成评估"
+                  : voice.botSpeaking
+                    ? "正在同步面试官提问"
+                    : "当前面试官提问"}
+                {latestInterviewerMessage?.isFollowUp && (
+                  <span>面试官追问</span>
+                )}
+              </div>
+            </article>
 
             <InterviewComposer
               input={input}
@@ -195,7 +461,7 @@ export default function InterviewRoomPage() {
               isComplete={room.isComplete}
               timeExpired={room.timeExpired}
               voice={voice}
-              onInputChange={handleInputChange}
+              onInputChange={setInput}
               onSend={() => void sendAnswer()}
               onRequestFinish={() => setFinishConfirm(true)}
             />
@@ -203,14 +469,53 @@ export default function InterviewRoomPage() {
 
           <InterviewSidebar
             session={session}
+            messages={session.messages ?? []}
             progressPercent={room.progressPercent}
             questionNumber={room.questionNumber}
+            elapsedSeconds={room.elapsed}
+            timeExpired={room.timeExpired}
             sending={room.sending}
+            pendingAnswer={pendingAnswer}
             finishing={room.finishing}
             voiceConnecting={voice.status === "connecting"}
             onRequestFinish={() => setFinishConfirm(true)}
           />
+          </div>
         </div>
+
+        {isPaused && (
+          <div
+            className="room-paused-overlay"
+            role="dialog"
+            aria-modal="true"
+            aria-label="面试已暂停"
+          >
+            <div className="room-paused-card">
+              <span className="room-paused-icon">
+                <Pause size={24} />
+              </span>
+              <small>INTERVIEW PAUSED</small>
+              <h2>面试已暂停</h2>
+              <p>麦克风和当前回答录入已暂停，面试时间已冻结。</p>
+              <div>
+                <span>
+                  <MicOff size={15} /> 麦克风已关闭
+                </span>
+                <span>
+                  <Clock3 size={15} /> 计时已冻结
+                </span>
+              </div>
+              <Button
+                onClick={() => void toggleInterviewPause()}
+                disabled={room.pauseUpdating}
+              >
+                <Play size={17} />
+                {room.pauseUpdating ? "正在恢复……" : "继续面试"}
+              </Button>
+              <small>恢复后麦克风会重新开启，并从当前剩余时间继续。</small>
+            </div>
+          </div>
+        )}
       </div>
 
       <FinishInterviewDialog
@@ -221,6 +526,6 @@ export default function InterviewRoomPage() {
         onOpenChange={setFinishConfirm}
         onConfirm={() => void finishInterview()}
       />
-    </AppShell>
+    </>
   );
 }

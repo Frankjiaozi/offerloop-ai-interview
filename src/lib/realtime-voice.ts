@@ -23,6 +23,166 @@ export interface RealtimeVoiceSpeakInput {
   text: string;
 }
 
+export interface VoiceTranscriptAccumulator {
+  committedSegments: string[];
+  activeSegment: string;
+  boundaryPending: boolean;
+}
+
+export function createEmptyVoiceTranscriptAccumulator():
+  VoiceTranscriptAccumulator {
+  return {
+    committedSegments: [],
+    activeSegment: "",
+    boundaryPending: false,
+  };
+}
+
+function appendUniqueSegment(segments: string[], segment: string) {
+  const normalized = segment.trim();
+  if (!normalized || segments.at(-1) === normalized) return segments;
+  return [...segments, normalized];
+}
+
+export function composeVoiceTranscript(state: VoiceTranscriptAccumulator) {
+  const segments = state.activeSegment
+    ? [...state.committedSegments, state.activeSegment]
+    : state.committedSegments;
+  return segments
+    .map((segment) => segment.trim())
+    .filter(Boolean)
+    .join("\n");
+}
+
+export function noteVoiceTranscriptBoundary(
+  state: VoiceTranscriptAccumulator,
+): VoiceTranscriptAccumulator {
+  if (!state.activeSegment || state.boundaryPending) return state;
+  return { ...state, boundaryPending: true };
+}
+
+/**
+ * 阿里云 STT 的每个句段都会从空结果重新开始。VAD 停顿后，前端先暂存上一
+ * 句；如果下一段是上一段的扩展，则继续替换当前句，否则把上一句确认并按多行
+ * 累计。这样既能保留多次停顿形成的回答，也能容忍同一句识别结果的纠正。
+ */
+export function applyVoiceTranscriptResult(
+  state: VoiceTranscriptAccumulator,
+  rawText: string,
+  final: boolean,
+) {
+  const nextText = rawText.trim();
+  const previous = composeVoiceTranscript(state);
+  if (!nextText) {
+    return { state, previous, next: previous };
+  }
+
+  let committedSegments = state.committedSegments;
+  let activeSegment = state.activeSegment;
+  let boundaryPending = state.boundaryPending;
+  const extendsActive =
+    Boolean(activeSegment) && nextText.startsWith(activeSegment);
+  const regressesActive =
+    Boolean(activeSegment) &&
+    activeSegment.startsWith(nextText) &&
+    nextText !== activeSegment;
+
+  const commit = (segment: string) => {
+    committedSegments = appendUniqueSegment(committedSegments, segment);
+  };
+
+  if (boundaryPending && activeSegment) {
+    if (nextText === activeSegment || regressesActive) {
+      if (!final) {
+        return { state, previous, next: previous };
+      }
+      commit(activeSegment);
+      activeSegment = "";
+      boundaryPending = false;
+    } else if (extendsActive) {
+      activeSegment = nextText;
+      boundaryPending = false;
+      if (final) {
+        commit(activeSegment);
+        activeSegment = "";
+      }
+    } else {
+      // VAD 已停顿，且下一段不是上一段的扩展：确认上一段并开始新句。
+      commit(activeSegment);
+      activeSegment = "";
+      boundaryPending = false;
+      if (final) {
+        commit(nextText);
+      } else {
+        activeSegment = nextText;
+      }
+    }
+  } else if (activeSegment) {
+    if (extendsActive) {
+      activeSegment = nextText;
+    } else if (regressesActive) {
+      if (!final) return { state, previous, next: previous };
+    } else {
+      // 没有停顿边界时，新文本通常是同一句 ASR 结果的纠错。
+      activeSegment = nextText;
+    }
+    if (final) {
+      commit(activeSegment);
+      activeSegment = "";
+    }
+  } else if (committedSegments.at(-1) !== nextText) {
+    if (final) {
+      commit(nextText);
+    } else {
+      activeSegment = nextText;
+    }
+  }
+
+  const nextState = {
+    committedSegments,
+    activeSegment,
+    boundaryPending,
+  };
+  return {
+    state: nextState,
+    previous,
+    next: composeVoiceTranscript(nextState),
+  };
+}
+
+/**
+ * 把实时转写增量合并进可编辑草稿。
+ *
+ * 网关的部分识别结果通常会持续扩展；用户 typing 后也可能修改任意位置。
+ * 因此只在能确定增量时追加，能完整匹配旧转写时替换，其余改写一律保留
+ * 用户当前草稿，避免后续识别片段覆盖键盘输入。
+ */
+export function mergeVoiceTranscriptIntoDraft(
+  draft: string,
+  previousTranscript: string,
+  nextTranscript: string,
+) {
+  const previous = previousTranscript.trim();
+  const next = nextTranscript.trim();
+  if (!next) return draft;
+  if (!previous) return `${draft}${next}`;
+  if (draft === previous) return next;
+
+  if (next.startsWith(previous)) {
+    return `${draft}${next.slice(previous.length)}`;
+  }
+
+  const previousIndex = draft.indexOf(previous);
+  if (previousIndex >= 0) {
+    return `${draft.slice(0, previousIndex)}${next}${draft.slice(
+      previousIndex + previous.length,
+    )}`;
+  }
+
+  if (previous.startsWith(next)) return draft;
+  return draft;
+}
+
 export function buildVoiceSpeakMessage(
   input: RealtimeVoiceSpeakInput,
 ): RealtimeVoiceSpeakMessage | null {

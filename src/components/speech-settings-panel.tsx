@@ -3,15 +3,11 @@
 import { useEffect, useState } from "react";
 import {
   AudioLines,
-  CheckCircle2,
-  Eye,
-  EyeOff,
   KeyRound,
   LoaderCircle,
   Save,
   ShieldCheck,
   Trash2,
-  TriangleAlert,
   Wifi,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -24,6 +20,9 @@ import type {
 import { speechApi } from "@/lib/api/speech";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { FormField } from "@/components/ui/form-field";
+import { PasswordInput } from "@/components/ui/password-input";
+import { ResultNotice } from "@/components/ui/result-notice";
 
 const REGION_OPTIONS: Array<{
   value: AliyunNlsRegion;
@@ -136,21 +135,19 @@ export function SpeechSettingsPanel() {
   return (
     <section
       id="speech"
-      className="panel mt-5 scroll-mt-24 p-5 sm:p-6"
+      className="settings-card settings-speech-card scroll-mt-24"
       aria-labelledby="speech-settings-title"
     >
-      <div className="flex flex-wrap items-start justify-between gap-3">
+      <div className="settings-card-heading">
         <div>
-          <div className="flex items-center gap-2">
-            <AudioLines size={18} className="text-[var(--accent)]" />
-            <h2
-              id="speech-settings-title"
-              className="font-display text-2xl font-bold"
-            >
+          <span>
+            <AudioLines size={13} />
+            VOICE RECOGNITION
+          </span>
+          <h2 id="speech-settings-title">
               阿里云语音识别
-            </h2>
-          </div>
-          <p className="mt-2 max-w-2xl text-xs leading-6 text-[var(--muted)]">
+          </h2>
+          <p>
             面试页录音后，由本机后端调用阿里云一句话识别。AccessKey
             不会发送到浏览器，录音也不会写入数据库。
           </p>
@@ -169,14 +166,13 @@ export function SpeechSettingsPanel() {
       </div>
 
       {loading ? (
-        <div className="mt-5 rounded-2xl border border-[var(--line)] bg-white/60 p-4 text-sm text-[var(--muted)]">
+        <div className="settings-loading-line">
           正在读取语音配置……
         </div>
       ) : (
         <>
           <div className="mt-6 grid gap-4 lg:grid-cols-2">
-            <label className="block">
-              <span className="form-label">服务地域</span>
+            <FormField label="服务地域">
               <select
                 className="text-input"
                 value={form.regionId}
@@ -194,9 +190,8 @@ export function SpeechSettingsPanel() {
                   </option>
                 ))}
               </select>
-            </label>
-            <label className="block">
-              <span className="form-label">项目 AppKey</span>
+            </FormField>
+            <FormField label="项目 AppKey">
               <input
                 className="text-input"
                 value={form.appKey}
@@ -214,9 +209,8 @@ export function SpeechSettingsPanel() {
                 }
                 autoComplete="off"
               />
-            </label>
-            <label className="block">
-              <span className="form-label">AccessKey ID</span>
+            </FormField>
+            <FormField label="AccessKey ID">
               <input
                 className="text-input"
                 value={form.accessKeyId}
@@ -234,53 +228,36 @@ export function SpeechSettingsPanel() {
                 }
                 autoComplete="off"
               />
-            </label>
-            <label className="block">
-              <span className="form-label">AccessKey Secret</span>
-              <div className="relative">
-                <input
-                  className="text-input pr-12"
-                  type={showAccessKeySecret ? "text" : "password"}
-                  value={form.accessKeySecret}
-                  disabled={form.clearCredentials}
-                  onChange={(event) =>
-                    setForm((current) => ({
-                      ...current,
-                      accessKeySecret: event.target.value,
-                    }))
-                  }
-                  placeholder={
-                    settings?.hasAccessKeySecret
-                      ? "已配置，留空表示不修改"
-                      : "只保存在本机 .env.local"
-                  }
-                  autoComplete="new-password"
-                />
-                <button
-                  type="button"
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--muted)]"
-                  disabled={form.clearCredentials}
-                  onClick={() =>
-                    setShowAccessKeySecret((current) => !current)
-                  }
-                  aria-label={
-                    showAccessKeySecret
-                      ? "隐藏 AccessKey Secret"
-                      : "显示 AccessKey Secret"
-                  }
-                >
-                  {showAccessKeySecret ? (
-                    <EyeOff size={16} />
-                  ) : (
-                    <Eye size={16} />
-                  )}
-                </button>
-              </div>
-            </label>
+            </FormField>
+            <FormField label="AccessKey Secret">
+              <PasswordInput
+                value={form.accessKeySecret}
+                onChange={(accessKeySecret) =>
+                  setForm((current) => ({
+                    ...current,
+                    accessKeySecret,
+                  }))
+                }
+                visible={showAccessKeySecret}
+                onToggleVisibility={() =>
+                  setShowAccessKeySecret((current) => !current)
+                }
+                showLabel="显示 AccessKey Secret"
+                hideLabel="隐藏 AccessKey Secret"
+                ariaLabel="AccessKey Secret"
+                disabled={form.clearCredentials}
+                placeholder={
+                  settings?.hasAccessKeySecret
+                    ? "已配置，留空表示不修改"
+                    : "只保存在本机 .env.local"
+                }
+                autoComplete="new-password"
+              />
+            </FormField>
           </div>
 
           {settings?.configured && (
-            <label className="mt-4 flex items-center gap-2 text-xs text-[var(--muted)]">
+            <label className="mt-4 flex items-center gap-2 text-xs text-muted">
               <input
                 type="checkbox"
                 checked={form.clearCredentials}
@@ -324,35 +301,21 @@ export function SpeechSettingsPanel() {
             </Button>
           </div>
 
-          <p className="mt-3 text-[11px] leading-5 text-[var(--muted)]">
+          <p className="mt-3 text-[11px] leading-5 text-muted">
             测试会调用一次阿里云官方示例音频，按一句话识别计费，约
             0.0035 元/次；新用户免费额度以阿里云控制台为准。
           </p>
 
           {testResult && (
-            <div
-              className={`mt-5 rounded-2xl border p-4 text-sm leading-6 ${
-                testResult.ok
-                  ? "border-[rgba(20,107,79,0.16)] bg-[var(--accent-soft)] text-[var(--accent-ink)]"
-                  : "border-[rgba(181,73,63,0.18)] bg-[var(--danger-soft)] text-[var(--danger)]"
-              }`}
-            >
-              <div className="flex items-center gap-2 font-bold">
-                {testResult.ok ? (
-                  <CheckCircle2 size={16} />
-                ) : (
-                  <TriangleAlert size={16} />
-                )}
-                {testResult.message}
-              </div>
-              <div className="mt-1 text-xs opacity-75">
-                实测耗时：{testResult.latencyMs} ms
-              </div>
-            </div>
+            <ResultNotice
+              ok={testResult.ok}
+              title={testResult.message}
+              detail={`实测耗时：${testResult.latencyMs} ms`}
+            />
           )}
 
           {restartRequired && (
-            <div className="mt-4 rounded-2xl border border-[var(--line)] bg-white/65 p-4 text-xs leading-6 text-[var(--ink-soft)]">
+            <div className="settings-restart-card">
               配置已写入。若当前进程通过系统环境变量覆盖了同名配置，请重启服务。
             </div>
           )}

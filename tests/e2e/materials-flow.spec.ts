@@ -1,6 +1,9 @@
 import { expect, test } from "@playwright/test";
 
 test("带简历和 JD 材料完成面试并在报告中看到材料来源", async ({ page }) => {
+  await page.route("**/api/speech/realtime/sessions", (route) =>
+    route.abort(),
+  );
   await page.goto("/interview/new");
   await expect(
     page.getByRole("heading", { name: "配置这次练习" }),
@@ -28,6 +31,7 @@ test("带简历和 JD 材料完成面试并在报告中看到材料来源", asyn
 
   const answer = page.getByRole("textbox", { name: "面试回答" });
   await expect(answer).toBeVisible();
+  await expect(answer).toBeEnabled();
   await answer.fill(
     "我会用业务唯一键和数据库唯一索引保证幂等，同时结合消息确认和重试策略处理重复消费。排查时用消息 ID、业务 ID 和链路日志定位重复来源，并通过补偿任务核对最终状态。",
   );

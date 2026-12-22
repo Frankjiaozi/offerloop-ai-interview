@@ -136,6 +136,15 @@ ALIYUN_ACCESS_KEY_SECRET=your-ram-access-key-secret
 
 阿里云价格会调整，以控制台为准。当前公开价格中，一句话识别约 3.50 元/千次；设置页一次“测试语音链路”也计费一次。新用户免费额度以开通页面为准。
 
+### 3.6 手动实时语音发布顺序
+
+手动实时语音同时依赖 Next.js 服务端和 Python Voice Gateway。旧 Voice Gateway 会忽略 `request_data.inputMode` 并继续按 `auto` 运行，因此不能先发布已经接受 `manual` 的 Next.js 服务端：
+
+1. 先升级并重启所有 Voice Gateway 实例，确认新版网关已具备 `inputMode` 解析、`manual` 禁用自动 `user-turn` / `pause-turn` 的逻辑，且 `/internal/ready` 正常。
+2. 网关全部就绪后，再部署开始接受 `manual` 的 Next.js 服务端；无法分批发布时，两者必须作为一个不可拆分版本同时上线。
+3. 滚动发布期间只要仍有旧网关实例，Next.js 服务端就不得向公网流量开放 `manual`，也不能让页面开始请求 `manual`。
+4. 服务端和网关验证完成后，前端接入 PR 才允许请求 `manual`。前端未接入时，现有客户端继续按缺省 `auto` 运行。
+
 ## 4. Docker 运行
 
 ```powershell

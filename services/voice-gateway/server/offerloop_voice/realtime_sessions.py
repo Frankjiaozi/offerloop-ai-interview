@@ -85,6 +85,8 @@ class PlaybackController:
         self._deferred: list[dict[str, Any]] = []
         self._latest_turn_id: str | None = None
         self._pending_turn_id: str | None = None
+        # Manual turn IDs come from the page. Retired IDs stay here so a
+        # reconnect or delayed speak cannot revive an already replaced turn.
         self._stale_manual_turn_ids: set[str] = set()
         self._paused_request: SpeakRequest | None = None
         self._lock = asyncio.Lock()

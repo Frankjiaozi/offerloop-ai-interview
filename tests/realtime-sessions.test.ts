@@ -78,6 +78,27 @@ describe("实时语音会话生命周期", () => {
     expect(second.sessionId).not.toBe(first.sessionId);
   });
 
+  it.each([
+    ["auto", "manual"],
+    ["manual", "auto"],
+  ])("活跃的 %s 会话不能被创建为 %s 模式", async (activeMode, nextMode) => {
+    mockReadyGateway();
+    await createRealtimeVoiceSession({
+      interviewId: repository.interview.id,
+      inputMode: activeMode,
+    });
+
+    await expect(
+      createRealtimeVoiceSession({
+        interviewId: repository.interview.id,
+        inputMode: nextMode,
+      }),
+    ).rejects.toMatchObject({
+      code: "VOICE_SESSION_ACTIVE",
+      status: 409,
+    });
+  });
+
   it("手动模式随会话保存并在每次 offer 中保持不变", async () => {
     const fetchMock = vi
       .spyOn(globalThis, "fetch")

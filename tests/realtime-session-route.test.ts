@@ -57,4 +57,18 @@ describe("POST /api/speech/realtime/sessions", () => {
       RealtimeVoiceSessionSchema.parse(await response.json()).inputMode,
     ).toBe("manual");
   });
+
+  it("非法 inputMode 返回 422 VOICE_SESSION_INVALID", async () => {
+    const response = await postRealtimeSession({
+      interviewId,
+      inputMode: "push-to-talk",
+    });
+
+    expect(response.status).toBe(422);
+    await expect(response.json()).resolves.toMatchObject({
+      error: {
+        code: "VOICE_SESSION_INVALID",
+      },
+    });
+  });
 });

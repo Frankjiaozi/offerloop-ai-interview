@@ -263,11 +263,11 @@ export default function HomePage() {
 
         <section className={styles.hero}>
           <Image
-            src="/hero-sphere.webp"
+            src="/hero-sphere-card.webp"
             alt=""
             fill
             priority
-            sizes="(max-width: 920px) 100vw, 652px"
+            sizes="(max-width: 920px) 100vw, 800px"
             className={styles.heroImage}
           />
           <div className={styles.heroCopy}>
@@ -283,12 +283,9 @@ export default function HomePage() {
         <section
           className={styles.terrainZone}
           ref={terrainZoneRef}
-          aria-labelledby="terrain-title"
+          aria-label={chartView === "terrain" ? "能力地形" : "能力成长趋势"}
         >
           <div className={styles.zoneHead}>
-            <h2 id="terrain-title">
-              {chartView === "terrain" ? "能力地形" : "能力成长趋势"}
-            </h2>
             <div className={styles.sectionControls}>
               <div className={styles.viewTabs} role="group" aria-label="图表视图">
                 <button

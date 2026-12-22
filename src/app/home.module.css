@@ -18,7 +18,7 @@
   margin-bottom: -64px;
   overflow-x: clip;
   color: var(--text);
-  background: var(--canvas);
+  /* 底色交给 body（自带左上角柔光），这里不再铺平色，否则和页面底色会有一圈色差 */
   font-family: "Aptos", "Microsoft YaHei", "PingFang SC", sans-serif;
 }
 
@@ -171,15 +171,15 @@
   overflow: hidden;
   border: 1px solid rgba(57, 50, 44, 0.035);
   border-radius: 19px;
-  background:
-    linear-gradient(105deg, rgba(252, 251, 250, 0.99) 0 57%, rgba(247, 245, 242, 0.96) 100%),
-    var(--surface);
+  /* 和统计卡同一底色；头图是白底，用 multiply 融进来 */
+  background: var(--surface);
   box-shadow: var(--shadow);
 }
 
 .heroCopy {
   position: relative;
   z-index: 2;
+  max-width: 50%;
   padding: 0 0 0 35px;
 }
 
@@ -231,9 +231,10 @@
 
 .heroImage {
   z-index: 0;
-  object-fit: cover;
-  /* 卡片只占一半宽：把图整体左移，让球落在卡片右侧 */
-  object-position: 80% center;
+  /* 整张图按卡片高度等比缩放、贴右对齐：球和轨道环永远完整，不被卡片边缘裁掉 */
+  object-fit: contain;
+  object-position: right center;
+  mix-blend-mode: multiply;
   pointer-events: none;
 }
 
@@ -253,16 +254,9 @@
   left: 0;
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 18px;
   pointer-events: auto;
-}
-
-.zoneHead h2 {
-  margin: 0;
-  font-size: 20px;
-  font-weight: 700;
-  letter-spacing: -0.025em;
 }
 
 .sectionControls {
@@ -471,25 +465,13 @@
   }
 
   .heroCopy {
+    max-width: none;
     padding: 27px 25px;
   }
 
-  .hero::before {
-    content: "";
-    position: absolute;
-    z-index: 1;
-    inset: 0;
-    background: linear-gradient(
-      90deg,
-      rgba(252, 251, 250, 0.98) 0 49%,
-      rgba(252, 251, 250, 0.82) 66%,
-      rgba(251, 249, 247, 0.12) 100%
-    );
-    pointer-events: none;
-  }
-
+  /* 窄卡片：头图贴右下角，白底融进卡片，不压文案 */
   .heroImage {
-    object-position: 82% center;
+    object-position: right bottom;
   }
 
   .stats {

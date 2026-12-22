@@ -1,8 +1,12 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import type { InterviewMessage } from "@/contracts/interview";
+import type {
+  InterviewMessage,
+  InterviewSession,
+} from "@/contracts/interview";
 import { InterviewComposer } from "@/components/interview/interview-composer";
 import { InterviewMessageList } from "@/components/interview/interview-message-list";
+import { InterviewSidebar } from "@/components/interview/interview-sidebar";
 import { InterviewerSpeechStream } from "@/components/interview/interviewer-speech-stream";
 import type { RealtimeInterviewVoiceController } from "@/components/interview/use-realtime-interview-voice";
 import { ScoreRing } from "@/components/score-ring";
@@ -115,6 +119,99 @@ describe("前端基础展示组件", () => {
     expect(html).toContain("已发送");
     expect(html).toContain("正在结合你的回答");
     expect(html).not.toContain('aria-label="朗读这条消息"');
+  });
+
+  it("追问回答不会把已完成题数算成新的主问题", () => {
+    const session: InterviewSession = {
+      id: "session-1",
+      roleId: "role-java",
+      roleName: "Java 后端开发",
+      roleSlug: "java-backend",
+      title: "Java 后端专项练习",
+      mode: "practice",
+      status: "in_progress",
+      difficulty: "mid",
+      interviewerTone: "neutral",
+      questionCount: 5,
+      currentQuestionIndex: 0,
+      durationMinutes: 30,
+      elapsedSeconds: 120,
+      overallScore: null,
+      startedAt: "2026-12-10T00:00:00.000+00:00",
+      completedAt: null,
+      pausedAt: null,
+      pausedDurationMs: 0,
+      currentQuestion: null,
+      deadlineAt: "2026-12-10T00:30:00.000+00:00",
+      messages: [],
+    };
+    const messages: InterviewMessage[] = [
+      {
+        id: "message-1",
+        sessionId: session.id,
+        role: "interviewer",
+        content: "请介绍一次缓存一致性的处理。",
+        inputMode: null,
+        questionId: "question-1",
+        isFollowUp: false,
+        sequenceNo: 1,
+        clientMessageId: null,
+        createdAt: "2026-12-10T00:00:01.000+00:00",
+      },
+      {
+        id: "message-2",
+        sessionId: session.id,
+        role: "candidate",
+        content: "我先说明结论和方案。",
+        inputMode: "text",
+        questionId: "question-1",
+        isFollowUp: false,
+        sequenceNo: 2,
+        clientMessageId: "client-message-1",
+        createdAt: "2026-12-10T00:00:02.000+00:00",
+      },
+      {
+        id: "message-3",
+        sessionId: session.id,
+        role: "interviewer",
+        content: "请再补充失败场景。",
+        inputMode: null,
+        questionId: "question-1",
+        isFollowUp: true,
+        sequenceNo: 3,
+        clientMessageId: null,
+        createdAt: "2026-12-10T00:00:03.000+00:00",
+      },
+      {
+        id: "message-4",
+        sessionId: session.id,
+        role: "candidate",
+        content: "失败时会降级并保证重试幂等。",
+        inputMode: "text",
+        questionId: "question-1",
+        isFollowUp: true,
+        sequenceNo: 4,
+        clientMessageId: "client-message-2",
+        createdAt: "2026-12-10T00:00:04.000+00:00",
+      },
+    ];
+
+    const html = renderToStaticMarkup(
+      <InterviewSidebar
+        session={session}
+        messages={messages}
+        progressPercent={0}
+        questionNumber={1}
+        elapsedSeconds={120}
+        sending={false}
+        finishing={false}
+        voiceConnecting={false}
+        onRequestFinish={() => undefined}
+      />,
+    );
+
+    expect(html).toContain("已完成 0 题");
+    expect(html).toContain("01 / 05");
   });
 
   it("面试官提问按语音节奏逐词显示，并保留完整无障碍文本", () => {

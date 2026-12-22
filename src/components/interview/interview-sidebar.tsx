@@ -47,12 +47,9 @@ export function InterviewSidebar({
       (session.durationMinutes * 60 - Math.max(0, elapsedSeconds)) / 60,
     ),
   );
-  const candidateTurnCount = messages.filter(
-    (message) => message.role === "candidate",
-  ).length;
   const answeredCount = Math.min(
     session.questionCount,
-    Math.max(session.currentQuestionIndex, candidateTurnCount),
+    session.currentQuestionIndex,
   );
   const displayedProgress = Math.max(
     progressPercent,

@@ -5,6 +5,8 @@ const repository = vi.hoisted(() => ({
     id: "8e4c7eb1-b16f-4d28-a561-c55a03f5a9b2",
     startedAt: new Date(Date.now() - 5 * 60_000).toISOString(),
     durationMinutes: 30,
+    pausedAt: null as string | null,
+    pausedDurationMs: 0,
     status: "in_progress" as "in_progress" | "completed",
   },
 }));
@@ -44,6 +46,11 @@ describe("实时语音会话生命周期", () => {
     resetRealtimeVoiceSessionsForTests();
     vi.restoreAllMocks();
     repository.interview.status = "in_progress";
+    repository.interview.startedAt = new Date(
+      Date.now() - 5 * 60_000,
+    ).toISOString();
+    repository.interview.pausedAt = null;
+    repository.interview.pausedDurationMs = 0;
   });
 
   it("同一面试只保留一个活跃会话，释放后才允许重建", async () => {
@@ -149,6 +156,20 @@ describe("实时语音会话生命周期", () => {
     await expect(
       createRealtimeVoiceSession({ interviewId: repository.interview.id }),
     ).rejects.toThrow("面试已结束");
+  });
+
+  it("长时间暂停会顺延实时语音会话截止时间，不会被原始开始时间误判为已结束", async () => {
+    mockReadyGateway();
+    repository.interview.startedAt = new Date(
+      Date.now() - 90 * 60_000,
+    ).toISOString();
+    repository.interview.pausedDurationMs = 70 * 60_000;
+
+    const session = await createRealtimeVoiceSession({
+      interviewId: repository.interview.id,
+    });
+
+    expect(Date.parse(session.expiresAt)).toBeGreaterThan(Date.now());
   });
 
   it("结束面试的后台释放不会等待慢网关", async () => {

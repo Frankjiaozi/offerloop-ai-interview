@@ -13,6 +13,7 @@ import {
 } from "@/contracts/speech";
 import { AppError } from "@/server/errors";
 import { getReadyDatabase } from "@/server/db/runtime";
+import { deadlineAt } from "@/server/interview/operations/mappers";
 import { findSessionById } from "@/server/repositories/session-repository";
 
 interface VoiceSessionRecord {
@@ -174,10 +175,6 @@ function publicSession(record: VoiceSessionRecord): RealtimeVoiceSession {
   });
 }
 
-function interviewDeadlineMs(startedAt: string, durationMinutes: number) {
-  return Date.parse(startedAt) + durationMinutes * 60_000;
-}
-
 export async function createRealtimeVoiceSession(
   input: unknown,
 ): Promise<RealtimeVoiceSession> {
@@ -194,10 +191,7 @@ export async function createRealtimeVoiceSession(
     throw new AppError("SESSION_NOT_FOUND", "面试记录不存在", 404);
   }
 
-  const expiresAtMs = interviewDeadlineMs(
-    interview.startedAt,
-    interview.durationMinutes,
-  );
+  const expiresAtMs = Date.parse(deadlineAt(interview));
   if (interview.status !== "in_progress" || expiresAtMs <= Date.now()) {
     throw new AppError(
       "SESSION_FINISHED",
@@ -253,9 +247,7 @@ function activeSessionRecord(sessionId: string) {
   }
 
   const interview = findSessionById(getReadyDatabase(), record.interviewId);
-  const deadlineMs = interview
-    ? interviewDeadlineMs(interview.startedAt, interview.durationMinutes)
-    : 0;
+  const deadlineMs = interview ? Date.parse(deadlineAt(interview)) : 0;
   if (
     !interview ||
     interview.status !== "in_progress" ||

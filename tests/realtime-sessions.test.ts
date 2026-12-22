@@ -62,6 +62,7 @@ describe("实时语音会话生命周期", () => {
     });
     expect(first).toMatchObject({
       interviewId: repository.interview.id,
+      inputMode: "auto",
       transport: "small-webrtc",
       offerUrl: `/api/speech/realtime/sessions/${first.sessionId}/offer`,
     });
@@ -75,6 +76,47 @@ describe("实时语音会话生命周期", () => {
       interviewId: repository.interview.id,
     });
     expect(second.sessionId).not.toBe(first.sessionId);
+  });
+
+  it("手动模式随会话保存并在每次 offer 中保持不变", async () => {
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async (input) => {
+        if (requestUrl(input).endsWith("/internal/ready")) {
+          return Response.json({ status: "ready" });
+        }
+        return Response.json({
+          sdp: "v=0",
+          type: "answer",
+          pc_id: "pc-manual-session",
+        });
+      });
+    const session = await createRealtimeVoiceSession({
+      interviewId: repository.interview.id,
+      inputMode: "manual",
+    });
+
+    expect(session.inputMode).toBe("manual");
+    await proxyRealtimeVoiceOffer(session.sessionId, {
+      sdp: "v=0",
+      type: "offer",
+    });
+    await proxyRealtimeVoiceOffer(session.sessionId, {
+      sdp: "v=0",
+      type: "offer",
+      restart_pc: true,
+    });
+
+    const forwarded = fetchMock.mock.calls
+      .filter(([input]) => requestUrl(input).endsWith("/api/offer"))
+      .map(([, init]) => JSON.parse(String(init?.body)));
+    expect(forwarded).toHaveLength(2);
+    for (const offer of forwarded) {
+      expect(offer.request_data).toEqual({
+        offerloopSessionId: session.sessionId,
+        inputMode: "manual",
+      });
+    }
   });
 
   it("网关未配置时在创建会话阶段返回 503 SPEECH_NOT_CONFIGURED", async () => {
@@ -114,9 +156,10 @@ describe("实时语音会话生命周期", () => {
       requestUrl(input).endsWith("/api/offer"),
     );
     const forwarded = JSON.parse(String(offerCall?.[1]?.body)) as {
-      request_data: { offerloopSessionId: string };
+      request_data: { offerloopSessionId: string; inputMode: string };
     };
     expect(forwarded.request_data.offerloopSessionId).toBe(session.sessionId);
+    expect(forwarded.request_data.inputMode).toBe("auto");
     await expect(
       proxyRealtimeVoiceIce(session.sessionId, {
         pc_id: "other-pc",

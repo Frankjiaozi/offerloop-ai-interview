@@ -8,6 +8,7 @@ import {
   RealtimeVoiceOfferResponseSchema,
   RealtimeVoiceSessionRequestSchema,
   RealtimeVoiceSessionSchema,
+  type RealtimeVoiceGatewayOfferRequest,
   type RealtimeVoiceIcePatchResponse,
   type RealtimeVoiceOfferResponse,
   type RealtimeVoiceSession,
@@ -20,6 +21,7 @@ import { findSessionById } from "@/server/repositories/session-repository";
 interface VoiceSessionRecord {
   sessionId: string;
   interviewId: string;
+  inputMode: RealtimeVoiceSession["inputMode"];
   offerUrl: string;
   expiresAt: string;
   expiresAtMs: number;
@@ -174,6 +176,7 @@ function publicSession(record: VoiceSessionRecord): RealtimeVoiceSession {
     sessionId: record.sessionId,
     interviewId: record.interviewId,
     transport: "small-webrtc",
+    inputMode: record.inputMode,
     offerUrl: record.offerUrl,
     expiresAt: record.expiresAt,
   });
@@ -188,13 +191,6 @@ export async function createRealtimeVoiceSession(
     "VOICE_SESSION_INVALID",
     "实时语音会话请求不符合契约",
   );
-  if (parsed.inputMode === "manual") {
-    throw new AppError(
-      "VOICE_SESSION_INVALID",
-      "手动实时语音输入尚未启用",
-      422,
-    );
-  }
   sweepExpiredSessions();
 
   const interview = findSessionById(getReadyDatabase(), parsed.interviewId);
@@ -231,6 +227,7 @@ export async function createRealtimeVoiceSession(
   const record: VoiceSessionRecord = {
     sessionId,
     interviewId: interview.id,
+    inputMode: parsed.inputMode,
     offerUrl: `/api/speech/realtime/sessions/${sessionId}/offer`,
     expiresAt: new Date(expiresAtMs).toISOString(),
     expiresAtMs,
@@ -370,15 +367,19 @@ export async function proxyRealtimeVoiceOffer(
   );
   const session = activeSessionRecord(parsedSessionId);
   await assertSpeechGatewayReady();
+  const gatewayOffer = {
+    ...parsed,
+    request_data: {
+      offerloopSessionId: session.sessionId,
+      inputMode: session.inputMode,
+    },
+  } satisfies RealtimeVoiceGatewayOfferRequest;
   const response = await gatewayRequest(
     "/api/offer",
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        ...parsed,
-        request_data: { offerloopSessionId: session.sessionId },
-      }),
+      body: JSON.stringify(gatewayOffer),
     },
     "VOICE_OFFER_INVALID",
     "SDP offer 不符合 SmallWebRTC 要求",

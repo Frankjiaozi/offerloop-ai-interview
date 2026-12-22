@@ -26,6 +26,7 @@ import {
   releaseRealtimeVoiceSession,
   releaseRealtimeVoiceSessionForInterview,
   resetRealtimeVoiceSessionsForTests,
+  syncRealtimeVoiceSessionForInterview,
 } from "@/server/speech/realtime-sessions";
 
 function requestUrl(input: RequestInfo | URL) {
@@ -44,6 +45,7 @@ function mockReadyGateway() {
 describe("实时语音会话生命周期", () => {
   afterEach(() => {
     resetRealtimeVoiceSessionsForTests();
+    vi.useRealTimers();
     vi.restoreAllMocks();
     repository.interview.status = "in_progress";
     repository.interview.startedAt = new Date(
@@ -170,6 +172,61 @@ describe("实时语音会话生命周期", () => {
     });
 
     expect(Date.parse(session.expiresAt)).toBeGreaterThan(Date.now());
+  });
+
+  it("已有实时语音会话在长暂停期间保持有效，恢复后续期并可复用", async () => {
+    vi.useFakeTimers();
+    const startedAtMs = new Date("2026-12-22T08:00:00.000Z").getTime() - 29 * 60_000;
+    vi.setSystemTime(startedAtMs + 29 * 60_000);
+    repository.interview.startedAt = new Date(startedAtMs).toISOString();
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      if (requestUrl(input).endsWith("/internal/ready")) {
+        return Response.json({ status: "ready" });
+      }
+      if (requestUrl(input).endsWith("/close")) {
+        return new Response(null, { status: 204 });
+      }
+      return Response.json({
+        sdp: "v=0",
+        type: "answer",
+        pc_id: "pc-resumed-session",
+      });
+    });
+    const session = await createRealtimeVoiceSession({
+      interviewId: repository.interview.id,
+    });
+    const originalDeadline = Date.parse(session.expiresAt);
+
+    const pausedAt = new Date(Date.now()).toISOString();
+    repository.interview.pausedAt = pausedAt;
+    syncRealtimeVoiceSessionForInterview({
+      id: repository.interview.id,
+      status: "in_progress",
+      pausedAt,
+      deadlineAt: new Date(originalDeadline).toISOString(),
+    });
+    await vi.advanceTimersByTimeAsync(20 * 60_000);
+
+    repository.interview.pausedAt = null;
+    repository.interview.pausedDurationMs = 20 * 60_000;
+    const resumedDeadline = new Date(originalDeadline + 20 * 60_000).toISOString();
+    syncRealtimeVoiceSessionForInterview({
+      id: repository.interview.id,
+      status: "in_progress",
+      pausedAt: null,
+      deadlineAt: resumedDeadline,
+    });
+
+    await expect(
+      proxyRealtimeVoiceOffer(session.sessionId, {
+        sdp: "v=0",
+        type: "offer",
+      }),
+    ).resolves.toEqual({
+      sdp: "v=0",
+      type: "answer",
+      pc_id: "pc-resumed-session",
+    });
   });
 
   it("结束面试的后台释放不会等待慢网关", async () => {

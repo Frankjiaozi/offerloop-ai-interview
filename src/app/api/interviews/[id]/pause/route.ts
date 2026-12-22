@@ -3,6 +3,7 @@ import { getReadyDatabase } from "@/server/db/runtime";
 import { AppError } from "@/server/errors";
 import { handleApi } from "@/server/http";
 import { setInterviewPaused } from "@/server/interview/operations/pause";
+import { syncRealtimeVoiceSessionForInterview } from "@/server/speech/realtime-sessions";
 
 export const dynamic = "force-dynamic";
 
@@ -23,6 +24,8 @@ export function POST(
       );
     }
     const input = SetInterviewPausedRequestSchema.parse(payload);
-    return setInterviewPaused(getReadyDatabase(), id, input);
+    const session = setInterviewPaused(getReadyDatabase(), id, input);
+    syncRealtimeVoiceSessionForInterview(session);
+    return session;
   });
 }

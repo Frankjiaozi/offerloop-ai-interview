@@ -7,6 +7,7 @@ import { seedDatabase } from "@/server/seed";
 
 const mocks = vi.hoisted(() => ({
   db: null as ReturnType<typeof createDatabase> | null,
+  syncVoice: vi.fn(),
 }));
 
 vi.mock("@/server/db/runtime", () => ({
@@ -14,6 +15,9 @@ vi.mock("@/server/db/runtime", () => ({
     if (!mocks.db) throw new Error("test database not initialized");
     return mocks.db;
   },
+}));
+vi.mock("@/server/speech/realtime-sessions", () => ({
+  syncRealtimeVoiceSessionForInterview: mocks.syncVoice,
 }));
 
 import { POST } from "@/app/api/interviews/[id]/pause/route";
@@ -56,6 +60,7 @@ beforeEach(() => {
   db = createDatabase(":memory:");
   seedDatabase(db);
   mocks.db = db;
+  mocks.syncVoice.mockClear();
 });
 
 afterEach(() => {
@@ -140,6 +145,12 @@ describe("POST /api/interviews/{id}/pause", () => {
     const paused = InterviewSessionSchema.parse(await first.json());
     expect(paused.pausedAt).not.toBeNull();
     expect(paused.pausedDurationMs).toBe(0);
+    expect(mocks.syncVoice).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        id: session.id,
+        pausedAt: paused.pausedAt,
+      }),
+    );
 
     const duplicatePause = await postPause(session.id, { paused: true });
     expect(InterviewSessionSchema.parse(await duplicatePause.json()).pausedAt).toBe(
@@ -150,6 +161,13 @@ describe("POST /api/interviews/{id}/pause", () => {
     const resumed = InterviewSessionSchema.parse(await resume.json());
     expect(resumed.pausedAt).toBeNull();
     expect(resumed.pausedDurationMs).toBeGreaterThanOrEqual(0);
+    expect(mocks.syncVoice).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        id: session.id,
+        pausedAt: null,
+        deadlineAt: resumed.deadlineAt,
+      }),
+    );
 
     const duplicateResume = await postPause(session.id, { paused: false });
     const resumedAgain = InterviewSessionSchema.parse(

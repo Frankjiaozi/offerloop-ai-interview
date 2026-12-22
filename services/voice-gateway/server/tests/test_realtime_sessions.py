@@ -30,6 +30,24 @@ class PlaybackHarness:
 
 
 class RealtimePlaybackTests(unittest.IsolatedAsyncioTestCase):
+    async def test_pausing_interview_interrupts_current_speech(self) -> None:
+        playback = PlaybackController()
+        harness = PlaybackHarness()
+        await harness.attach(playback)
+        await playback.accept_speak(SpeakRequest("message-1", "正在播报"))
+        await playback.mark_audio_started()
+
+        await playback.pause_interview()
+
+        self.assertEqual(harness.stops, 1)
+        self.assertEqual(harness.events[-1]["state"], "interrupted")
+        self.assertEqual(harness.events[-1]["reason"], "session-paused")
+
+        await playback.resume_interview()
+        await playback.mark_audio_started()
+        self.assertEqual(harness.started, ["正在播报", "正在播报"])
+        self.assertEqual(harness.events[-1]["state"], "started")
+
     async def test_emits_started_and_completed_once_for_one_utterance(self) -> None:
         playback = PlaybackController()
         harness = PlaybackHarness()

@@ -54,7 +54,6 @@ from pipecat.runner.utils import create_transport
 from pipecat.services.llm_service import LLMService
 from pipecat.services.settings import LLMSettings
 from pipecat.transports.base_transport import BaseTransport, TransportParams
-from pipecat.turns.user_stop import SpeechTimeoutUserTurnStopStrategy
 from pipecat.turns.user_turn_strategies import UserTurnStrategies
 from pipecat.workers.runner import WorkerRunner
 
@@ -69,6 +68,7 @@ from offerloop_voice.realtime_sessions import (
     UserTurnTooLongError,
     realtime_sessions,
 )
+from offerloop_voice.turn_pause import PausableSpeechTimeoutUserTurnStopStrategy
 
 SERVER_DIR = Path(__file__).resolve().parent
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -367,9 +367,12 @@ async def run_voice_pipeline(
     )
     user_turn_pause_secs = _env_float(
         "VOICE_USER_TURN_PAUSE_SECS",
-        1.4,
+        3.0,
         0.1,
         10.0,
+    )
+    stop_strategy = PausableSpeechTimeoutUserTurnStopStrategy(
+        user_speech_timeout=user_turn_pause_secs,
     )
     user_aggregator, assistant_aggregator = LLMContextAggregatorPair(
         context,
@@ -377,13 +380,10 @@ async def run_voice_pipeline(
             vad_analyzer=SileroVADAnalyzer(params=vad_params),
             # Smart Turn can treat a short mid-answer pause as a complete
             # interview answer. Use a silence timer instead: after VAD confirms
-            # the user is quiet, wait another 1.4 seconds for them to resume.
+            # the user is quiet, wait three seconds for them to resume unless
+            # the page explicitly pauses automatic submission.
             user_turn_strategies=UserTurnStrategies(
-                stop=[
-                    SpeechTimeoutUserTurnStopStrategy(
-                        user_speech_timeout=user_turn_pause_secs,
-                    )
-                ],
+                stop=[stop_strategy],
             ),
             # Noise-only interruptions should not replay the previous reply.
             empty_user_turn=None,
@@ -423,6 +423,24 @@ async def run_voice_pipeline(
 
     @worker.rtvi.event_handler("on_client_message")
     async def on_client_message(rtvi, message):
+        if message.type == "offerloop.pause-interview":
+            data = message.data if isinstance(message.data, dict) else {}
+            paused = data.get("paused")
+            if paused is True:
+                stop_strategy.pause_interview()
+                await playback.pause_interview()
+            elif paused is False:
+                await stop_strategy.resume_interview()
+                await playback.resume_interview()
+            return
+        if message.type == "offerloop.pause-turn":
+            data = message.data if isinstance(message.data, dict) else {}
+            paused = data.get("paused")
+            if paused is True:
+                stop_strategy.pause()
+            elif paused is False:
+                await stop_strategy.resume()
+            return
         if message.type != "offerloop.speak":
             return
         await realtime_sessions.handle_speak(session_id, message.data)
@@ -441,6 +459,7 @@ async def run_voice_pipeline(
 
     @user_aggregator.event_handler("on_user_turn_started")
     async def on_user_turn_started(aggregator, strategy):
+        stop_strategy.clear_pause()
         await playback.user_turn_started()
 
     @user_aggregator.event_handler("on_user_turn_stopped")

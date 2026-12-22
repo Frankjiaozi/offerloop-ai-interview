@@ -65,7 +65,12 @@ beforeEach(async () => {
   >("@/server/ai/evaluator");
   aiMocks.generateInterviewerReply.mockReset();
   aiMocks.generateInterviewerReply.mockResolvedValue(
-    "能具体说说订单系统的边界吗？",
+    {
+      action: "follow_up",
+      reply: "能具体说说订单系统的边界吗？",
+      assessment: "还缺少订单系统边界说明。",
+      unresolvedPoints: ["订单系统边界"],
+    },
   );
   aiMocks.evaluateInterview.mockReset();
   aiMocks.evaluateInterview.mockImplementation(

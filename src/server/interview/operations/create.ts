@@ -43,6 +43,7 @@ export function createInterview(
     );
     return {
       question,
+      followUpCount: 0,
       followUpAsked: false,
       sourceIds: snippets.map((snippet) => snippet.id),
       sources: snippets,

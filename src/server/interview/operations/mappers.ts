@@ -5,9 +5,29 @@ function currentQuestion(session: StoredSession) {
   return session.plan[session.currentQuestionIndex]?.question ?? null;
 }
 
+export function elapsedMilliseconds(
+  session: StoredSession,
+  now = Date.now(),
+) {
+  if (session.status !== "in_progress") {
+    return session.elapsedSeconds * 1000;
+  }
+  const effectiveNow = session.pausedAt
+    ? Date.parse(session.pausedAt)
+    : now;
+  return Math.max(
+    0,
+    effectiveNow -
+      Date.parse(session.startedAt) -
+      (session.pausedDurationMs ?? 0),
+  );
+}
+
 export function deadlineAt(session: StoredSession) {
   return new Date(
-    Date.parse(session.startedAt) + session.durationMinutes * 60_000,
+    Date.parse(session.startedAt) +
+      session.durationMinutes * 60_000 +
+      (session.pausedDurationMs ?? 0),
   ).toISOString();
 }
 
@@ -28,10 +48,15 @@ export function toPublicSession(
     questionCount: session.questionCount,
     currentQuestionIndex: session.currentQuestionIndex,
     durationMinutes: session.durationMinutes,
-    elapsedSeconds: session.elapsedSeconds,
+    elapsedSeconds:
+      session.status === "in_progress"
+        ? Math.floor(elapsedMilliseconds(session) / 1000)
+        : session.elapsedSeconds,
     overallScore: session.overallScore,
     startedAt: session.startedAt,
     completedAt: session.completedAt,
+    pausedAt: session.pausedAt ?? null,
+    pausedDurationMs: session.pausedDurationMs ?? 0,
     currentQuestion: currentQuestion(session),
     deadlineAt: deadlineAt(session),
     ...(messages ? { messages } : {}),

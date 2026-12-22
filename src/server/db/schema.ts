@@ -102,6 +102,14 @@ export const migrations: readonly Migration[] = [
       `ALTER TABLE interview_sessions ADD COLUMN materials_json TEXT NOT NULL DEFAULT '[]';`,
     ],
   },
+  {
+    version: 4,
+    name: "session_pause_timing",
+    statements: [
+      `ALTER TABLE interview_sessions ADD COLUMN paused_at TEXT;`,
+      `ALTER TABLE interview_sessions ADD COLUMN paused_duration_ms INTEGER NOT NULL DEFAULT 0;`,
+    ],
+  },
 ];
 
 export const LATEST_SCHEMA_VERSION = Math.max(

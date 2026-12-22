@@ -17,7 +17,7 @@ import {
   recoverStaleLocks,
   releaseFinishProcessing,
 } from "@/server/repositories/session-repository";
-import { deadlineAt } from "./mappers";
+import { elapsedMilliseconds } from "./mappers";
 
 export async function finishInterview(db: AppDatabase, sessionId: string) {
   recoverStaleLocks(db);
@@ -82,7 +82,8 @@ export async function finishInterview(db: AppDatabase, sessionId: string) {
     const snippets = retrieveKnowledge(db, session.roleId, query, 5);
     const allQuestionsAnswered =
       session.currentQuestionIndex >= session.questionCount;
-    const timedOut = Date.now() > Date.parse(deadlineAt(session));
+    const timedOut =
+      elapsedMilliseconds(session) > session.durationMinutes * 60_000;
     const answeredQuestions = new Set(
       answers
         .map((answer) => answer.questionId)
@@ -109,7 +110,7 @@ export async function finishInterview(db: AppDatabase, sessionId: string) {
     const elapsedSeconds = Math.max(
       1,
       Math.floor(
-        (Date.parse(completedAt) - Date.parse(session.startedAt)) / 1000,
+        elapsedMilliseconds(session, Date.parse(completedAt)) / 1000,
       ),
     );
 

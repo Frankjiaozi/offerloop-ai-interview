@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
+import type { InterviewSession } from "@/contracts/interview";
 import {
   RealtimeVoiceIcePatchRequestSchema,
   RealtimeVoiceIcePatchResponseSchema,
@@ -13,6 +14,7 @@ import {
 } from "@/contracts/speech";
 import { AppError } from "@/server/errors";
 import { getReadyDatabase } from "@/server/db/runtime";
+import { deadlineAt } from "@/server/interview/operations/mappers";
 import { findSessionById } from "@/server/repositories/session-repository";
 
 interface VoiceSessionRecord {
@@ -21,6 +23,7 @@ interface VoiceSessionRecord {
   offerUrl: string;
   expiresAt: string;
   expiresAtMs: number;
+  paused: boolean;
   pcIds: Set<string>;
 }
 
@@ -131,6 +134,8 @@ function sweepExpiredSessions() {
 }
 
 function scheduleExpiry(record: VoiceSessionRecord) {
+  clearExpiryTimer(record.sessionId);
+  if (record.paused) return;
   const delay = Math.max(0, record.expiresAtMs - Date.now());
   const timer = setTimeout(() => {
     registry.expiryTimers.delete(record.sessionId);
@@ -174,10 +179,6 @@ function publicSession(record: VoiceSessionRecord): RealtimeVoiceSession {
   });
 }
 
-function interviewDeadlineMs(startedAt: string, durationMinutes: number) {
-  return Date.parse(startedAt) + durationMinutes * 60_000;
-}
-
 export async function createRealtimeVoiceSession(
   input: unknown,
 ): Promise<RealtimeVoiceSession> {
@@ -194,10 +195,7 @@ export async function createRealtimeVoiceSession(
     throw new AppError("SESSION_NOT_FOUND", "面试记录不存在", 404);
   }
 
-  const expiresAtMs = interviewDeadlineMs(
-    interview.startedAt,
-    interview.durationMinutes,
-  );
+  const expiresAtMs = Date.parse(deadlineAt(interview));
   if (interview.status !== "in_progress" || expiresAtMs <= Date.now()) {
     throw new AppError(
       "SESSION_FINISHED",
@@ -229,11 +227,12 @@ export async function createRealtimeVoiceSession(
     offerUrl: `/api/speech/realtime/sessions/${sessionId}/offer`,
     expiresAt: new Date(expiresAtMs).toISOString(),
     expiresAtMs,
+    paused: Boolean(interview.pausedAt),
     pcIds: new Set(),
   };
   registry.byId.set(sessionId, record);
   registry.byInterview.set(interview.id, sessionId);
-  scheduleExpiry(record);
+  if (!record.paused) scheduleExpiry(record);
   return publicSession(record);
 }
 
@@ -246,21 +245,8 @@ function activeSessionRecord(sessionId: string) {
       404,
     );
   }
-  if (record.expiresAtMs <= Date.now()) {
-    removeSessionRecord(sessionId);
-    void closeGatewaySession(sessionId, "session-expired");
-    throw new AppError("VOICE_SESSION_EXPIRED", "实时语音会话已过期", 410);
-  }
-
   const interview = findSessionById(getReadyDatabase(), record.interviewId);
-  const deadlineMs = interview
-    ? interviewDeadlineMs(interview.startedAt, interview.durationMinutes)
-    : 0;
-  if (
-    !interview ||
-    interview.status !== "in_progress" ||
-    deadlineMs <= Date.now()
-  ) {
+  if (!interview || interview.status !== "in_progress") {
     removeSessionRecord(sessionId);
     void closeGatewaySession(sessionId, "session-released");
     throw new AppError(
@@ -269,7 +255,59 @@ function activeSessionRecord(sessionId: string) {
       409,
     );
   }
+  if (interview.pausedAt) {
+    record.paused = true;
+    clearExpiryTimer(sessionId);
+    return record;
+  }
+
+  const deadlineMs = Date.parse(deadlineAt(interview));
+  if (deadlineMs <= Date.now()) {
+    removeSessionRecord(sessionId);
+    void closeGatewaySession(sessionId, "session-expired");
+    throw new AppError("VOICE_SESSION_EXPIRED", "实时语音会话已过期", 410);
+  }
+  if (record.expiresAtMs !== deadlineMs || record.paused) {
+    record.expiresAt = new Date(deadlineMs).toISOString();
+    record.expiresAtMs = deadlineMs;
+    record.paused = false;
+    scheduleExpiry(record);
+  }
   return record;
+}
+
+export function syncRealtimeVoiceSessionForInterview(
+  session: Pick<
+    InterviewSession,
+    "id" | "status" | "pausedAt" | "deadlineAt"
+  >,
+) {
+  const voiceSessionId = registry.byInterview.get(session.id);
+  if (!voiceSessionId) return;
+  const record = registry.byId.get(voiceSessionId);
+  if (!record) return;
+
+  if (session.status !== "in_progress") {
+    removeSessionRecord(voiceSessionId);
+    void closeGatewaySession(voiceSessionId, "session-released");
+    return;
+  }
+  if (session.pausedAt) {
+    record.paused = true;
+    clearExpiryTimer(voiceSessionId);
+    return;
+  }
+
+  const deadlineMs = Date.parse(session.deadlineAt);
+  if (deadlineMs <= Date.now()) {
+    removeSessionRecord(voiceSessionId);
+    void closeGatewaySession(voiceSessionId, "session-expired");
+    return;
+  }
+  record.expiresAt = new Date(deadlineMs).toISOString();
+  record.expiresAtMs = deadlineMs;
+  record.paused = false;
+  scheduleExpiry(record);
 }
 
 async function gatewayRequest(

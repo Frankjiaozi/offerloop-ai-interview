@@ -85,6 +85,7 @@ class PlaybackController:
         self._deferred: list[dict[str, Any]] = []
         self._latest_turn_id: str | None = None
         self._pending_turn_id: str | None = None
+        self._paused_request: SpeakRequest | None = None
         self._lock = asyncio.Lock()
 
     def _event(self, record: PlaybackRecord, state: str, reason: str | None = None) -> dict[str, Any]:
@@ -236,6 +237,42 @@ class PlaybackController:
                 queued = self._records[self._queue.popleft()]
                 if queued.state == "queued":
                     await self._emit(self._event(queued, "discarded", "stale-turn"))
+
+    async def pause_interview(self) -> None:
+        async with self._lock:
+            if self._current is not None:
+                current = self._records[self._current]
+                self._paused_request = current.request
+                if current.state == "started":
+                    await self._stop_output()
+                    await self._emit(
+                        self._event(current, "interrupted", "session-paused")
+                    )
+                elif current.state == "starting":
+                    await self._stop_output()
+                    await self._emit(
+                        self._event(current, "discarded", "session-paused")
+                    )
+                self._current = None
+            while self._queue:
+                queued = self._records[self._queue.popleft()]
+                if queued.state == "queued":
+                    await self._emit(
+                        self._event(queued, "discarded", "session-paused")
+                    )
+
+    async def resume_interview(self) -> None:
+        async with self._lock:
+            request = self._paused_request
+            self._paused_request = None
+            if request is None or not self._connected or self._current is not None:
+                return
+            record = self._records[request.utterance_id]
+            record.state = "starting"
+            record.reason = None
+            self._current = request.utterance_id
+            if self._start is not None:
+                await self._start(request.text)
 
     def user_turn_stopped(self, text: str) -> tuple[str, str] | None:
         content = text.strip()

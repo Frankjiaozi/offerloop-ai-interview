@@ -31,6 +31,8 @@ interface SessionRow {
   plan_json: string;
   started_at: string;
   completed_at: string | null;
+  paused_at: string | null;
+  paused_duration_ms: number;
   version: number;
   processing_client_message_id: string | null;
   processing_claimed_at: string | null;
@@ -74,6 +76,8 @@ function mapSession(row: SessionRow): StoredSession {
     ),
     startedAt: row.started_at,
     completedAt: row.completed_at,
+    pausedAt: row.paused_at,
+    pausedDurationMs: row.paused_duration_ms,
     version: row.version,
     processingClientMessageId: row.processing_client_message_id,
     processingClaimedAt: row.processing_claimed_at,
@@ -130,8 +134,9 @@ export function createSessionRecord(
       question_count, current_question_index, duration_minutes,
       elapsed_seconds, overall_score, plan_json, started_at, completed_at,
       version, processing_client_message_id, processing_claimed_at,
-      finishing_token, finishing_started_at, materials_json
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      finishing_token, finishing_started_at, materials_json,
+      paused_at, paused_duration_ms
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `).run(
     session.id,
     session.roleId,
@@ -154,7 +159,46 @@ export function createSessionRecord(
     session.finishingToken,
     session.finishingStartedAt,
     JSON.stringify(session.materials ?? []),
+    session.pausedAt ?? null,
+    session.pausedDurationMs ?? 0,
   );
+}
+
+export function pauseSessionRecord(
+  db: AppDatabase,
+  sessionId: string,
+  pausedAt: string,
+) {
+  const result = db.prepare(`
+    UPDATE interview_sessions
+    SET paused_at = ?,
+        version = version + 1
+    WHERE id = ?
+      AND status = 'in_progress'
+      AND paused_at IS NULL
+      AND processing_client_message_id IS NULL
+      AND finishing_token IS NULL
+  `).run(pausedAt, sessionId);
+  return Number(result.changes) > 0;
+}
+
+export function resumeSessionRecord(
+  db: AppDatabase,
+  sessionId: string,
+  pausedDurationMs: number,
+) {
+  const result = db.prepare(`
+    UPDATE interview_sessions
+    SET paused_at = NULL,
+        paused_duration_ms = ?,
+        version = version + 1
+    WHERE id = ?
+      AND status = 'in_progress'
+      AND paused_at IS NOT NULL
+      AND processing_client_message_id IS NULL
+      AND finishing_token IS NULL
+  `).run(pausedDurationMs, sessionId);
+  return Number(result.changes) > 0;
 }
 
 export function listMessages(db: AppDatabase, sessionId: string) {
@@ -343,6 +387,7 @@ export function commitFinishedSession(
         overall_score = ?,
         elapsed_seconds = ?,
         completed_at = ?,
+        paused_at = NULL,
         finishing_token = NULL,
         finishing_started_at = NULL,
         version = version + 1

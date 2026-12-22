@@ -442,7 +442,7 @@ describe("多轮面试状态机", () => {
         inputMode: "text",
         clientMessageId: retryId,
       }),
-    ).rejects.toMatchObject({ code: "INTERVIEWER_ACTION_NOT_ALLOWED" });
+    ).rejects.toThrow("面试官动作超出当前允许范围");
     const candidateBeforeRetry = getInterview(
       db,
       session.id,
@@ -466,6 +466,47 @@ describe("多轮面试状态机", () => {
         (message) => message.role === "candidate",
       ),
     ).toHaveLength(3);
+  });
+
+  it("旧 plan 没有 followUpCount 时按 followUpAsked 兼容为一轮追问", async () => {
+    const session = createInterview(db, {
+      roleSlug: "java-backend",
+      difficulty: "mid",
+      mode: "practice",
+      questionCount: 3,
+      durationMinutes: 20,
+      focusAreas: [],
+    });
+    const row = db
+      .prepare("SELECT plan_json FROM interview_sessions WHERE id = ?")
+      .get(session.id) as { plan_json: string };
+    const legacyPlan = JSON.parse(row.plan_json) as Array<{
+      followUpCount?: number;
+      followUpAsked: boolean;
+    }>;
+    legacyPlan[0].followUpAsked = true;
+    delete legacyPlan[0].followUpCount;
+    db.prepare(
+      "UPDATE interview_sessions SET plan_json = ? WHERE id = ?",
+    ).run(JSON.stringify(legacyPlan), session.id);
+
+    const answer = await submitAnswer(db, session.id, {
+      content: "继续补充这个方案在并发下如何保证顺序。",
+      inputMode: "text",
+      clientMessageId: "4b573f5a-8a76-47e9-bb41-a969835c3055",
+    });
+
+    expect(answer.candidateMessage.isFollowUp).toBe(true);
+    expect(aiMock.coachCalls[0]).toMatchObject({
+      followUpCount: 1,
+      maxFollowUps: 2,
+    });
+    const stored = db
+      .prepare("SELECT plan_json FROM interview_sessions WHERE id = ?")
+      .get(session.id) as { plan_json: string };
+    expect(InterviewPlanSchema.parse(JSON.parse(stored.plan_json))[0].followUpCount).toBe(
+      2,
+    );
   });
 
   it("同一回合仍在处理中时拒绝并发重试，避免生成两份回答", async () => {

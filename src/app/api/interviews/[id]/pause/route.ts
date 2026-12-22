@@ -1,6 +1,7 @@
 import { SetInterviewPausedRequestSchema } from "@/contracts/interview";
 import { getReadyDatabase } from "@/server/db/runtime";
-import { handleApi, readJsonBody } from "@/server/http";
+import { AppError } from "@/server/errors";
+import { handleApi } from "@/server/http";
 import { setInterviewPaused } from "@/server/interview/operations/pause";
 
 export const dynamic = "force-dynamic";
@@ -11,7 +12,17 @@ export function POST(
 ) {
   return handleApi(async () => {
     const { id } = await context.params;
-    const input = await readJsonBody(request, SetInterviewPausedRequestSchema);
+    let payload: unknown;
+    try {
+      payload = await request.json();
+    } catch {
+      throw new AppError(
+        "VALIDATION_ERROR",
+        "请求体必须是合法 JSON",
+        422,
+      );
+    }
+    const input = SetInterviewPausedRequestSchema.parse(payload);
     return setInterviewPaused(getReadyDatabase(), id, input);
   });
 }

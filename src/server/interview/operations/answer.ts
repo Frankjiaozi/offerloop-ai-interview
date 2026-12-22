@@ -283,11 +283,7 @@ export async function submitAnswer(
       sessionId,
       clientMessageId: input.clientMessageId,
     });
-    throw new AppError(
-      "INTERVIEWER_ACTION_NOT_ALLOWED",
-      "面试官动作超出当前允许范围，请重试提交",
-      500,
-    );
+    throw new Error("面试官动作超出当前允许范围");
   }
 
   const askFollowUp = decision.action === "follow_up";

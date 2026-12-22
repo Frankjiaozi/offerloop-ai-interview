@@ -86,6 +86,7 @@ vi.mock("sonner", () => ({
 }));
 
 import { useRealtimeInterviewVoice } from "@/components/interview/use-realtime-interview-voice";
+import { writeStoredVoiceSession } from "@/lib/realtime-voice";
 
 const interviewId = "8e4c7eb1-b16f-4d28-a561-c55a03f5a9b2";
 const sessionId = "2f3cb13c-8fc4-41e2-8f16-3e1d420e1c06";
@@ -95,6 +96,7 @@ function session() {
     sessionId,
     interviewId,
     transport: "small-webrtc" as const,
+    inputMode: "manual" as const,
     offerUrl: `/api/speech/realtime/sessions/${sessionId}/offer`,
     expiresAt: new Date(Date.now() + 60_000).toISOString(),
   };
@@ -134,6 +136,10 @@ describe("实时语音 UI 集成", () => {
     );
 
     await act(async () => result.current.connect());
+    expect(speechApiMock.createRealtimeVoiceSession).toHaveBeenCalledWith({
+      interviewId,
+      inputMode: "manual",
+    });
     const client = fakeSdk.instances[0];
     expect(client.endpoint).toBe(session().offerUrl);
     expect(client.sent[0]).toEqual({
@@ -231,7 +237,7 @@ describe("实时语音 UI 集成", () => {
     expect(result.current.botSpeaking).toBe(false);
   });
 
-  it("暂停整场面试会关闭麦克风轨道，恢复后重新启用", async () => {
+  it("暂停整场面试会关闭麦克风，恢复后仍保持关闭直到再次开始回答", async () => {
     const { result } = renderHook(() =>
       useRealtimeInterviewVoice({
         interviewId,
@@ -254,11 +260,16 @@ describe("实时语音 UI 集成", () => {
     });
 
     act(() => result.current.resumeInterview());
-    expect(client.micEnabled).toBe(true);
+    expect(client.micEnabled).toBe(false);
+    expect(result.current.microphoneMuted).toBe(true);
     expect(client.sent).toContainEqual({
       type: "offerloop.pause-interview",
       data: { paused: false },
     });
+
+    await act(async () => result.current.startAnswer());
+    expect(client.micEnabled).toBe(true);
+    expect(result.current.microphoneMuted).toBe(false);
   });
 
   it("开始回答才开麦，识别内容进入草稿，回答完毕立即提交当前文本", async () => {
@@ -321,19 +332,16 @@ describe("实时语音 UI 集成", () => {
       "我的回答",
       "我的回答，补充完整。",
     );
-    expect(client.sent).toContainEqual({
-      type: "offerloop.pause-turn",
-      data: { paused: true },
-    });
     act(() =>
       result.current.finishAnswer("我的回答，已用键盘补充完整。"),
     );
     expect(result.current.microphoneMuted).toBe(true);
     expect(client.micEnabled).toBe(false);
-    expect(client.sent.at(-1)).toEqual({
-      type: "offerloop.pause-turn",
-      data: { paused: true },
-    });
+    expect(
+      client.sent.filter(
+        (message) => message.type === "offerloop.pause-turn",
+      ),
+    ).toHaveLength(0);
     await waitFor(() => expect(onFinalTranscript).toHaveBeenCalledTimes(1));
     expect(onFinalTranscript.mock.calls[0][0]).toBe(
       "我的回答，已用键盘补充完整。",
@@ -410,6 +418,57 @@ describe("实时语音 UI 集成", () => {
     expect(result.current.microphoneMuted).toBe(false);
   });
 
+  it("旧 auto 存储会话会先释放，再以 manual 重新创建", async () => {
+    const oldSessionId = "5d9f3472-15f1-489f-a2a6-83bb9f243fa8";
+    writeStoredVoiceSession(window.sessionStorage, {
+      ...session(),
+      sessionId: oldSessionId,
+      inputMode: "auto",
+      offerUrl: `/api/speech/realtime/sessions/${oldSessionId}/offer`,
+    });
+    const { result } = renderHook(() =>
+      useRealtimeInterviewVoice({
+        interviewId,
+        initialAssistantMessage: null,
+        onFinalTranscript: vi.fn(),
+      }),
+    );
+
+    await act(async () => result.current.connect());
+
+    expect(
+      speechApiMock.releaseRealtimeVoiceSession,
+    ).toHaveBeenCalledWith(oldSessionId);
+    expect(speechApiMock.createRealtimeVoiceSession).toHaveBeenCalledWith({
+      interviewId,
+      inputMode: "manual",
+    });
+    expect(fakeSdk.instances[0].endpoint).toBe(session().offerUrl);
+  });
+
+  it("服务端把 manual 静默返回为 auto 时明确失败并释放会话", async () => {
+    speechApiMock.createRealtimeVoiceSession.mockResolvedValueOnce({
+      ...session(),
+      inputMode: "auto",
+    });
+    const { result } = renderHook(() =>
+      useRealtimeInterviewVoice({
+        interviewId,
+        initialAssistantMessage: null,
+        onFinalTranscript: vi.fn(),
+      }),
+    );
+
+    await act(async () => result.current.connect());
+
+    expect(speechApiMock.releaseRealtimeVoiceSession).toHaveBeenCalledWith(
+      sessionId,
+    );
+    expect(result.current.connected).toBe(false);
+    expect(result.current.speechError).toContain("尚未支持手动输入模式");
+    expect(fakeSdk.instances).toHaveLength(0);
+  });
+
   it("连接后语音运行时出错可以断开并回到文字回答", async () => {
     const { result } = renderHook(() =>
       useRealtimeInterviewVoice({
@@ -483,6 +542,122 @@ describe("实时语音 UI 集成", () => {
         text: "重试成功。",
       },
     });
+  });
+
+  it("确定性校验失败后修改草稿，可用新 turnId 重新提交", async () => {
+    const onFinalTranscript = vi
+      .fn()
+      .mockResolvedValueOnce({
+        speak: null,
+        retryable: false,
+        editable: true,
+        errorMessage: "回答参数不合法。",
+      })
+      .mockResolvedValueOnce({
+        speak: {
+          utteranceId: "reply-after-edit",
+          text: "修改后提交成功。",
+        },
+        retryable: false,
+        editable: false,
+        errorMessage: null,
+      });
+    const { result } = renderHook(() =>
+      useRealtimeInterviewVoice({
+        interviewId,
+        initialAssistantMessage: null,
+        onFinalTranscript,
+      }),
+    );
+    await act(async () => result.current.connect());
+    await act(async () => result.current.startAnswer());
+    act(() => result.current.finishAnswer("原始回答。"));
+    await waitFor(() => expect(result.current.awaitingResubmit).toBe(true));
+    expect(result.current.pendingRetry).toBe(false);
+    const firstTurnId = onFinalTranscript.mock.calls[0][1] as string;
+
+    act(() => result.current.finishAnswer("修改后的回答。"));
+    await waitFor(() => expect(onFinalTranscript).toHaveBeenCalledTimes(2));
+
+    expect(onFinalTranscript.mock.calls[1][0]).toBe("修改后的回答。");
+    expect(onFinalTranscript.mock.calls[1][1]).not.toBe(firstTurnId);
+    expect(result.current.awaitingResubmit).toBe(false);
+  });
+
+  it("确定性校验失败后原文不变时复用原 turnId", async () => {
+    const onFinalTranscript = vi
+      .fn()
+      .mockResolvedValueOnce({
+        speak: null,
+        retryable: false,
+        editable: true,
+        errorMessage: "回答参数不合法。",
+      })
+      .mockResolvedValueOnce({
+        speak: null,
+        retryable: false,
+        editable: false,
+        errorMessage: null,
+      });
+    const { result } = renderHook(() =>
+      useRealtimeInterviewVoice({
+        interviewId,
+        initialAssistantMessage: null,
+        onFinalTranscript,
+      }),
+    );
+    await act(async () => result.current.connect());
+    await act(async () => result.current.startAnswer());
+    act(() => result.current.finishAnswer("保持不变的完整回答。"));
+    await waitFor(() => expect(result.current.awaitingResubmit).toBe(true));
+    const firstTurnId = onFinalTranscript.mock.calls[0][1] as string;
+
+    act(() => result.current.finishAnswer("保持不变的完整回答。"));
+    await waitFor(() => expect(onFinalTranscript).toHaveBeenCalledTimes(2));
+
+    expect(onFinalTranscript.mock.calls[1][1]).toBe(firstTurnId);
+  });
+
+  it("结果未知后断线重连，仍以同文同 turnId 重试", async () => {
+    const onFinalTranscript = vi
+      .fn()
+      .mockResolvedValueOnce({
+        speak: null,
+        retryable: true,
+        errorMessage: "响应丢失，请重试。",
+      })
+      .mockResolvedValueOnce({
+        speak: null,
+        retryable: false,
+        errorMessage: null,
+      });
+    const { result } = renderHook(() =>
+      useRealtimeInterviewVoice({
+        interviewId,
+        initialAssistantMessage: null,
+        onFinalTranscript,
+      }),
+    );
+    await act(async () => result.current.connect());
+    await act(async () => result.current.startAnswer());
+    act(() => result.current.finishAnswer("必须原样重试的回答。"));
+    await waitFor(() => expect(result.current.pendingRetry).toBe(true));
+    const firstTurnId = onFinalTranscript.mock.calls[0][1] as string;
+
+    act(() => fakeSdk.instances[0].callbacks.onDisconnected?.());
+    expect(result.current.connected).toBe(false);
+    expect(result.current.pendingRetry).toBe(true);
+    await act(async () => result.current.connect());
+    expect(result.current.connected).toBe(true);
+    expect(result.current.microphoneMuted).toBe(true);
+
+    act(() => result.current.retryFailedTurn());
+    await waitFor(() => expect(onFinalTranscript).toHaveBeenCalledTimes(2));
+
+    expect(onFinalTranscript.mock.calls[1]).toEqual([
+      "必须原样重试的回答。",
+      firstTurnId,
+    ]);
   });
 
   it("本地回答超过契约上限时拒绝提交并保留可编辑草稿", async () => {

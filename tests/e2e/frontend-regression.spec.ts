@@ -103,9 +103,11 @@ test("右侧转录采用左右聊天气泡并展示发送动画", async ({
   request,
 }) => {
   await page.setViewportSize({ width: 1440, height: 960 });
-  await page.route("**/api/speech/realtime/sessions", (route) =>
-    route.abort(),
-  );
+  let voiceSessionRequest: unknown = null;
+  await page.route("**/api/speech/realtime/sessions", async (route) => {
+    voiceSessionRequest = route.request().postDataJSON();
+    await route.abort();
+  });
   await page.route(/\/api\/interviews\/[^/]+\/answers$/, async (route) => {
     await new Promise((resolve) => setTimeout(resolve, 2_000));
     await route.continue();
@@ -113,6 +115,10 @@ test("右侧转录采用左右聊天气泡并展示发送动画", async ({
 
   const session = await createInterview(request);
   await page.goto(`/interview/${session.id}`);
+  await expect.poll(() => voiceSessionRequest).toEqual({
+    interviewId: session.id,
+    inputMode: "manual",
+  });
   const answerText = "我负责订单幂等链路，使用唯一键和补偿任务保证最终一致。";
   await page.getByRole("textbox", { name: "面试回答" }).fill(answerText);
   await page.getByRole("button", { name: "发送回答" }).click();

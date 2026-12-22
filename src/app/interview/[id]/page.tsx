@@ -68,13 +68,19 @@ export default function InterviewRoomPage() {
       : null,
     async onFinalTranscript(text, turnId) {
       if (room.isComplete) {
-        return { speak: null, retryable: false, errorMessage: null };
+        return {
+          speak: null,
+          retryable: false,
+          editable: false,
+          errorMessage: null,
+        };
       }
       const outcome = await room.submitAnswer(text, "voice", turnId);
       if (!outcome.applied || !outcome.interviewerMessage) {
         return {
           speak: null,
           retryable: outcome.retryable,
+          editable: outcome.editable,
           errorMessage: outcome.errorMessage,
         };
       }
@@ -85,6 +91,7 @@ export default function InterviewRoomPage() {
           text: outcome.interviewerMessage.content,
         },
         retryable: false,
+        editable: false,
         errorMessage: null,
       };
     },

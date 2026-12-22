@@ -15,13 +15,23 @@ export function InterviewVoiceTrigger({
   const connecting = voice.status === "connecting";
   const recording = voice.connected && !voice.microphoneMuted;
   const submitting = voice.connected && voice.submitting;
+  const reconnecting =
+    !voice.connected && (voice.pendingRetry || voice.awaitingResubmit);
+  const retrying = voice.connected && voice.pendingRetry;
+  const resubmitting = voice.connected && voice.awaitingResubmit;
   const label = connecting
     ? "正在连接"
-    : submitting
-      ? "正在提交"
-      : recording
-        ? "回答完毕"
-        : "开始回答";
+    : reconnecting
+      ? "重新连接"
+      : submitting
+        ? "正在提交"
+        : retrying
+          ? "重试提交"
+          : resubmitting
+            ? "重新提交"
+            : recording
+              ? "回答完毕"
+              : "开始回答";
 
   return (
     <button
@@ -30,13 +40,19 @@ export function InterviewVoiceTrigger({
         submitting ? "submitting" : ""
       }`}
       onClick={() => {
-        if (recording) {
+        if (voice.pendingRetry) {
+          if (voice.connected) voice.retryFailedTurn();
+          else void voice.connect();
+        } else if (voice.awaitingResubmit) {
+          if (voice.connected) voice.finishAnswer(answerText);
+          else void voice.connect();
+        } else if (recording) {
           voice.finishAnswer(answerText);
         } else if (!voice.submitting) {
           void voice.startAnswer();
         }
       }}
-      disabled={connecting || submitting || voice.pendingRetry}
+      disabled={connecting || submitting}
       title={label}
       aria-label={label}
     >
@@ -44,7 +60,7 @@ export function InterviewVoiceTrigger({
         <span className="spinner" />
       ) : submitting ? (
         <span className="spinner" />
-      ) : recording ? (
+      ) : recording || retrying || resubmitting ? (
         <Check size={18} strokeWidth={2.6} />
       ) : (
         <Mic size={18} />
@@ -116,9 +132,12 @@ export function InterviewVoiceDetails({
           {voice.pendingRetry && (
             <Button
               variant="secondary"
-              onClick={() => voice.retryFailedTurn()}
+              onClick={() => {
+                if (voice.connected) voice.retryFailedTurn();
+                else void voice.connect();
+              }}
             >
-              重试提交上一轮回答
+              {voice.connected ? "重试提交上一轮回答" : "重新连接并重试"}
             </Button>
           )}
           {voice.connected && (

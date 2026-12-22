@@ -13,6 +13,7 @@ export interface SubmitAnswerOutcome {
   applied: boolean;
   interviewerMessage: Pick<InterviewMessage, "id" | "content"> | null;
   retryable: boolean;
+  editable: boolean;
   errorMessage: string | null;
 }
 
@@ -100,6 +101,7 @@ export function useInterviewSession(sessionId: string) {
         applied: false,
         interviewerMessage: null,
         retryable: false,
+        editable: false,
         errorMessage: null,
       };
     }
@@ -143,6 +145,7 @@ export function useInterviewSession(sessionId: string) {
           content: result.interviewerMessage.content,
         },
         retryable: false,
+        editable: false,
         errorMessage: null,
       };
     } catch (error) {
@@ -208,6 +211,10 @@ export function useInterviewSession(sessionId: string) {
         error instanceof Error && error.message.trim()
           ? error.message.trim()
           : "回答提交失败，请稍后重试";
+      const editable =
+        !recovered &&
+        error instanceof ApiClientError &&
+        error.status === 422;
       if (!recovered) {
         if (inputMode !== "voice") {
           toast.error(errorMessage);
@@ -221,6 +228,7 @@ export function useInterviewSession(sessionId: string) {
           recoverable &&
           inputMode === "voice" &&
           Boolean(explicitClientMessageId),
+        editable,
         errorMessage: recovered ? null : errorMessage,
       };
     } finally {

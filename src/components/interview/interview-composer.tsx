@@ -34,6 +34,16 @@ function statusText({
 }: Pick<InterviewComposerProps, "voice" | "sending">) {
   if (voice.status === "connecting") return "正在连接实时语音，请允许使用麦克风";
   if (voice.submitting || sending) return "正在提交回答并整理下一题";
+  if (voice.pendingRetry) {
+    return voice.connected
+      ? "上一轮提交结果未知；请保持原文不变后重试"
+      : "语音连接已断开；重新连接后才能重试上一轮回答";
+  }
+  if (voice.awaitingResubmit) {
+    return voice.connected
+      ? "回答未保存；可修改草稿后点击“重新提交”"
+      : "语音连接已断开；重新连接后可继续编辑并提交";
+  }
   if (voice.botSpeaking) {
     return "面试官正在说话；点击“开始回答”即可打断并作答";
   }
@@ -59,6 +69,8 @@ export function InterviewComposer({
   const canSubmit =
     !sending &&
     !voice.connected &&
+    !voice.pendingRetry &&
+    !voice.awaitingResubmit &&
     voice.status !== "connecting" &&
     input.trim().length >= 2;
   const displayedAnswer = input;
@@ -127,13 +139,17 @@ export function InterviewComposer({
               placeholder={
                 voice.status === "connecting"
                   ? "正在连接实时语音面试……"
-                  : voice.connected
-                    ? voice.microphoneMuted
-                      ? "麦克风已关闭；点击“开始回答”后开始录入"
-                      : "正在录入，可直接用键盘修改回答；完成后点击“回答完毕”"
-                    : "也可以在这里输入文字回答，Enter 发送"
+                  : voice.pendingRetry
+                    ? "上一轮提交结果未知，请保持原文并重试"
+                    : voice.awaitingResubmit
+                      ? "可以修改这张回答，再点击“重新提交”"
+                      : voice.connected
+                        ? voice.microphoneMuted
+                          ? "麦克风已关闭；点击“开始回答”后开始录入"
+                          : "正在录入，可直接用键盘修改回答；完成后点击“回答完毕”"
+                        : "也可以在这里输入文字回答，Enter 发送"
               }
-              disabled={sending || voice.submitting}
+              disabled={sending || voice.submitting || voice.pendingRetry}
             />
             <span className="room-answer-count">
               {displayedAnswer.length}/{MAX_ANSWER_LENGTH}

@@ -157,4 +157,30 @@ describe("面试回答提交 Hook", () => {
       },
     );
   });
+
+  it("回答接口 422 校验失败时允许编辑草稿后重新提交", async () => {
+    interviewApiMock.answer.mockRejectedValueOnce(
+      new ApiClientError("VALIDATION_ERROR", "回答参数不合法", 422),
+    );
+    const { result } = renderHook(() => useInterviewSession(interviewId));
+    await waitFor(() => expect(result.current.session).not.toBeNull());
+
+    let outcome: Awaited<
+      ReturnType<typeof result.current.submitAnswer>
+    > | null = null;
+    await act(async () => {
+      outcome = await result.current.submitAnswer(
+        "需要修改的回答。",
+        "voice",
+        clientMessageId,
+      );
+    });
+
+    expect(outcome).toMatchObject({
+      applied: false,
+      retryable: false,
+      editable: true,
+      errorMessage: "回答参数不合法",
+    });
+  });
 });

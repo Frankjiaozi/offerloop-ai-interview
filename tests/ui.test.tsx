@@ -244,6 +244,7 @@ describe("前端基础展示组件", () => {
       speechError: null,
       sessionConflict: null,
       pendingRetry: false,
+      awaitingResubmit: false,
       microphones: [],
       speakers: [],
       selectedMicrophoneId: "",
@@ -295,6 +296,7 @@ describe("前端基础展示组件", () => {
       speechError: null,
       sessionConflict: null,
       pendingRetry: false,
+      awaitingResubmit: false,
       microphones: [],
       speakers: [],
       selectedMicrophoneId: "",
@@ -352,6 +354,7 @@ describe("前端基础展示组件", () => {
       speechError: "语音连接异常",
       sessionConflict: null,
       pendingRetry: false,
+      awaitingResubmit: false,
       microphones: [],
       speakers: [],
       selectedMicrophoneId: "",
@@ -404,6 +407,7 @@ describe("前端基础展示组件", () => {
       speechError: null,
       sessionConflict: null,
       pendingRetry: false,
+      awaitingResubmit: false,
       microphones: [],
       speakers: [],
       selectedMicrophoneId: "",
@@ -441,6 +445,114 @@ describe("前端基础展示组件", () => {
     expect(html).not.toContain("自动提交已暂停");
     expect(html).not.toContain("继续回答");
     expect(html).not.toContain('aria-label="下一题"');
+  });
+
+  it("结果未知时冻结原文，并可断线重连后重试", () => {
+    const voice: RealtimeInterviewVoiceController = {
+      status: "disconnected",
+      connected: false,
+      microphoneMuted: true,
+      botSpeaking: false,
+      userSpeaking: false,
+      submitting: false,
+      interimTranscript: "",
+      speechError: "响应丢失，请重试。",
+      sessionConflict: null,
+      pendingRetry: true,
+      awaitingResubmit: false,
+      microphones: [],
+      speakers: [],
+      selectedMicrophoneId: "",
+      selectedSpeakerId: "",
+      connect: async () => undefined,
+      startAnswer: async () => undefined,
+      disconnect: async () => undefined,
+      replaceConflictSession: async () => undefined,
+      retryFailedTurn: () => undefined,
+      setMicrophone: () => undefined,
+      setSpeaker: () => undefined,
+      clearSpeechError: () => undefined,
+      speak: () => true,
+      finishAnswer: () => undefined,
+      pauseInterview: () => undefined,
+      resumeInterview: () => undefined,
+      toggleMicrophone: () => undefined,
+      getAudioLevel: () => 0,
+    };
+    const html = renderToStaticMarkup(
+      <InterviewComposer
+        input="必须原样重试的回答"
+        sending={false}
+        isComplete={false}
+        timeExpired={false}
+        voice={voice}
+        onInputChange={() => undefined}
+        onSend={() => undefined}
+        onRequestFinish={() => undefined}
+      />,
+    );
+    const textarea = html.match(
+      /<textarea[^>]*aria-label="面试回答"[^>]*>/,
+    )?.[0];
+
+    expect(html).toContain('aria-label="重新连接"');
+    expect(textarea).toBeDefined();
+    expect(textarea).toContain("disabled");
+    expect(html).toContain("重新连接后才能重试上一轮回答");
+  });
+
+  it("确定性校验失败后保留可编辑草稿并显示重新提交", () => {
+    const voice: RealtimeInterviewVoiceController = {
+      status: "connected",
+      connected: true,
+      microphoneMuted: true,
+      botSpeaking: false,
+      userSpeaking: false,
+      submitting: false,
+      interimTranscript: "",
+      speechError: "回答参数不合法。",
+      sessionConflict: null,
+      pendingRetry: false,
+      awaitingResubmit: true,
+      microphones: [],
+      speakers: [],
+      selectedMicrophoneId: "",
+      selectedSpeakerId: "",
+      connect: async () => undefined,
+      startAnswer: async () => undefined,
+      disconnect: async () => undefined,
+      replaceConflictSession: async () => undefined,
+      retryFailedTurn: () => undefined,
+      setMicrophone: () => undefined,
+      setSpeaker: () => undefined,
+      clearSpeechError: () => undefined,
+      speak: () => true,
+      finishAnswer: () => undefined,
+      pauseInterview: () => undefined,
+      resumeInterview: () => undefined,
+      toggleMicrophone: () => undefined,
+      getAudioLevel: () => 0,
+    };
+    const html = renderToStaticMarkup(
+      <InterviewComposer
+        input="可以继续修改的回答"
+        sending={false}
+        isComplete={false}
+        timeExpired={false}
+        voice={voice}
+        onInputChange={() => undefined}
+        onSend={() => undefined}
+        onRequestFinish={() => undefined}
+      />,
+    );
+    const textarea = html.match(
+      /<textarea[^>]*aria-label="面试回答"[^>]*>/,
+    )?.[0];
+
+    expect(html).toContain('aria-label="重新提交"');
+    expect(textarea).toBeDefined();
+    expect(textarea).not.toContain("disabled");
+    expect(html).toContain("可修改草稿后点击“重新提交”");
   });
 
   it("共享页头保留标题、说明和操作区域", () => {

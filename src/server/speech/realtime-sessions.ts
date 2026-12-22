@@ -188,6 +188,13 @@ export async function createRealtimeVoiceSession(
     "VOICE_SESSION_INVALID",
     "实时语音会话请求不符合契约",
   );
+  if (parsed.inputMode === "manual") {
+    throw new AppError(
+      "VOICE_SESSION_INVALID",
+      "手动实时语音输入尚未启用",
+      422,
+    );
+  }
   sweepExpiredSessions();
 
   const interview = findSessionById(getReadyDatabase(), parsed.interviewId);

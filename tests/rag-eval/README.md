@@ -7,7 +7,8 @@ D-side evaluation harness for Issue #37. It does not change the production retri
 - `gold-set.json`：80 条评估查询（v3），标注岗位、类别、期望章节、可接受章节和不相关章节；另含 12 条生产形态查询。v3 审计了 `production-all-answers` 的多主题标签。当前基于 `df6da00` 的 25 个知识章节。
 - `baseline.json`：2026-12-21 记录的 Phase 0 基线和冻结条件（60 条）。
 - `baseline-phase2.json`：2026-12-22 记录的 Phase 2 预冻结基线（80 条，v2 原始标签，保留作审计对照）。
-- `baseline-phase2-revised.json`：2026-12-22 记录的 Phase 2 标签审计修订基线（80 条，v3）。
+- `baseline-phase2-revised.json`：2026-12-22 记录的 Phase 2 标签审计修订基线（80 条，v3，词法实现）。
+- `baseline-bm25-v3.json`：2026-12-22 记录的 Phase 2 BM25 基线（80 条，v3，PR #53 合并后的纯 JS BM25 实现）。
 - `rag-baseline.test.ts`：在当前检索实现上读取金标集并输出指标；不执行阈值判定。
 
 ## Run
@@ -48,7 +49,7 @@ v3 标签审计：`production-all-answers` 的查询由三个不同章节的回�
 
 ## Current baseline
 
-当前 `df6da00` 的 25 章节、本地词法检索：
+当前 `df6da00` 的 25 章节；下列包含词法历史基线与 #53 合并后的 BM25 基线：
 
 Phase 0（60 条，冻结）：
 
@@ -77,7 +78,7 @@ crossRoleLeakageRate = 0.0000
 noAnswerFalsePositiveRate = 0.3750
 ```
 
-Phase 2 标签审计修订（80 条，v3，当前词法基线）：
+Phase 2 标签审计修订（80 条，v3，历史词法基线）：
 
 ```text
 strict Hit@1 = 0.9375
@@ -92,12 +93,28 @@ crossRoleLeakageRate = 0.0000
 noAnswerFalsePositiveRate = 0.3750
 ```
 
-详细值和失败查询 ID 见 `baseline.json`、`baseline-phase2.json`、`baseline-phase2-revised.json` 与 `docs/rag-retrieval-evaluation.md`。
+Phase 2 BM25（80 条，v3，#53 合入后的当前实现，尚未冻结阈值）：
+
+```text
+strict Hit@1 = 0.9531
+strict Hit@3 = 1.0000
+strict MRR   = 0.9740
+relaxed Hit@1 = 1.0000
+relaxed Hit@3 = 1.0000
+relaxed MRR   = 1.0000
+multiSource allExpectedAt3 = 0.8571
+irrelevantInjectionRate = 0.1789
+crossRoleLeakageRate = 0.0000
+noAnswerFalsePositiveRate = 0.0000
+```
+
+详细值和失败查询 ID 见 `baseline.json`、`baseline-phase2.json`、`baseline-phase2-revised.json`、`baseline-bm25-v3.json` 与 `docs/rag-retrieval-evaluation.md`。`baseline-bm25-v3.json` 是当前指标快照，不是冻结门槛。
 
 ## Limits
 
 - 当前知识库只有 25 个章节；Issue #36 扩充后必须扩展查询、重新核对 ID 并重跑。
-- v3 只做标签审计，不改变检索算法；`production-all-answers` 的 strict 仍只认主 expected，relaxed 才认另外两个主题。C 的 BM25 实现需要基于 v3 重跑后再讨论阈值。
-- 当前未改检索算法；C 已确认 Phase 1 先用纯 JS BM25，不上 FTS5、不做向量、不新增模型设置/契约/迁移；后续如要 FTS5/向量/模型设置，由 B 另提独立 PR。
-- 目标阈值尚未冻结；C 同意“不退化”方向，但噪声阈值暂定，需等 Phase 2 生产形态查询 + #36 扩充后再定。
+- v3 只做标签审计，不改变检索算法；`production-all-answers` 的 strict 仍只认主 expected，relaxed 才认另外两个主题。
+- 当前检索实现已切到 #53 的纯 JS BM25；FTS5、向量、模型设置和契约迁移仍不在当前范围，后续由 B 另提独立 PR。
+- BM25 v3 的 strict 未命中仍是 `P18`、`W18`、`Q18`（三者 top1 是 v3 的 acceptable 主题，relaxed 已全部命中）；多来源 `W15` 仍未让全部期望章节进入 top3。
+- 目标阈值尚未冻结；C 同意“不退化”方向，但噪声阈值暂定，需等 #36 扩充知识库和题目后再定。
 - 当前评估只做结构断言和指标输出，不做阈值门禁。

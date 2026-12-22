@@ -4,9 +4,10 @@ D-side evaluation harness for Issue #37. It does not change the production retri
 
 ## Files
 
-- `gold-set.json`：80 条评估查询（v2），标注岗位、类别、期望章节、可接受章节和不相关章节；另含 12 条生产形态查询。当前基于 `df6da00` 的 25 个知识章节。
+- `gold-set.json`：80 条评估查询（v3），标注岗位、类别、期望章节、可接受章节和不相关章节；另含 12 条生产形态查询。v3 审计了 `production-all-answers` 的多主题标签。当前基于 `df6da00` 的 25 个知识章节。
 - `baseline.json`：2026-12-21 记录的 Phase 0 基线和冻结条件（60 条）。
-- `baseline-phase2.json`：2026-12-22 记录的 Phase 2 预冻结基线（80 条，含生产形态查询和扩大的负向样本）。
+- `baseline-phase2.json`：2026-12-22 记录的 Phase 2 预冻结基线（80 条，v2 原始标签，保留作审计对照）。
+- `baseline-phase2-revised.json`：2026-12-22 记录的 Phase 2 标签审计修订基线（80 条，v3）。
 - `rag-baseline.test.ts`：在当前检索实现上读取金标集并输出指标；不执行阈值判定。
 
 ## Run
@@ -30,6 +31,8 @@ corepack pnpm exec vitest run tests/rag-eval/rag-baseline.test.ts
 - `production-all-answers`：全部回答拼接（`all-answers`）。
 
 当前 80 条：25 exact、12 paraphrase、8 typo、8 irrelevant、8 cross-role、7 multi-source、4 production-reference、4 production-answer、4 production-all-answers；其中 64 条有期望章节，16 条为期望空结果。
+
+v3 标签审计：`production-all-answers` 的查询由三个不同章节的回答拼接而成。当前保留第一个回答对应的章节为主 expected，把另外两个真实相关主题从 `irrelevant` 移到 `acceptable`；因此 strict 指标只统计主 expected，relaxed 指标同时接受另外两个主题。
 
 ## Metrics
 
@@ -59,23 +62,42 @@ crossRoleLeakageRate = 0.0000
 noAnswerFalsePositiveRate = 0.3750
 ```
 
-Phase 2（80 条，预冻结，含生产形态查询）：
+Phase 2（80 条，v2 原始标签，预冻结，保留作审计对照）：
 
 ```text
 strict Hit@1 = 0.9375
 strict Hit@3 = 1.0000
 strict MRR   = 0.9688
+relaxed Hit@1 = 0.9375
+relaxed Hit@3 = 1.0000
+relaxed MRR   = 0.9688
 multiSource allExpectedAt3 = 0.8571
 irrelevantInjectionRate = 0.5521
 crossRoleLeakageRate = 0.0000
 noAnswerFalsePositiveRate = 0.3750
 ```
 
-详细值和失败查询 ID 见 `baseline.json`、`baseline-phase2.json` 与 `docs/rag-retrieval-evaluation.md`。
+Phase 2 标签审计修订（80 条，v3，当前词法基线）：
+
+```text
+strict Hit@1 = 0.9375
+strict Hit@3 = 1.0000
+strict MRR   = 0.9688
+relaxed Hit@1 = 0.9844
+relaxed Hit@3 = 1.0000
+relaxed MRR   = 0.9922
+multiSource allExpectedAt3 = 0.8571
+irrelevantInjectionRate = 0.5031
+crossRoleLeakageRate = 0.0000
+noAnswerFalsePositiveRate = 0.3750
+```
+
+详细值和失败查询 ID 见 `baseline.json`、`baseline-phase2.json`、`baseline-phase2-revised.json` 与 `docs/rag-retrieval-evaluation.md`。
 
 ## Limits
 
 - 当前知识库只有 25 个章节；Issue #36 扩充后必须扩展查询、重新核对 ID 并重跑。
+- v3 只做标签审计，不改变检索算法；`production-all-answers` 的 strict 仍只认主 expected，relaxed 才认另外两个主题。C 的 BM25 实现需要基于 v3 重跑后再讨论阈值。
 - 当前未改检索算法；C 已确认 Phase 1 先用纯 JS BM25，不上 FTS5、不做向量、不新增模型设置/契约/迁移；后续如要 FTS5/向量/模型设置，由 B 另提独立 PR。
 - 目标阈值尚未冻结；C 同意“不退化”方向，但噪声阈值暂定，需等 Phase 2 生产形态查询 + #36 扩充后再定。
 - 当前评估只做结构断言和指标输出，不做阈值门禁。

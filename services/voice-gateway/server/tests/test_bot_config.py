@@ -6,6 +6,7 @@ import unittest
 from unittest.mock import AsyncMock, patch
 
 from pipecat.processors.frameworks.rtvi.processor import RTVIProcessor
+from pipecat.runner.types import RunnerArguments
 
 import bot
 from offerloop_voice.aliyun_config import AliyunNlsConfig, AliyunNlsTokenProvider
@@ -37,6 +38,33 @@ class VoiceProviderFactoryTests(unittest.TestCase):
                 second = bot.get_aliyun_token_provider()
 
         self.assertIs(first, second)
+
+
+class GatewayInputModeTests(unittest.TestCase):
+    def test_reads_manual_mode_from_small_webrtc_request_data(self) -> None:
+        runner_args = RunnerArguments(
+            body={
+                "offerloopSessionId": "8e4c7eb1-b16f-4d28-a561-c55a03f5a9b2",
+                "inputMode": "manual",
+            }
+        )
+
+        self.assertEqual(bot._gateway_input_mode(runner_args), "manual")
+
+    def test_missing_mode_defaults_to_auto_for_old_servers(self) -> None:
+        runner_args = RunnerArguments(body={})
+
+        self.assertEqual(bot._gateway_input_mode(runner_args), "auto")
+
+    def test_invalid_mode_is_rejected(self) -> None:
+        runner_args = RunnerArguments(body={"inputMode": "push-to-talk"})
+
+        with self.assertRaisesRegex(RuntimeError, "Unsupported voice input mode"):
+            bot._gateway_input_mode(runner_args)
+
+    def test_only_auto_mode_uses_gateway_turn_controls(self) -> None:
+        self.assertTrue(bot._allows_automatic_turn_controls("auto"))
+        self.assertFalse(bot._allows_automatic_turn_controls("manual"))
 
 
 class BotReadyGateTests(unittest.IsolatedAsyncioTestCase):

@@ -21,7 +21,7 @@ import asyncio
 import os
 from collections.abc import Mapping
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from dotenv import load_dotenv
 from fastapi import Request
@@ -335,6 +335,27 @@ def _gateway_session_id(runner_args: RunnerArguments) -> str:
     return session_id if isinstance(session_id, str) and session_id else "local-session"
 
 
+GatewayInputMode = Literal["auto", "manual"]
+
+
+def _gateway_input_mode(runner_args: RunnerArguments) -> GatewayInputMode:
+    """Read the server-fixed mode from Pipecat's request_data body."""
+
+    body = getattr(runner_args, "body", None)
+    if not isinstance(body, dict):
+        return "auto"
+    value = body.get("inputMode", "auto")
+    if value in {"auto", "manual"}:
+        return value
+    raise RuntimeError(f"Unsupported voice input mode: {value!r}")
+
+
+def _allows_automatic_turn_controls(input_mode: GatewayInputMode) -> bool:
+    """Manual input owns pause/submit in the page, not in the voice turn strategy."""
+
+    return input_mode == "auto"
+
+
 async def run_voice_pipeline(
     transport: BaseTransport,
     runner_args: RunnerArguments,
@@ -357,6 +378,7 @@ async def run_voice_pipeline(
     relay = VoiceRelayService()
     context = LLMContext()
     session_id = _gateway_session_id(runner_args)
+    input_mode = _gateway_input_mode(runner_args)
     playback = realtime_sessions.playback(session_id)
     playback_observer = PlaybackActivityObserver(playback.mark_audio_started)
     vad_params = VADParams(
@@ -434,6 +456,8 @@ async def run_voice_pipeline(
                 await playback.resume_interview()
             return
         if message.type == "offerloop.pause-turn":
+            if not _allows_automatic_turn_controls(input_mode):
+                return
             data = message.data if isinstance(message.data, dict) else {}
             paused = data.get("paused")
             if paused is True:
@@ -443,7 +467,11 @@ async def run_voice_pipeline(
             return
         if message.type != "offerloop.speak":
             return
-        await realtime_sessions.handle_speak(session_id, message.data)
+        await realtime_sessions.handle_speak(
+            session_id,
+            message.data,
+            input_mode=input_mode,
+        )
 
     @transport.event_handler("on_client_connected")
     async def on_client_connected(transport, client):
@@ -459,6 +487,9 @@ async def run_voice_pipeline(
 
     @user_aggregator.event_handler("on_user_turn_started")
     async def on_user_turn_started(aggregator, strategy):
+        if not _allows_automatic_turn_controls(input_mode):
+            await playback.manual_user_turn_started()
+            return
         stop_strategy.clear_pause()
         await playback.user_turn_started()
 
@@ -470,6 +501,8 @@ async def run_voice_pipeline(
     ):
         text = (message.content or "").strip()
         logger.info("User voice turn stopped ({} characters)", len(text))
+        if not _allows_automatic_turn_controls(input_mode):
+            return
         try:
             turn = playback.user_turn_stopped(text)
         except UserTurnTooLongError:

@@ -5,7 +5,7 @@ from collections import deque
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import Any, Protocol
+from typing import Any, Literal, Protocol
 from uuid import uuid4
 
 from loguru import logger
@@ -85,6 +85,9 @@ class PlaybackController:
         self._deferred: list[dict[str, Any]] = []
         self._latest_turn_id: str | None = None
         self._pending_turn_id: str | None = None
+        # Manual turn IDs come from the page. Retired IDs stay here so a
+        # reconnect or delayed speak cannot revive an already replaced turn.
+        self._stale_manual_turn_ids: set[str] = set()
         self._paused_request: SpeakRequest | None = None
         self._lock = asyncio.Lock()
 
@@ -157,7 +160,12 @@ class PlaybackController:
                 if record.state == "queued":
                     await self._emit(self._event(record, "discarded", "stale-turn"))
 
-    async def accept_speak(self, request: SpeakRequest) -> bool:
+    async def accept_speak(
+        self,
+        request: SpeakRequest,
+        *,
+        input_mode: Literal["auto", "manual"] = "auto",
+    ) -> bool:
         async with self._lock:
             existing = self._records.get(request.utterance_id)
             retry_after_reconnect = (
@@ -171,13 +179,23 @@ class PlaybackController:
 
             record = PlaybackRecord(request=request)
             self._records[request.utterance_id] = record
-            if (
-                request.reply_to_turn_id is not None
-                and self._latest_turn_id is not None
-                and request.reply_to_turn_id != self._latest_turn_id
-            ):
-                await self._emit(self._event(record, "discarded", "stale-turn"))
-                return False
+            if request.reply_to_turn_id is not None:
+                if input_mode == "manual":
+                    if request.reply_to_turn_id in self._stale_manual_turn_ids:
+                        await self._emit(
+                            self._event(record, "discarded", "stale-turn")
+                        )
+                        return False
+                    if request.reply_to_turn_id != self._latest_turn_id:
+                        if self._latest_turn_id is not None:
+                            self._stale_manual_turn_ids.add(self._latest_turn_id)
+                        self._latest_turn_id = request.reply_to_turn_id
+                elif (
+                    self._latest_turn_id is not None
+                    and request.reply_to_turn_id != self._latest_turn_id
+                ):
+                    await self._emit(self._event(record, "discarded", "stale-turn"))
+                    return False
 
             if not self._connected:
                 return False
@@ -224,19 +242,29 @@ class PlaybackController:
         async with self._lock:
             self._pending_turn_id = str(uuid4())
             self._latest_turn_id = self._pending_turn_id
-            if self._current is not None:
-                current = self._records[self._current]
-                if current.state == "started":
-                    await self._stop_output()
-                    await self._emit(self._event(current, "interrupted", "user-speech"))
-                elif current.state == "starting":
-                    await self._stop_output()
-                    await self._emit(self._event(current, "discarded", "stale-turn"))
-                self._current = None
-            while self._queue:
-                queued = self._records[self._queue.popleft()]
-                if queued.state == "queued":
-                    await self._emit(self._event(queued, "discarded", "stale-turn"))
+            await self._stop_for_user_speech()
+
+    async def manual_user_turn_started(self) -> None:
+        async with self._lock:
+            if self._latest_turn_id is not None:
+                self._stale_manual_turn_ids.add(self._latest_turn_id)
+                self._latest_turn_id = None
+            await self._stop_for_user_speech()
+
+    async def _stop_for_user_speech(self) -> None:
+        if self._current is not None:
+            current = self._records[self._current]
+            if current.state == "started":
+                await self._stop_output()
+                await self._emit(self._event(current, "interrupted", "user-speech"))
+            elif current.state == "starting":
+                await self._stop_output()
+                await self._emit(self._event(current, "discarded", "stale-turn"))
+            self._current = None
+        while self._queue:
+            queued = self._records[self._queue.popleft()]
+            if queued.state == "queued":
+                await self._emit(self._event(queued, "discarded", "stale-turn"))
 
     async def pause_interview(self) -> None:
         async with self._lock:
@@ -399,12 +427,21 @@ class RealtimeSessionRegistry:
             if controller is not None:
                 await controller.cancel_worker()
 
-    async def handle_speak(self, session_id: str, data: object) -> None:
+    async def handle_speak(
+        self,
+        session_id: str,
+        data: object,
+        *,
+        input_mode: Literal["auto", "manual"] = "auto",
+    ) -> None:
         request = parse_speak_message(data)
         if request is None:
             logger.warning("Ignored offerloop.speak that violates the frozen contract")
             return
-        await self._runtime(session_id).playback.accept_speak(request)
+        await self._runtime(session_id).playback.accept_speak(
+            request,
+            input_mode=input_mode,
+        )
 
     def playback(self, session_id: str) -> PlaybackController:
         return self._runtime(session_id).playback

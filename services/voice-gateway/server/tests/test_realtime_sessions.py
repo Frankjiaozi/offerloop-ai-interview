@@ -83,6 +83,51 @@ class RealtimePlaybackTests(unittest.IsolatedAsyncioTestCase):
         assert turn is not None
         self.assertEqual(turn[1], "我的回答")
 
+    async def test_manual_turn_uses_page_turn_id_and_discards_stale_reply(self) -> None:
+        playback = PlaybackController()
+        harness = PlaybackHarness()
+        await harness.attach(playback)
+        first_turn_id = str(uuid4())
+        await playback.accept_speak(
+            SpeakRequest("reply-1", "第一轮播报", first_turn_id),
+            input_mode="manual",
+        )
+        await playback.mark_audio_started()
+        await playback.assistant_turn_completed()
+
+        await playback.manual_user_turn_started()
+        stale = await playback.accept_speak(
+            SpeakRequest("late-reply", "迟到的旧回复", first_turn_id),
+            input_mode="manual",
+        )
+
+        self.assertFalse(stale)
+        self.assertEqual(harness.events[-1]["state"], "discarded")
+        self.assertEqual(harness.events[-1]["reason"], "stale-turn")
+
+        second_turn_id = str(uuid4())
+        accepted = await playback.accept_speak(
+            SpeakRequest("reply-2", "第二轮播报", second_turn_id),
+            input_mode="manual",
+        )
+        self.assertTrue(accepted)
+
+    async def test_manual_user_speech_interrupts_playback_without_auto_turn_id(self) -> None:
+        playback = PlaybackController()
+        harness = PlaybackHarness()
+        await harness.attach(playback)
+        await playback.accept_speak(
+            SpeakRequest("opening", "请介绍一下项目", None),
+            input_mode="manual",
+        )
+        await playback.mark_audio_started()
+
+        await playback.manual_user_turn_started()
+
+        self.assertEqual(harness.stops, 1)
+        self.assertEqual(harness.events[-1]["state"], "interrupted")
+        self.assertEqual(harness.events[-1]["reason"], "user-speech")
+
     async def test_rejects_stale_reply_turn(self) -> None:
         playback = PlaybackController()
         harness = PlaybackHarness()

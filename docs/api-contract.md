@@ -177,6 +177,8 @@
 
 请求是幂等的，响应为更新后的 `InterviewSession`。最终报告的 `elapsedSeconds` 只累计有效作答时间，不包含暂停时长。
 
+暂停中允许调用 `POST /api/interviews/{id}/finish`，不要求先恢复面试。成功结束后面试进入 `completed`、`pausedAt` 必须为 `null`；正在进行中的那次暂停不补计入 `pausedDurationMs`，有效作答时长停留在暂停起点，报告基于已保存回答生成。
+
 错误契约如下：
 
 | 错误码 | HTTP | 触发条件 |
@@ -529,6 +531,6 @@ E2E 用例通过 `offerloop.playback` 断言：旧回合被替换时没有新的
 
 ## 模型提供方
 
-- 默认 `LLM_PROVIDER=mock`：面试追问、报告和评分由本地规则引擎生成，可离线演示。
-- `LLM_PROVIDER=openai-compatible` 且配置 `LLM_API_KEY` 后，追问与评估使用兼容 Responses 或 Chat Completions 的真实模型，具体由 `LLM_WIRE_API` 决定。
-- 模型输出必须通过 Zod 校验。模型失败时自动回退规则引擎，已保存回答不会丢失。
+- 默认 `LLM_PROVIDER=mock`：报告和评分继续由本地规则生成；面试官采用保守策略进入下一题或结束，不生成语义追问。离线模式只验证基础流程，不模拟模型判断。
+- `LLM_PROVIDER=openai-compatible` 且配置 `LLM_API_KEY` 后，追问决策、口语回复和评估使用兼容 Responses 或 Chat Completions 的真实模型，具体由 `LLM_WIRE_API` 决定。
+- 模型输出必须通过 Zod 校验。模型暂时失败或终态输出不合法时采用保守策略进入下一题或结束，不增加追问；已保存回答不会丢失。模型动作越界属于内部处理失败，不新增或暴露类似 `INTERVIEWER_ACTION_NOT_ALLOWED` 的公开错误码。

@@ -1079,6 +1079,91 @@
   background: var(--iv-accent-soft);
 }
 
+.material-import-control {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 9px;
+  margin-top: 9px;
+  padding: 8px 9px;
+  border: 1px dashed rgba(155, 130, 105, 0.42);
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.56);
+  transition:
+    border-color 150ms ease,
+    background 150ms ease,
+    box-shadow 150ms ease;
+}
+
+.material-import-control.dragging {
+  border-color: var(--iv-accent-dark);
+  background: var(--iv-accent-soft);
+  box-shadow: 0 0 0 3px rgba(155, 130, 105, 0.11);
+}
+
+.material-import-control.loading {
+  border-style: solid;
+}
+
+.material-import-copy {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--iv-accent-dark);
+}
+
+.material-import-copy > svg {
+  flex: none;
+}
+
+.material-import-copy > span {
+  min-width: 0;
+  display: grid;
+  gap: 1px;
+}
+
+.material-import-copy strong {
+  color: var(--iv-ink-soft);
+  font-size: 11px;
+  font-weight: 750;
+}
+
+.material-import-copy small {
+  color: var(--iv-muted);
+  font-size: 9.5px;
+  line-height: 1.4;
+}
+
+.material-import-control .btn {
+  min-height: 30px;
+  flex: none;
+  padding-inline: 9px;
+  font-size: 10px;
+}
+
+.material-import-feedback {
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+  margin: 6px 0 0;
+  font-size: 10px;
+  line-height: 1.45;
+}
+
+.material-import-feedback > svg {
+  flex: none;
+  margin-top: 1px;
+}
+
+.material-import-feedback.success {
+  color: var(--iv-accent-dark);
+}
+
+.material-import-feedback.error {
+  color: var(--color-danger);
+}
+
 .material-field-label {
   display: block;
   margin: 8px 0 4px;
@@ -1161,6 +1246,17 @@
 .material-privacy svg {
   flex: none;
   margin-top: 1px;
+}
+
+@media (max-width: 720px) {
+  .material-import-control {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .material-import-control .btn {
+    width: 100%;
+  }
 }
 
 /* Interview room */

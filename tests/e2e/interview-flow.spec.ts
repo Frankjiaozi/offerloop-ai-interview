@@ -27,7 +27,9 @@ test("完成一场模拟面试并打开五维报告", async ({ page }) => {
     "首先我会基于业务唯一键实现幂等，例如建立去重表或唯一索引；然后检查消息确认时机和重试策略。排查时结合消息 ID、业务 ID 和链路日志定位重复来源，并用补偿任务核对最终状态。",
   );
   await page.getByRole("button", { name: "发送回答" }).click();
-  await expect(page.getByText("20% 完成")).toBeVisible();
+  await expect(
+    page.locator(".transcript-message-stream .message-row.candidate").last(),
+  ).toContainText("已发送");
 
   await page.getByRole("button", { name: "结束并生成报告" }).click();
   const dialog = page.getByRole("dialog", { name: "结束这次面试？" });

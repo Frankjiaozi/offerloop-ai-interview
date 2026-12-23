@@ -12,13 +12,13 @@ D 负责金标评估集、回归脚本、指标记录和异常路径证据；C �
 
 评估文件：
 
-- 金标集：[tests/rag-eval/gold-set.json](../tests/rag-eval/gold-set.json)（Phase 2，v3，80 条；含标签审计）
-- Phase 0 冻结基线：[tests/rag-eval/baseline.json](../tests/rag-eval/baseline.json)（60 条）
-- Phase 2 原始基线：[tests/rag-eval/baseline-phase2.json](../tests/rag-eval/baseline-phase2.json)（80 条，v2 原始标签）
-- Phase 2 标签审计基线：[tests/rag-eval/baseline-phase2-revised.json](../tests/rag-eval/baseline-phase2-revised.json)（80 条，v3，词法实现）
-- Phase 2 BM25 基线：[tests/rag-eval/baseline-bm25-v3.json](../tests/rag-eval/baseline-bm25-v3.json)（80 条，v3，#53 合并后的 BM25 实现）
-- 回归评估用例：[tests/rag-eval/rag-baseline.test.ts](../tests/rag-eval/rag-baseline.test.ts)
-- 使用说明：[tests/rag-eval/README.md](../tests/rag-eval/README.md)
+- 金标集：[tests/rag-eval/gold-set.json](../../tests/rag-eval/gold-set.json)（Phase 2，v3，80 条；含标签审计）
+- Phase 0 冻结基线：[tests/rag-eval/baseline.json](../../tests/rag-eval/baseline.json)（60 条）
+- Phase 2 原始基线：[tests/rag-eval/baseline-phase2.json](../../tests/rag-eval/baseline-phase2.json)（80 条，v2 原始标签）
+- Phase 2 标签审计基线：[tests/rag-eval/baseline-phase2-revised.json](../../tests/rag-eval/baseline-phase2-revised.json)（80 条，v3，词法实现）
+- Phase 2 BM25 基线：[tests/rag-eval/baseline-bm25-v3.json](../../tests/rag-eval/baseline-bm25-v3.json)（80 条，v3，#53 合并后的 BM25 实现）
+- 回归评估用例：[tests/rag-eval/rag-baseline.test.ts](../../tests/rag-eval/rag-baseline.test.ts)
+- 使用说明：[tests/rag-eval/README.md](../../tests/rag-eval/README.md)
 
 ## 2. 金标集
 

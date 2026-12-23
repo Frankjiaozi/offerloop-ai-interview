@@ -51,5 +51,5 @@
   npx -y pnpm@11.25.0 test
   npx -y pnpm@11.25.0 test:e2e
   ```
-- D 侧测试记录见 [docs/testing-record.md](./testing-record.md)；PR #25 已合并。
+- D 侧测试记录见 [docs/03-development/testing-record.md](./testing-record.md)；PR #25 已合并。
 - 后续若发现新的开放缺陷，优先在 GitHub Issue 中登记，并在本文件增加编号、复现步骤、影响范围和证据链接。

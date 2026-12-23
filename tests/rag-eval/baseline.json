@@ -40,5 +40,5 @@
     "max": 6.49430000000001
   },
   "metricsNote": "Static aggregate; collected on one Windows machine, same process, in-memory SQLite, post-seed. Latency is a local micro-benchmark, not an end-to-end request SLA.",
-  "thresholdStatus": "Baseline recorded; target thresholds are proposed in docs/rag-retrieval-evaluation.md but not yet agreed with C/B."
+  "thresholdStatus": "Baseline recorded; target thresholds are proposed in docs/02-ai-and-knowledge/rag-retrieval-evaluation.md but not yet agreed with C/B."
 }

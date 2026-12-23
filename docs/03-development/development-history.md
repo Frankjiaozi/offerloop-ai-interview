@@ -2,7 +2,7 @@
 
 > 状态：历史与验证记录
 > 更新时间：2026-12-18
-> 说明：本文档保存迭代里程碑、测试证据和外部评审整改结果。当前产品能力以[产品需求与路线图](./product-requirements-and-roadmap.md)为准，当前工程结构以[架构说明](./architecture.md)为准。
+> 说明：本文档保存迭代里程碑、测试证据和外部评审整改结果。当前产品能力以[产品需求与路线图](../01-project/product-requirements-and-roadmap.md)为准，当前工程结构以[架构说明](../01-project/architecture.md)为准。
 
 ## 1. 迭代里程碑
 
@@ -150,7 +150,7 @@ docker compose config --quiet
 - C 侧自动化服务端测试 4 个文件/21 项通过；服务端 E2E S1–S6，S4 SKIP（真实模型追问未验证）。
 - C 的项目材料验收通过人工 3 材料会话覆盖；自动化 E2E 使用 1 份简历 + 1 份目标 JD。
 - D 侧 `tests/e2e/materials-flow.spec.ts` 通过：填简历与目标 JD → 面试 → 五维报告显示材料来源。
-- 正式 `pnpm test:e2e` 通过 3/3（Chrome）；D 侧截图归档在 `docs/assets/`。
+- 正式 `pnpm test:e2e` 通过 3/3（Chrome）；旧 D 侧截图已过期并从当前文档包移除。
 - 当前主链路通过不等于真实模型追问已验证；S4 和真实模型凭据依赖仍未完成。
 
 ## 4. 接口冒烟与视觉检查
@@ -208,7 +208,7 @@ docker compose config --quiet
 - 多实例部署、数据库备份恢复和长时间并发压力测试。
 - 真实导师对报告评分标准的人工复核。
 
-这些事项的工程方向和维护原则已合并进[架构说明](./architecture.md)的“工程债务与演进方向”章节。
+这些事项的工程方向和维护原则已合并进[架构说明](../01-project/architecture.md)的“工程债务与演进方向”章节。
 
 ## 7. 演示口径
 

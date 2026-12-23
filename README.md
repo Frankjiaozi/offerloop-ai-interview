@@ -177,7 +177,7 @@ NLS TTS 回退。所有凭证只保存在服务端，浏览器只访问同源的
 
 - 机器可读 OpenAPI：`GET /api/openapi`
 - 健康检查：`GET /api/health`
-- Vitest 单元与集成测试：`pnpm test`（本次核验为 31 个测试文件、248 项测试全部通过）
+- Vitest 单元与集成测试：`pnpm test`（本次核验为 32 个测试文件、252 项测试全部通过）
 - 定向测试脚本：`pnpm test:contracts`、`pnpm test:db`、`pnpm test:rag`、`pnpm test:interview`、`pnpm test:report`、`pnpm test:llm`、`pnpm test:settings`、`pnpm test:speech`、`pnpm test:ui`
 - Playwright 端到端测试：`pnpm test:e2e`，独立于 Vitest 套件
 - 实时语音网关测试：位于 `services/voice-gateway/server/tests/`，通过 Python unittest 运行，不计入 `pnpm test`

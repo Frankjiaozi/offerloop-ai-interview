@@ -30,6 +30,22 @@ describe("OpenAPI 文档", () => {
     expect(document.components.schemas.SetInterviewPausedRequest).toBeDefined();
     expect(document.components.schemas.KnowledgeSnippet).toBeDefined();
     expect(document.components.schemas.InterviewReport).toBeDefined();
+    expect(
+      document.components.schemas.UpdateProviderSettings,
+    ).toMatchObject({
+      properties: {
+        provider: {
+          enum: ["mock", "openai-compatible", "deepseek"],
+        },
+      },
+    });
+    expect(document.components.schemas.ProviderSettings).toMatchObject({
+      properties: {
+        provider: {
+          enum: ["mock", "openai-compatible", "deepseek"],
+        },
+      },
+    });
     expect(document.components.schemas.MaterialImportRequest).toMatchObject({
       type: "object",
       required: ["kind", "file"],

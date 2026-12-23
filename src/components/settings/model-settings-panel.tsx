@@ -11,10 +11,12 @@ import {
   Wifi,
 } from "lucide-react";
 import { toast } from "sonner";
-import type {
-  ProviderSettings,
-  ProviderTestResult,
-  UpdateProviderSettings,
+import {
+  DEEPSEEK_PROVIDER_DEFAULTS,
+  OPENAI_COMPATIBLE_PROVIDER_DEFAULTS,
+  type ProviderSettings,
+  type ProviderTestResult,
+  type UpdateProviderSettings,
 } from "@/contracts/settings";
 import { settingsApi } from "@/lib/api/settings";
 import { Badge } from "@/components/ui/badge";
@@ -27,11 +29,12 @@ import { SegmentedControl } from "@/components/ui/segmented-control";
 
 const providerOptions = [
   { value: "mock", label: "离线规则引擎" },
+  { value: "deepseek", label: "DeepSeek 官方" },
   { value: "openai-compatible", label: "OpenCode Go / 兼容接口" },
 ] as const;
 
 const wireApiOptions = [
-  { value: "responses", label: "Responses（OpenCode Go）" },
+  { value: "responses", label: "Responses" },
   { value: "chat-completions", label: "Chat Completions" },
 ] as const;
 
@@ -39,9 +42,9 @@ export function ModelSettingsPanel() {
   const [settings, setSettings] = useState<ProviderSettings | null>(null);
   const [form, setForm] = useState<UpdateProviderSettings>({
     provider: "openai-compatible",
-    wireApi: "responses",
-    baseUrl: "http://127.0.0.1:57321/v1",
-    model: "deepseek-v4.1-flash",
+    wireApi: OPENAI_COMPATIBLE_PROVIDER_DEFAULTS.wireApi,
+    baseUrl: OPENAI_COMPATIBLE_PROVIDER_DEFAULTS.baseUrl,
+    model: OPENAI_COMPATIBLE_PROVIDER_DEFAULTS.model,
     maxTokens: 2400,
     timeoutMs: 30000,
     speechLanguage: "zh-CN",
@@ -80,6 +83,23 @@ export function ModelSettingsPanel() {
       ...form,
       ...(apiKey.trim() ? { apiKey: apiKey.trim() } : {}),
     };
+  }
+
+  function changeProvider(provider: UpdateProviderSettings["provider"]) {
+    setForm((current) => {
+      if (provider === "mock") return { ...current, provider };
+      const defaults =
+        provider === "deepseek"
+          ? DEEPSEEK_PROVIDER_DEFAULTS
+          : OPENAI_COMPATIBLE_PROVIDER_DEFAULTS;
+      return {
+        ...current,
+        provider,
+        wireApi: defaults.wireApi,
+        baseUrl: defaults.baseUrl,
+        model: defaults.model,
+      };
+    });
   }
 
   async function testConnection() {
@@ -145,10 +165,16 @@ export function ModelSettingsPanel() {
           ariaLabel="推理提供方"
           options={providerOptions}
           value={form.provider}
-          onChange={(provider) =>
-            setForm((current) => ({ ...current, provider }))
-          }
+          onChange={changeProvider}
         />
+        {form.provider === "deepseek" && (
+          <p className="mt-2 text-xs leading-5 text-muted">
+            DeepSeek 官方默认使用 Responses API，Base URL 为{" "}
+            <code>{DEEPSEEK_PROVIDER_DEFAULTS.baseUrl}</code>，默认模型为{" "}
+            <code>{DEEPSEEK_PROVIDER_DEFAULTS.model}</code>；也可填写{" "}
+            <code>deepseek-v4-pro</code>。
+          </p>
+        )}
 
         <div className="mt-6">
           <div className="form-label">接口协议</div>
@@ -174,13 +200,22 @@ export function ModelSettingsPanel() {
                   baseUrl: event.target.value,
                 }))
               }
-              placeholder="http://127.0.0.1:57321/v1"
+              placeholder={
+                form.provider === "deepseek"
+                  ? DEEPSEEK_PROVIDER_DEFAULTS.baseUrl
+                  : OPENAI_COMPATIBLE_PROVIDER_DEFAULTS.baseUrl
+              }
             />
           </FormField>
           <FormField label="模型名称">
             <input
               className="text-input"
               value={form.model}
+              list={
+                form.provider === "deepseek"
+                  ? "deepseek-model-options"
+                  : undefined
+              }
               disabled={form.provider === "mock"}
               onChange={(event) =>
                 setForm((current) => ({
@@ -188,8 +223,18 @@ export function ModelSettingsPanel() {
                   model: event.target.value,
                 }))
               }
-              placeholder="deepseek-v4.1-flash"
+              placeholder={
+                form.provider === "deepseek"
+                  ? DEEPSEEK_PROVIDER_DEFAULTS.model
+                  : OPENAI_COMPATIBLE_PROVIDER_DEFAULTS.model
+              }
             />
+            {form.provider === "deepseek" && (
+              <datalist id="deepseek-model-options">
+                <option value="deepseek-flash" />
+                <option value="deepseek-v4-pro" />
+              </datalist>
+            )}
           </FormField>
         </div>
 
@@ -206,7 +251,9 @@ export function ModelSettingsPanel() {
             placeholder={
               settings?.hasApiKey
                 ? "已配置，留空表示不修改"
-                : "输入 OpenCode Go Token"
+                : form.provider === "deepseek"
+                  ? "输入 DeepSeek API Key"
+                  : "输入 OpenCode Go Token"
             }
             autoComplete="new-password"
           />
@@ -344,11 +391,15 @@ export function ModelSettingsPanel() {
             <div className="flex justify-between gap-3">
               <dt className="text-muted">运行提供方</dt>
               <dd className="font-bold">
-                {settings?.provider === "openai-compatible"
+                {settings?.provider === "deepseek"
                   ? settings.wireApi === "responses"
-                    ? "OpenCode Go / Responses"
-                    : "OpenAI-compatible / Chat"
-                  : "离线规则"}
+                    ? "DeepSeek 官方 / Responses"
+                    : "DeepSeek 官方 / Chat"
+                  : settings?.provider === "openai-compatible"
+                    ? settings.wireApi === "responses"
+                      ? "OpenCode Go / Responses"
+                      : "OpenAI-compatible / Chat"
+                    : "离线规则"}
               </dd>
             </div>
             <div className="flex justify-between gap-3">

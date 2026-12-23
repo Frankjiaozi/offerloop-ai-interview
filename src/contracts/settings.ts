@@ -3,6 +3,7 @@ import { z } from "zod";
 export const LlmProviderSettingSchema = z.enum([
   "mock",
   "openai-compatible",
+  "deepseek",
 ]);
 export type LlmProviderSetting = z.infer<
   typeof LlmProviderSettingSchema
@@ -13,6 +14,26 @@ export const LlmWireApiSchema = z.enum([
   "chat-completions",
 ]);
 export type LlmWireApi = z.infer<typeof LlmWireApiSchema>;
+
+export const OPENAI_COMPATIBLE_PROVIDER_DEFAULTS = {
+  wireApi: "responses",
+  baseUrl: "http://127.0.0.1:57321/v1",
+  model: "deepseek-v4.1-flash",
+} as const satisfies {
+  wireApi: LlmWireApi;
+  baseUrl: string;
+  model: string;
+};
+
+export const DEEPSEEK_PROVIDER_DEFAULTS = {
+  wireApi: "responses",
+  baseUrl: "https://api.deepseek.com",
+  model: "deepseek-flash",
+} as const satisfies {
+  wireApi: LlmWireApi;
+  baseUrl: string;
+  model: string;
+};
 
 export const ProviderSettingsSchema = z.object({
   provider: LlmProviderSettingSchema,

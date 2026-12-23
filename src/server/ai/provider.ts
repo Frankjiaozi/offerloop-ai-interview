@@ -1,4 +1,9 @@
 import type { z } from "zod";
+import {
+  DEEPSEEK_PROVIDER_DEFAULTS,
+  OPENAI_COMPATIBLE_PROVIDER_DEFAULTS,
+  type LlmWireApi,
+} from "@/contracts/settings";
 
 export interface LlmMessage {
   role: "system" | "user";
@@ -14,7 +19,7 @@ export interface LlmProvider {
   ): Promise<T>;
 }
 
-type WireApi = "responses" | "chat-completions";
+type WireApi = LlmWireApi;
 
 function stripJsonFence(content: string) {
   return content
@@ -159,25 +164,31 @@ class OpenAiCompatibleProvider implements LlmProvider {
 }
 
 export function getLlmProvider(): LlmProvider | null {
+  const provider = process.env.LLM_PROVIDER;
   if (
-    process.env.LLM_PROVIDER !== "openai-compatible" ||
+    (provider !== "openai-compatible" && provider !== "deepseek") ||
     !process.env.LLM_API_KEY
   ) {
     return null;
   }
 
+  const defaults =
+    provider === "deepseek"
+      ? DEEPSEEK_PROVIDER_DEFAULTS
+      : OPENAI_COMPATIBLE_PROVIDER_DEFAULTS;
   const maxTokens = Number(process.env.LLM_MAX_TOKENS ?? 2400);
   const timeoutMs = Number(process.env.LLM_TIMEOUT_MS ?? 30_000);
-  const wireApi: WireApi =
+  const requestedWireApi =
     process.env.LLM_WIRE_API === "chat-completions"
       ? "chat-completions"
-      : "responses";
+      : process.env.LLM_WIRE_API === "responses"
+        ? "responses"
+        : defaults.wireApi;
   return new OpenAiCompatibleProvider({
     apiKey: process.env.LLM_API_KEY,
-    baseURL:
-      process.env.LLM_BASE_URL ?? "http://127.0.0.1:57321/v1",
-    model: process.env.LLM_MODEL || "deepseek-v4.1-flash",
-    wireApi,
+    baseURL: process.env.LLM_BASE_URL || defaults.baseUrl,
+    model: process.env.LLM_MODEL || defaults.model,
+    wireApi: requestedWireApi,
     maxTokens: Number.isFinite(maxTokens) && maxTokens > 0 ? maxTokens : 2400,
     timeoutMs:
       Number.isFinite(timeoutMs) && timeoutMs >= 5_000 ? timeoutMs : 30_000,

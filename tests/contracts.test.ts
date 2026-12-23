@@ -8,6 +8,12 @@ import {
 import { DashboardSchema } from "@/contracts/dashboard";
 import { InterviewReportSchema } from "@/contracts/report";
 import {
+  DEEPSEEK_PROVIDER_DEFAULTS,
+  LlmProviderSettingSchema,
+  OPENAI_COMPATIBLE_PROVIDER_DEFAULTS,
+  UpdateProviderSettingsSchema,
+} from "@/contracts/settings";
+import {
   RealtimeVoiceIcePatchRequestSchema,
   RealtimeVoiceGatewayOfferRequestSchema,
   RealtimeVoiceOfferRequestSchema,
@@ -26,6 +32,36 @@ import {
 } from "@/contracts/speech";
 
 describe("API 契约", () => {
+  it("模型提供方新增 DeepSeek 官方默认并保留既有 provider", () => {
+    expect(LlmProviderSettingSchema.options).toEqual([
+      "mock",
+      "openai-compatible",
+      "deepseek",
+    ]);
+    expect(OPENAI_COMPATIBLE_PROVIDER_DEFAULTS).toEqual({
+      wireApi: "responses",
+      baseUrl: "http://127.0.0.1:57321/v1",
+      model: "deepseek-v4.1-flash",
+    });
+    expect(DEEPSEEK_PROVIDER_DEFAULTS).toEqual({
+      wireApi: "responses",
+      baseUrl: "https://api.deepseek.com",
+      model: "deepseek-flash",
+    });
+    expect(
+      UpdateProviderSettingsSchema.parse({
+        provider: "deepseek",
+        wireApi: DEEPSEEK_PROVIDER_DEFAULTS.wireApi,
+        baseUrl: DEEPSEEK_PROVIDER_DEFAULTS.baseUrl,
+        model: DEEPSEEK_PROVIDER_DEFAULTS.model,
+        maxTokens: 2400,
+        timeoutMs: 30000,
+        speechLanguage: "zh-CN",
+        clearApiKey: false,
+      }).provider,
+    ).toBe("deepseek");
+  });
+
   it("语音网关运行配置默认使用 cosyvoice 并补齐安全默认值", () => {
     expect(
       VoiceGatewayRuntimeConfigSchema.parse({

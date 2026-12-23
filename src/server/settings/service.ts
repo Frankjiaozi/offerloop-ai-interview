@@ -1,6 +1,8 @@
 import {
+  DEEPSEEK_PROVIDER_DEFAULTS,
   LlmProviderSettingSchema,
   LlmWireApiSchema,
+  OPENAI_COMPATIBLE_PROVIDER_DEFAULTS,
   ProviderSettingsSchema,
   UpdateProviderSettingsSchema,
   type ProviderSettings,
@@ -26,17 +28,20 @@ export function getProviderSettings(
     envValue(values, "LLM_PROVIDER", "openai-compatible"),
   );
   const wireApi = LlmWireApiSchema.safeParse(
-    envValue(values, "LLM_WIRE_API", "responses"),
+    envValue(values, "LLM_WIRE_API", ""),
   );
+  const selectedProvider = provider.success
+    ? provider.data
+    : "openai-compatible";
+  const defaults =
+    selectedProvider === "deepseek"
+      ? DEEPSEEK_PROVIDER_DEFAULTS
+      : OPENAI_COMPATIBLE_PROVIDER_DEFAULTS;
   return ProviderSettingsSchema.parse({
-    provider: provider.success ? provider.data : "openai-compatible",
-    wireApi: wireApi.success ? wireApi.data : "responses",
-    baseUrl: envValue(
-      values,
-      "LLM_BASE_URL",
-      "http://127.0.0.1:57321/v1",
-    ),
-    model: envValue(values, "LLM_MODEL", "deepseek-v4.1-flash"),
+    provider: selectedProvider,
+    wireApi: wireApi.success ? wireApi.data : defaults.wireApi,
+    baseUrl: envValue(values, "LLM_BASE_URL", defaults.baseUrl),
+    model: envValue(values, "LLM_MODEL", defaults.model),
     maxTokens: positiveInteger(
       envValue(values, "LLM_MAX_TOKENS", "2400"),
       2400,

@@ -832,6 +832,7 @@ export function useRealtimeInterviewVoice({
   }, [interviewId, startConnection]);
 
   const disconnect = useCallback(async () => {
+    const preservePendingRetry = Boolean(pendingTurnRef.current);
     connectionGenerationRef.current += 1;
     connectingRef.current = false;
     resetAudioLevels();
@@ -864,10 +865,14 @@ export function useRealtimeInterviewVoice({
     setUserSpeaking(false);
     setSubmitting(false);
     setInterimTranscript("");
-    pendingTurnRef.current = null;
-    editableFailedTurnRef.current = null;
-    setPendingRetry(false);
-    setAwaitingResubmit(false);
+    if (preservePendingRetry) {
+      setSpeechError("语音连接已断开；请重新连接并重试上一轮回答。");
+    } else {
+      pendingTurnRef.current = null;
+      editableFailedTurnRef.current = null;
+      setPendingRetry(false);
+      setAwaitingResubmit(false);
+    }
   }, [interviewId, resetAudioLevels, resetVoiceTranscript]);
 
   const setMicrophone = useCallback((deviceId: string) => {

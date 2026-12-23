@@ -136,6 +136,16 @@ export default function InterviewRoomPage() {
     }
   }, [room.isComplete, voice.connected, voice.disconnect]);
 
+  useEffect(() => {
+    if (!voice.pendingRetry) return;
+    const preventUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", preventUnload);
+    return () => window.removeEventListener("beforeunload", preventUnload);
+  }, [voice.pendingRetry]);
+
   async function sendAnswer() {
     const session = room.session;
     if (
@@ -144,7 +154,9 @@ export default function InterviewRoomPage() {
       room.sending ||
       session.pausedAt ||
       voice.status === "connecting" ||
-      voice.connected
+      voice.connected ||
+      voice.pendingRetry ||
+      voice.awaitingResubmit
     ) {
       return;
     }
@@ -194,13 +206,25 @@ export default function InterviewRoomPage() {
     if (!paused) voice.resumeInterview();
   }
 
+  function requestFinish() {
+    if (voice.pendingRetry) {
+      toast.error("上一轮回答提交结果未知，请先重试后再结束面试");
+      return;
+    }
+    setFinishConfirm(true);
+  }
+
   async function finishInterview() {
     if (
       !room.session ||
       room.finishing ||
       room.sending ||
-      voice.status === "connecting"
+      voice.status === "connecting" ||
+      voice.pendingRetry
     ) {
+      if (voice.pendingRetry) {
+        toast.error("上一轮回答提交结果未知，请先重试后再结束面试");
+      }
       return;
     }
     if (voice.connected) {
@@ -296,7 +320,13 @@ export default function InterviewRoomPage() {
               type="button"
               className="room-back-button"
               onClick={() => router.push("/history")}
+              disabled={voice.pendingRetry}
               aria-label="返回练习记录"
+              title={
+                voice.pendingRetry
+                  ? "请先重试上一轮回答"
+                  : "返回练习记录"
+              }
             >
               <ArrowLeft size={18} />
             </button>
@@ -338,11 +368,12 @@ export default function InterviewRoomPage() {
             </button>
             <button
               type="button"
-              onClick={() => setFinishConfirm(true)}
+              onClick={requestFinish}
               disabled={
                 room.sending ||
                 room.finishing ||
-                voice.status === "connecting"
+                voice.status === "connecting" ||
+                voice.pendingRetry
               }
               aria-label="退出面试间"
               title="退出面试间并生成报告"
@@ -470,7 +501,7 @@ export default function InterviewRoomPage() {
               voice={voice}
               onInputChange={setInput}
               onSend={() => void sendAnswer()}
-              onRequestFinish={() => setFinishConfirm(true)}
+              onRequestFinish={requestFinish}
             />
           </section>
 
@@ -485,7 +516,7 @@ export default function InterviewRoomPage() {
             pendingAnswer={pendingAnswer}
             finishing={room.finishing}
             voiceConnecting={voice.status === "connecting"}
-            onRequestFinish={() => setFinishConfirm(true)}
+            onRequestFinish={requestFinish}
           />
           </div>
         </div>
@@ -530,6 +561,7 @@ export default function InterviewRoomPage() {
         finishing={room.finishing}
         sending={room.sending}
         voiceConnecting={voice.status === "connecting"}
+        pendingRetry={voice.pendingRetry}
         onOpenChange={setFinishConfirm}
         onConfirm={() => void finishInterview()}
       />

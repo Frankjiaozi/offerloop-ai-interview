@@ -7,6 +7,7 @@ interface FinishInterviewDialogProps {
   finishing: boolean;
   sending: boolean;
   voiceConnecting: boolean;
+  pendingRetry: boolean;
   onOpenChange: (open: boolean) => void;
   onConfirm: () => void;
 }
@@ -16,6 +17,7 @@ export function FinishInterviewDialog({
   finishing,
   sending,
   voiceConnecting,
+  pendingRetry,
   onOpenChange,
   onConfirm,
 }: FinishInterviewDialogProps) {
@@ -39,6 +41,14 @@ export function FinishInterviewDialog({
           >
             结束后不能继续回答，但会保存当前对话并生成能力报告。
           </Dialog.Description>
+          {pendingRetry && (
+            <p
+              className="mt-2 rounded-xl border border-danger-border bg-danger-soft px-3 py-2 text-sm leading-6 text-danger"
+              role="alert"
+            >
+              上一轮回答提交结果未知，请先重试提交，再结束面试。
+            </p>
+          )}
           <div className="mt-6 flex justify-end gap-2">
             <Dialog.Close asChild>
               <Button variant="secondary" disabled={finishing}>
@@ -47,7 +57,9 @@ export function FinishInterviewDialog({
             </Dialog.Close>
             <Button
               onClick={onConfirm}
-              disabled={finishing || sending || voiceConnecting}
+              disabled={
+                finishing || sending || voiceConnecting || pendingRetry
+              }
             >
               {finishing && <span className="spinner" />}
               {finishing ? "正在分析" : "确认生成报告"}

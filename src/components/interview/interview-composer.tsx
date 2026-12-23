@@ -118,7 +118,12 @@ export function InterviewComposer({
               </small>
             </span>
           </div>
-          <Button onClick={onRequestFinish}>生成能力报告</Button>
+          <Button
+            onClick={onRequestFinish}
+            disabled={voice.pendingRetry}
+          >
+            生成能力报告
+          </Button>
         </div>
       ) : (
         <>
@@ -194,7 +199,8 @@ export function InterviewComposer({
               onClick={onRequestFinish}
               disabled={
                 sending ||
-                voice.status === "connecting"
+                voice.status === "connecting" ||
+                voice.pendingRetry
               }
               aria-label="结束并生成报告"
             >

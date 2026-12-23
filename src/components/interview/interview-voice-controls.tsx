@@ -140,14 +140,17 @@ export function InterviewVoiceDetails({
               {voice.connected ? "重试提交上一轮回答" : "重新连接并重试"}
             </Button>
           )}
-          {voice.connected && (
-            <Button
-              variant="secondary"
-              onClick={() => void voice.disconnect()}
-            >
-              断开语音并改用文字
-            </Button>
-          )}
+        </div>
+      )}
+
+      {voice.connected && !voice.pendingRetry && (
+        <div className="room-voice-text-switch">
+          <Button
+            variant="secondary"
+            onClick={() => void voice.disconnect()}
+          >
+            断开语音并改用文字
+          </Button>
         </div>
       )}
 

@@ -2,6 +2,7 @@
 
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { FinishInterviewDialog } from "@/components/interview/finish-interview-dialog";
 import { PasswordInput } from "@/components/ui/password-input";
 
 describe("共享密码输入组件", () => {
@@ -30,5 +31,29 @@ describe("共享密码输入组件", () => {
 
     fireEvent.click(toggle);
     expect(onToggleVisibility).toHaveBeenCalledOnce();
+  });
+
+  it("结果未知时禁止在结束面试弹窗中生成报告", () => {
+    const onConfirm = vi.fn();
+
+    render(
+      <FinishInterviewDialog
+        open
+        finishing={false}
+        sending={false}
+        voiceConnecting={false}
+        pendingRetry
+        onOpenChange={() => undefined}
+        onConfirm={onConfirm}
+      />,
+    );
+
+    const confirm = screen.getByRole("button", { name: "确认生成报告" });
+    expect(confirm).toHaveProperty("disabled", true);
+    expect(screen.getByRole("alert").textContent).toContain(
+      "请先重试提交，再结束面试",
+    );
+    fireEvent.click(confirm);
+    expect(onConfirm).not.toHaveBeenCalled();
   });
 });

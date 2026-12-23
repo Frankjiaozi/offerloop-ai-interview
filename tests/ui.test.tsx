@@ -339,6 +339,7 @@ describe("前端基础展示组件", () => {
     expect(html).not.toContain("暂停面试");
     expect(html).not.toContain("重新回答");
     expect(html).not.toContain('aria-label="下一题"');
+    expect(html).toContain("断开语音并改用文字");
     expect(html).toContain("结束面试");
   });
 
@@ -498,6 +499,12 @@ describe("前端基础展示组件", () => {
     expect(html).toContain('aria-label="重新连接"');
     expect(textarea).toBeDefined();
     expect(textarea).toContain("disabled");
+    expect(html).not.toContain("断开语音并改用文字");
+    const finishButton = html.match(
+      /<button[^>]*aria-label="结束并生成报告"[^>]*>/,
+    )?.[0];
+    expect(finishButton).toBeDefined();
+    expect(finishButton).toContain("disabled");
     expect(html).toContain("重新连接后才能重试上一轮回答");
   });
 

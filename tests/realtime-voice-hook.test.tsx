@@ -644,7 +644,7 @@ describe("实时语音 UI 集成", () => {
     await waitFor(() => expect(result.current.pendingRetry).toBe(true));
     const firstTurnId = onFinalTranscript.mock.calls[0][1] as string;
 
-    act(() => fakeSdk.instances[0].callbacks.onDisconnected?.());
+    await act(async () => result.current.disconnect());
     expect(result.current.connected).toBe(false);
     expect(result.current.pendingRetry).toBe(true);
     await act(async () => result.current.connect());

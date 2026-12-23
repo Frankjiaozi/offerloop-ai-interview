@@ -2139,6 +2139,18 @@
   font-size: 11px;
 }
 
+.room-voice-text-switch {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 8px;
+}
+
+.room-voice-text-switch .btn {
+  min-height: 32px;
+  padding-inline: 10px;
+  font-size: 11px;
+}
+
 .room-complete-card {
   display: flex;
   align-items: center;

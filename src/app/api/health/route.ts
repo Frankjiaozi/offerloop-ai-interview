@@ -1,4 +1,5 @@
 import { getReadyDatabase } from "@/server/db/runtime";
+import { getLlmProvider } from "@/server/ai/provider";
 import { handleApi } from "@/server/http";
 
 export const dynamic = "force-dynamic";
@@ -17,11 +18,7 @@ export function GET() {
       database: "connected",
       roles: roleCount.count,
       questions: questionCount.count,
-      llmProvider:
-        process.env.LLM_PROVIDER === "openai-compatible" &&
-        process.env.LLM_API_KEY
-          ? "llm"
-          : "mock",
+      llmProvider: getLlmProvider() ? "llm" : "mock",
       timestamp: new Date().toISOString(),
     };
   });

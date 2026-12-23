@@ -5,6 +5,16 @@
 > 代码基线：`d00d63e`（main；包含 PR #22 实时语音契约合并）  
 > 对应范围：需求 #4 简历/JD/项目材料个性化；D1–D3 页面质量证据
 
+> **当前状态补充（2026-12-23）**
+>
+> 本文第 1–8 节保留 D 侧 2026-12-17 的原始验收口径和历史数字，不用于描述当前主分支的完整能力。截至本补充日期：
+>
+> - 实时语音实现已通过 PR #62、#67 进入 `main`；当前正式链路为阿里云实时识别、SmallWebRTC/CosyVoice 播报和手动开始回答模式。
+> - Issue #19 已于 2026-12-21 关闭，PR #24 已于 2026-12-17 合并；原“仍 open”条目只表示历史时点状态。
+> - 当前代码基线 `5fe79b2` 的本地完整验证为：TypeScript 类型检查通过，Vitest 32 个文件/252 项通过，Playwright 8 项通过，语音网关 Python unittest 43 项通过，生产构建通过。
+> - 旧 D 侧截图和演示视频已从当前文档包移除，README 使用当前“开始面试”和“AI 面试间”截图。
+> - 自动化测试中的阿里云实时识别、CosyVoice 和付费 LLM 仍使用 mock/测试替身；真实外部服务调用需要单独用有效凭证做人工链路验证。
+
 ## 1. 范围与来源
 
 本记录汇总 D 侧测试、页面证据和已知限制，作为需求 #4 验收和项目文档的输入。
@@ -24,7 +34,7 @@
 | 实时语音契约 | 会话、同源 offer/ICE、`user-turn`、`speak` 契约合并；**不包含实现** | PR #22，合并 `d00d63e` |
 | README 远程仓库地址 | D6；只改 README 一行 | PR #23，合并 `72198f7` |
 
-说明：PR #22 只是契约合并，实时语音实现分支 `refactor/voice-realtime` 尚未进入 main，不能把本记录当成实时语音功能验收。
+说明：PR #22 只是契约合并；在 2026-12-17 的历史时点，实时语音实现分支 `refactor/voice-realtime` 尚未进入 main，不能把本记录当成实时语音功能验收。当前实时语音实现已通过 PR #62、#67 进入 main，见文首的 2026-12-23 状态补充。
 
 ## 3. 测试清单与本轮结果
 
@@ -61,10 +71,10 @@
 
 ## 6. 文档待办与已知限制
 
-- 需求 #4 相关的 `docs/01-project/product-requirements-and-roadmap.md` 需求状态、`docs/03-development/development-history.md` 迭代记录、README 文档入口仍需 D 同步；Issue #19 仍 open。
+- 历史时点（2026-12-17）：需求 #4 相关的 `docs/01-project/product-requirements-and-roadmap.md` 需求状态、`docs/03-development/development-history.md` 迭代记录、README 文档入口仍需 D 同步；当时 Issue #19 仍 open。当前状态：Issue #19 已于 2026-12-21 关闭，文档入口和分类路径已同步。
 - 真实模型追问未验证：本机未配置真实 LLM 凭据，C 的 S4 标记为 SKIP；当前通过项基于 mock/离线提供方。
-- 实时语音和摄像头未在本记录验收：PR #22 只是契约；`refactor/voice-realtime` 尚未进入 main，摄像头尚无实现。
-- PR #24（`storeDir: .pnpm-store`）仍是 open；本记录不依赖该配置变更。
+- 历史时点（2026-12-17）：实时语音和摄像头未在本记录验收，PR #22 只是契约，`refactor/voice-realtime` 尚未进入 main。当前状态：手动实时语音已随 PR #62、#67 进入 main；摄像头仍不在本记录的验证范围。
+- 历史时点（2026-12-17）：PR #24（`storeDir: .pnpm-store`）仍是 open；当前状态：PR #24 已于 2026-12-17 合并。
 - 官方 E2E 需要 Chrome；本机 `corepack` 不可用，使用 `npx -y pnpm@11.25.0` 回退。若环境不同，需先安装 Chrome 再运行。
 
 ## 7. 复现命令

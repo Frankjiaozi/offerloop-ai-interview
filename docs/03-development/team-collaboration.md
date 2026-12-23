@@ -61,7 +61,7 @@
 
 - 历史页面：`src/app/history/page.tsx`。
 - 端到端测试：`tests/e2e/**`。
-- 过程记录：`docs/development-history.md`、`docs/demo-script.md`、`docs/product-requirements-and-roadmap.md`。
+- 过程记录：`docs/03-development/development-history.md`、`docs/03-development/demo-script.md`、`docs/01-project/product-requirements-and-roadmap.md`。
 - 交付说明：`README.md` 中的操作说明。
 - 交付证据：测试截图、Bug 清单、演示材料和贡献记录。
 
@@ -93,10 +93,10 @@
 
 相关文档：
 
-- [架构说明](./architecture.md)
-- [API 契约](./api-contract.md)
-- [产品需求、功能责任与赛题追踪](./product-requirements-and-roadmap.md)
-- [运行、配置与外部服务](./operations.md)
+- [架构说明](../01-project/architecture.md)
+- [API 契约](../01-project/api-contract.md)
+- [产品需求、功能责任与赛题追踪](../01-project/product-requirements-and-roadmap.md)
+- [运行、配置与外部服务](../01-project/operations.md)
 - [开发、测试与整改历史](./development-history.md)
 
 本文档以 2026-12-11 当前工作区为准，包括面试间前端解耦改动。
@@ -269,7 +269,7 @@ pnpm build
 1. 契约变更必须单独提交，不能混入大功能 PR。
 2. 先修改 Schema 和类型，再补充契约测试。
 3. 同步更新服务端输入校验、服务返回类型和前端 API 客户端。
-4. 更新 `docs/api-contract.md` 和 OpenAPI。
+4. 更新 `docs/01-project/api-contract.md` 和 OpenAPI。
 5. 运行 `pnpm test:contracts`、相关模块测试、`pnpm typecheck` 和 `pnpm build`。
 6. 契约文件由指定负责人统一合并，其他成员通过需求或 PR 参与。
 
@@ -558,7 +558,7 @@ pnpm build
 - 知识字段与知识页面由 C 统一负责，A 负责 UI 规范评审。
 - 语音前端、语音服务和语音配置由 A 统一负责，B 负责安全与凭证评审。
 - 历史页面由 D 负责，B 提供接口，A 负责 UI 评审。
-- 成员答辩和贡献说明使用 `docs/development-history.md` 与 Git 提交记录作为证据。
+- 成员答辩和贡献说明使用 `docs/03-development/development-history.md` 与 Git 提交记录作为证据。
 
 ### 6.5 完成定义
 
@@ -767,7 +767,7 @@ tests/rag.test.ts
 tests/report.test.ts
 tests/llm-provider.test.ts
 tests/settings.test.ts
-docs/operations.md
+docs/01-project/operations.md
 ```
 
 C 不负责：
@@ -804,9 +804,9 @@ D 从历史页面、测试执行和文档开始参与；涉及前端规范时由
 ```text
 src/app/history/page.tsx
 
-docs/development-history.md
-docs/demo-script.md
-docs/product-requirements-and-roadmap.md
+docs/03-development/development-history.md
+docs/03-development/demo-script.md
+docs/01-project/product-requirements-and-roadmap.md
 README.md 的操作说明
 Bug 清单、测试截图和演示材料
 ```

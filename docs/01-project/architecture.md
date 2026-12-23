@@ -2,7 +2,7 @@
 
 > 状态：当前技术架构
 > 更新时间：2026-12-11
-> 文件所有权、协作流程和成员分工见[合作开发手册](./team-collaboration.md)。
+> 文件所有权、协作流程和成员分工见[合作开发手册](../03-development/team-collaboration.md)。
 
 ## 1. 产品边界与请求链路
 
@@ -242,6 +242,6 @@ SQLite 保存角色、问题、知识片段、会话、消息、处理锁和报�
 
 - 产品范围、功能责任和需求追踪：[product-requirements-and-roadmap.md](./product-requirements-and-roadmap.md)
 - API 字段和错误码：[api-contract.md](./api-contract.md)
-- 分工、所有权和 Git 流程：[team-collaboration.md](./team-collaboration.md)
+- 分工、所有权和 Git 流程：[team-collaboration.md](../03-development/team-collaboration.md)
 - 运行、凭证和故障排查：[operations.md](./operations.md)
-- 测试与整改历史：[development-history.md](./development-history.md)
+- 测试与整改历史：[development-history.md](../03-development/development-history.md)

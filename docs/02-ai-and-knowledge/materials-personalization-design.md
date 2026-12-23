@@ -2,7 +2,7 @@
 
 > 这份文档写给不太熟悉代码的队友看。目标是把「文档第四节 #4」这个需求讲清楚：做了什么、为什么这么设计、当前做到哪一步。
 >
-> 对应需求：`docs/product-requirements-and-roadmap.md` 第四节 #4「简历、JD 与 RAG 个性化」，主责 C，协作 A、B。
+> 对应需求：`docs/01-project/product-requirements-and-roadmap.md` 第四节 #4「简历、JD 与 RAG 个性化」，主责 C，协作 A、B。
 >
 > 配套文档：[必须统一的标准](./materials-personalization-standards.md)（字段、接口、安全、测试、协作、答辩口径）
 >

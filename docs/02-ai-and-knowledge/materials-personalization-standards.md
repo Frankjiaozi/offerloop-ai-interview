@@ -35,7 +35,7 @@
 | ★ 响应兼容 | 不修改任何现有字段，只做新增 | B |
 | 校验失败 | 统一返回 `422 VALIDATION_ERROR`，附可读中文消息 | B |
 | 超限处理 | 复用现有错误体系，不新造 HTTP 状态码 | B |
-| 接口文档 | OpenAPI 由 Zod 契约自动生成（`src/server/openapi/document.ts`），无需手工改 `paths/interviews.ts`；`docs/api-contract.md` 示例已随 PR #5 更新 | B |
+| 接口文档 | OpenAPI 由 Zod 契约自动生成（`src/server/openapi/document.ts`），无需手工改 `paths/interviews.ts`；`docs/01-project/api-contract.md` 示例已随 PR #5 更新 | B |
 | 前端调用 | `src/app/interview/new/page.tsx` 创建请求带上 `materials` | A（PR #11） |
 
 ## 三、提示词与安全

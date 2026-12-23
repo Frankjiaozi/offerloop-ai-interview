@@ -55,24 +55,13 @@
 | 官方 E2E 入口 | `interview-flow` 2 条 + `materials-flow` 1 条 | PASS（3 passed / 18.4s） |
 | D2 错误态与重试 | 接口失败显示错误面板，重试后恢复 | PASS（人工页面验证） |
 
-## 5. 截图与证据归档
+## 5. 截图与证据状态
 
-截图已归档到 [`docs/assets/`](assets/)：
-
-| 截图 | 内容 |
-| --- | --- |
-| [history-role-filter-all-2026-12-14.png](assets/history-role-filter-all-2026-12-14.png) | 历史页岗位筛选（全部岗位） |
-| [history-role-filter-empty-2026-12-14.png](assets/history-role-filter-empty-2026-12-14.png) | 历史页岗位筛选空态 |
-| [history-error-state-2026-12-15.png](assets/history-error-state-2026-12-15.png) | 历史页加载失败错误态 |
-| [history-error-retry-success-2026-12-15.png](assets/history-error-retry-success-2026-12-15.png) | 历史页重试成功 |
-| [e2e-materials-form-2026-12-15.png](assets/e2e-materials-form-2026-12-15.png) | 材料填写与提交页面 |
-| [e2e-materials-report-2026-12-15.png](assets/e2e-materials-report-2026-12-15.png) | 报告中的材料来源 |
-
-C 的验收证据包中的报告来源截图以其原始 PDF 为准；本记录归档的是 D 侧页面 E2E 的复现截图。
+原 D 侧截图素材已过期，已于 2026-12-23 从当前文档包移除。页面验收结果以自动化 E2E 记录为准。
 
 ## 6. 文档待办与已知限制
 
-- 需求 #4 相关的 `docs/product-requirements-and-roadmap.md` 需求状态、`docs/development-history.md` 迭代记录、README 文档入口仍需 D 同步；Issue #19 仍 open。
+- 需求 #4 相关的 `docs/01-project/product-requirements-and-roadmap.md` 需求状态、`docs/03-development/development-history.md` 迭代记录、README 文档入口仍需 D 同步；Issue #19 仍 open。
 - 真实模型追问未验证：本机未配置真实 LLM 凭据，C 的 S4 标记为 SKIP；当前通过项基于 mock/离线提供方。
 - 实时语音和摄像头未在本记录验收：PR #22 只是契约；`refactor/voice-realtime` 尚未进入 main，摄像头尚无实现。
 - PR #24（`storeDir: .pnpm-store`）仍是 open；本记录不依赖该配置变更。

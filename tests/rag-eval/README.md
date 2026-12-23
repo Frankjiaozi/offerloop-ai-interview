@@ -108,7 +108,7 @@ crossRoleLeakageRate = 0.0000
 noAnswerFalsePositiveRate = 0.0000
 ```
 
-详细值和失败查询 ID 见 `baseline.json`、`baseline-phase2.json`、`baseline-phase2-revised.json`、`baseline-bm25-v3.json` 与 `docs/rag-retrieval-evaluation.md`。`baseline-bm25-v3.json` 是当前指标快照，不是冻结门槛。
+详细值和失败查询 ID 见 `baseline.json`、`baseline-phase2.json`、`baseline-phase2-revised.json`、`baseline-bm25-v3.json` 与 `docs/02-ai-and-knowledge/rag-retrieval-evaluation.md`。`baseline-bm25-v3.json` 是当前指标快照，不是冻结门槛。
 
 ## Limits
 

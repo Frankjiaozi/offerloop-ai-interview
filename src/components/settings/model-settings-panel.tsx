@@ -13,6 +13,7 @@ import {
 import { toast } from "sonner";
 import {
   DEEPSEEK_PROVIDER_DEFAULTS,
+  MAX_LLM_OUTPUT_TOKENS,
   OPENAI_COMPATIBLE_PROVIDER_DEFAULTS,
   type ProviderSettings,
   type ProviderTestResult,
@@ -281,7 +282,7 @@ export function ModelSettingsPanel() {
               className="text-input"
               type="number"
               min={128}
-              max={8192}
+              max={MAX_LLM_OUTPUT_TOKENS}
               value={form.maxTokens}
               onChange={(event) =>
                 setForm((current) => ({

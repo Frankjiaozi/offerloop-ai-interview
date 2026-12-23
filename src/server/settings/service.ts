@@ -2,6 +2,7 @@ import {
   DEEPSEEK_PROVIDER_DEFAULTS,
   LlmProviderSettingSchema,
   LlmWireApiSchema,
+  MAX_LLM_OUTPUT_TOKENS,
   OPENAI_COMPATIBLE_PROVIDER_DEFAULTS,
   ProviderSettingsSchema,
   UpdateProviderSettingsSchema,
@@ -42,9 +43,9 @@ export function getProviderSettings(
     wireApi: wireApi.success ? wireApi.data : defaults.wireApi,
     baseUrl: envValue(values, "LLM_BASE_URL", defaults.baseUrl),
     model: envValue(values, "LLM_MODEL", defaults.model),
-    maxTokens: positiveInteger(
-      envValue(values, "LLM_MAX_TOKENS", "2400"),
-      2400,
+    maxTokens: Math.min(
+      MAX_LLM_OUTPUT_TOKENS,
+      positiveInteger(envValue(values, "LLM_MAX_TOKENS", "2400"), 2400),
     ),
     timeoutMs: positiveInteger(
       envValue(values, "LLM_TIMEOUT_MS", "30000"),

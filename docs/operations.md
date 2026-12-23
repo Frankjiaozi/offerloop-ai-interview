@@ -70,7 +70,7 @@ LLM_MAX_TOKENS=2400
 LLM_TIMEOUT_MS=30000
 ```
 
-DeepSeek 官方当前同时支持 Responses API 与 Chat Completions，官方模型为 `deepseek-flash` 和 `deepseek-v4-pro`。选择 `deepseek` provider 时，配置页默认带出官方地址、`responses` 协议与 `deepseek-flash`；未填写 Base URL、模型或协议时，服务端也使用这组默认值。需要自定义网关地址或第三方推理服务时仍使用 `openai-compatible` provider。
+DeepSeek 官方当前同时支持 Responses API 与 Chat Completions，官方模型为 `deepseek-flash` 和 `deepseek-v4-pro`，当前官方最大输出为 384K Token。选择 `deepseek` provider 时，配置页默认带出官方地址、`responses` 协议与 `deepseek-flash`；未填写 Base URL、模型或协议时，服务端也使用这组默认值。`LLM_MAX_TOKENS` 或设置页最大输出 Token 可填至 384000；需要自定义网关地址或第三方推理服务时仍使用 `openai-compatible` provider。
 
 ### 2.4 真实模型联调检查表
 

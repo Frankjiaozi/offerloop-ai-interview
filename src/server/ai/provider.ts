@@ -1,6 +1,7 @@
 import type { z } from "zod";
 import {
   DEEPSEEK_PROVIDER_DEFAULTS,
+  MAX_LLM_OUTPUT_TOKENS,
   OPENAI_COMPATIBLE_PROVIDER_DEFAULTS,
   type LlmWireApi,
 } from "@/contracts/settings";
@@ -189,7 +190,10 @@ export function getLlmProvider(): LlmProvider | null {
     baseURL: process.env.LLM_BASE_URL || defaults.baseUrl,
     model: process.env.LLM_MODEL || defaults.model,
     wireApi: requestedWireApi,
-    maxTokens: Number.isFinite(maxTokens) && maxTokens > 0 ? maxTokens : 2400,
+    maxTokens:
+      Number.isFinite(maxTokens) && maxTokens > 0
+        ? Math.min(MAX_LLM_OUTPUT_TOKENS, maxTokens)
+        : 2400,
     timeoutMs:
       Number.isFinite(timeoutMs) && timeoutMs >= 5_000 ? timeoutMs : 30_000,
   });

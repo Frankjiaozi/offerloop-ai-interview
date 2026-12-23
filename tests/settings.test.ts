@@ -54,6 +54,7 @@ describe("可视化模型设置", () => {
     const envPath = createEnvFile(`
 LLM_PROVIDER=deepseek
 LLM_API_KEY=deepseek-secret
+LLM_MAX_TOKENS=100000
 `);
     const settings = getProviderSettings(envPath);
 
@@ -62,6 +63,7 @@ LLM_API_KEY=deepseek-secret
       wireApi: DEEPSEEK_PROVIDER_DEFAULTS.wireApi,
       baseUrl: DEEPSEEK_PROVIDER_DEFAULTS.baseUrl,
       model: DEEPSEEK_PROVIDER_DEFAULTS.model,
+      maxTokens: 100_000,
       hasApiKey: true,
     });
     expect(JSON.stringify(settings)).not.toContain("deepseek-secret");

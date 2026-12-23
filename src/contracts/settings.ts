@@ -15,6 +15,8 @@ export const LlmWireApiSchema = z.enum([
 ]);
 export type LlmWireApi = z.infer<typeof LlmWireApiSchema>;
 
+export const MAX_LLM_OUTPUT_TOKENS = 384_000;
+
 export const OPENAI_COMPATIBLE_PROVIDER_DEFAULTS = {
   wireApi: "responses",
   baseUrl: "http://127.0.0.1:57321/v1",
@@ -40,7 +42,7 @@ export const ProviderSettingsSchema = z.object({
   wireApi: LlmWireApiSchema,
   baseUrl: z.string(),
   model: z.string(),
-  maxTokens: z.number().int().positive(),
+  maxTokens: z.number().int().positive().max(MAX_LLM_OUTPUT_TOKENS),
   timeoutMs: z.number().int().min(5000),
   speechLanguage: z.string(),
   hasApiKey: z.boolean(),
@@ -52,7 +54,7 @@ export const UpdateProviderSettingsSchema = z.object({
   wireApi: LlmWireApiSchema,
   baseUrl: z.url(),
   model: z.string().trim().min(1).max(120),
-  maxTokens: z.number().int().min(128).max(8192),
+  maxTokens: z.number().int().min(128).max(MAX_LLM_OUTPUT_TOKENS),
   timeoutMs: z.number().int().min(5000).max(120000),
   speechLanguage: z.string().trim().min(2).max(32),
   apiKey: z

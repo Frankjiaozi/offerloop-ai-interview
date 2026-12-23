@@ -48,18 +48,26 @@ describe("API 契约", () => {
       baseUrl: "https://api.deepseek.com",
       model: "deepseek-flash",
     });
-    expect(
+    const deepseek = {
+      provider: "deepseek" as const,
+      wireApi: DEEPSEEK_PROVIDER_DEFAULTS.wireApi,
+      baseUrl: DEEPSEEK_PROVIDER_DEFAULTS.baseUrl,
+      model: DEEPSEEK_PROVIDER_DEFAULTS.model,
+      maxTokens: 100_000,
+      timeoutMs: 30000,
+      speechLanguage: "zh-CN",
+      clearApiKey: false,
+    };
+    expect(UpdateProviderSettingsSchema.parse(deepseek)).toMatchObject({
+      provider: "deepseek",
+      maxTokens: 100_000,
+    });
+    expect(() =>
       UpdateProviderSettingsSchema.parse({
-        provider: "deepseek",
-        wireApi: DEEPSEEK_PROVIDER_DEFAULTS.wireApi,
-        baseUrl: DEEPSEEK_PROVIDER_DEFAULTS.baseUrl,
-        model: DEEPSEEK_PROVIDER_DEFAULTS.model,
-        maxTokens: 2400,
-        timeoutMs: 30000,
-        speechLanguage: "zh-CN",
-        clearApiKey: false,
-      }).provider,
-    ).toBe("deepseek");
+        ...deepseek,
+        maxTokens: 384_001,
+      }),
+    ).toThrow();
   });
 
   it("语音网关运行配置默认使用 cosyvoice 并补齐安全默认值", () => {

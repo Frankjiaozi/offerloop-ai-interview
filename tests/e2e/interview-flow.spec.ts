@@ -54,6 +54,9 @@ test("模型设置页可以检查离线提供方", async ({ page }) => {
     page.locator('input[value="deepseek-flash"]'),
   ).toBeVisible();
   await expect(page.getByText(/官方默认使用 Responses API/)).toBeVisible();
+  const maxTokens = page.locator('input[type="number"][max="384000"]');
+  await maxTokens.fill("100000");
+  await expect(maxTokens).toHaveValue("100000");
   await page.getByRole("button", { name: "离线规则引擎" }).click();
   await page.getByRole("button", { name: "测试连接" }).click();
   await expect(page.getByText("离线规则提供方可用")).toBeVisible();

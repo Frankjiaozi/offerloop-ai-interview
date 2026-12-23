@@ -40,7 +40,7 @@ describe("模型提供方适配", () => {
     );
     process.env.LLM_PROVIDER = "deepseek";
     process.env.LLM_API_KEY = "deepseek-test-key";
-    process.env.LLM_MAX_TOKENS = "900";
+    process.env.LLM_MAX_TOKENS = "100000";
     delete process.env.LLM_BASE_URL;
     delete process.env.LLM_MODEL;
     delete process.env.LLM_WIRE_API;
@@ -62,7 +62,7 @@ describe("模型提供方适配", () => {
     ) as { model?: string; max_output_tokens?: number };
     expect(payload).toMatchObject({
       model: "deepseek-flash",
-      max_output_tokens: 900,
+      max_output_tokens: 100_000,
     });
   });
 

@@ -3,6 +3,9 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import {
+  DEEPSEEK_PROVIDER_DEFAULTS,
+} from "@/contracts/settings";
+import {
   getProviderSettings,
   saveProviderSettings,
   testProviderSettings,
@@ -29,6 +32,7 @@ function createEnvFile(content: string) {
 
 afterEach(() => {
   vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
   for (const directory of directories.splice(0)) {
     rmSync(directory, { recursive: true, force: true });
   }
@@ -44,6 +48,25 @@ describe("可视化模型设置", () => {
       baseUrl: "http://127.0.0.1:57321/v1",
       model: "deepseek-v4.1-flash",
     });
+  });
+
+  it("DeepSeek provider 缺省读取官方地址、模型与 Responses 协议", () => {
+    const envPath = createEnvFile(`
+LLM_PROVIDER=deepseek
+LLM_API_KEY=deepseek-secret
+LLM_MAX_TOKENS=100000
+`);
+    const settings = getProviderSettings(envPath);
+
+    expect(settings).toMatchObject({
+      provider: "deepseek",
+      wireApi: DEEPSEEK_PROVIDER_DEFAULTS.wireApi,
+      baseUrl: DEEPSEEK_PROVIDER_DEFAULTS.baseUrl,
+      model: DEEPSEEK_PROVIDER_DEFAULTS.model,
+      maxTokens: 100_000,
+      hasApiKey: true,
+    });
+    expect(JSON.stringify(settings)).not.toContain("deepseek-secret");
   });
 
   it("读取配置时只返回密钥存在状态，不返回密钥原文", () => {
@@ -118,6 +141,49 @@ LLM_API_KEY=old-secret
       envPath,
     );
     expect(result.ok).toBe(true);
+  });
+
+  it("DeepSeek 官方连接测试使用 Responses 端点和官方模型", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ output_text: "OK" }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await testProviderSettings(
+      {
+        provider: "deepseek",
+        wireApi: "responses",
+        baseUrl: DEEPSEEK_PROVIDER_DEFAULTS.baseUrl,
+        model: DEEPSEEK_PROVIDER_DEFAULTS.model,
+        maxTokens: 1200,
+        timeoutMs: 30000,
+        speechLanguage: "zh-CN",
+        apiKey: "deepseek-test-key",
+        clearApiKey: false,
+      },
+      createEnvFile(""),
+    );
+
+    expect(result).toMatchObject({
+      ok: true,
+      provider: "deepseek",
+    });
+    expect(fetchMock).toHaveBeenCalledWith(
+      "https://api.deepseek.com/responses",
+      expect.objectContaining({
+        method: "POST",
+        headers: expect.objectContaining({
+          Authorization: "Bearer deepseek-test-key",
+        }),
+      }),
+    );
+    const body = JSON.parse(
+      String(fetchMock.mock.calls[0][1]?.body),
+    ) as { model?: string };
+    expect(body.model).toBe("deepseek-flash");
   });
 
   it("模型设置写入接口默认只允许本机访问", () => {

@@ -1,5 +1,5 @@
 import { createServer } from "node:http";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { getLlmProvider } from "@/server/ai/provider";
 
@@ -10,16 +10,106 @@ const originalModel = process.env.LLM_MODEL;
 const originalMaxTokens = process.env.LLM_MAX_TOKENS;
 const originalWireApi = process.env.LLM_WIRE_API;
 
+function restoreEnv(name: string, value: string | undefined) {
+  if (value === undefined) delete process.env[name];
+  else process.env[name] = value;
+}
+
 afterEach(() => {
-  process.env.LLM_PROVIDER = originalProvider;
-  process.env.LLM_BASE_URL = originalBaseUrl;
-  process.env.LLM_API_KEY = originalApiKey;
-  process.env.LLM_MODEL = originalModel;
-  process.env.LLM_MAX_TOKENS = originalMaxTokens;
-  process.env.LLM_WIRE_API = originalWireApi;
+  restoreEnv("LLM_PROVIDER", originalProvider);
+  restoreEnv("LLM_BASE_URL", originalBaseUrl);
+  restoreEnv("LLM_API_KEY", originalApiKey);
+  restoreEnv("LLM_MODEL", originalModel);
+  restoreEnv("LLM_MAX_TOKENS", originalMaxTokens);
+  restoreEnv("LLM_WIRE_API", originalWireApi);
+  vi.restoreAllMocks();
 });
 
-describe("OpenAI-compatible 模型适配", () => {
+describe("模型提供方适配", () => {
+  it("DeepSeek 官方 provider 默认调用 Responses API 和 deepseek-flash", async () => {
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          output_text: JSON.stringify({ reply: "DeepSeek 已连接" }),
+        }),
+        {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        },
+      ),
+    );
+    process.env.LLM_PROVIDER = "deepseek";
+    process.env.LLM_API_KEY = "deepseek-test-key";
+    process.env.LLM_MAX_TOKENS = "100000";
+    delete process.env.LLM_BASE_URL;
+    delete process.env.LLM_MODEL;
+    delete process.env.LLM_WIRE_API;
+
+    const provider = getLlmProvider();
+    expect(provider).not.toBeNull();
+    const result = await provider!.completeJson(
+      [{ role: "user", content: "输出 JSON：ping" }],
+      z.object({ reply: z.string() }),
+    );
+
+    expect(result.reply).toBe("DeepSeek 已连接");
+    expect(fetchMock).toHaveBeenCalledWith(
+      "https://api.deepseek.com/responses",
+      expect.objectContaining({ method: "POST" }),
+    );
+    const payload = JSON.parse(
+      String(fetchMock.mock.calls[0][1]?.body),
+    ) as { model?: string; max_output_tokens?: number };
+    expect(payload).toMatchObject({
+      model: "deepseek-flash",
+      max_output_tokens: 100_000,
+    });
+  });
+
+  it("DeepSeek 官方 provider 支持 Chat Completions 与 deepseek-v4-pro", async () => {
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          choices: [
+            {
+              message: {
+                content: JSON.stringify({ reply: "DeepSeek Chat 已连接" }),
+              },
+            },
+          ],
+        }),
+        {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        },
+      ),
+    );
+    process.env.LLM_PROVIDER = "deepseek";
+    process.env.LLM_API_KEY = "deepseek-test-key";
+    process.env.LLM_WIRE_API = "chat-completions";
+    process.env.LLM_MODEL = "deepseek-v4-pro";
+    delete process.env.LLM_BASE_URL;
+
+    const provider = getLlmProvider();
+    const result = await provider!.completeJson(
+      [{ role: "user", content: "输出 JSON：ping" }],
+      z.object({ reply: z.string() }),
+    );
+
+    expect(result.reply).toBe("DeepSeek Chat 已连接");
+    expect(fetchMock).toHaveBeenCalledWith(
+      "https://api.deepseek.com/chat/completions",
+      expect.objectContaining({ method: "POST" }),
+    );
+    const payload = JSON.parse(
+      String(fetchMock.mock.calls[0][1]?.body),
+    ) as { model?: string; response_format?: { type?: string } };
+    expect(payload).toMatchObject({
+      model: "deepseek-v4-pro",
+      response_format: { type: "json_object" },
+    });
+  });
+
   it("通过兼容 Chat Completions 的 HTTP 接口完成 JSON 结构化调用", async () => {
     const server = createServer((request, response) => {
       expect(request.url).toBe("/chat/completions");

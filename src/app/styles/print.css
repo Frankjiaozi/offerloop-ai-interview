@@ -21,15 +21,8 @@
     width: 100%;
   }
 
-  .panel,
-  .hero-panel {
+  .panel {
     box-shadow: none;
     break-inside: avoid;
-  }
-
-  .two-col,
-  .three-col,
-  .role-grid {
-    grid-template-columns: 1fr;
   }
 }

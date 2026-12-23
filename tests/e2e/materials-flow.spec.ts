@@ -1,6 +1,10 @@
+import path from "node:path";
 import { expect, test } from "@playwright/test";
 
 test("带简历和 JD 材料完成面试并在报告中看到材料来源", async ({ page }) => {
+  await page.route("**/api/speech/realtime/sessions", (route) =>
+    route.abort(),
+  );
   await page.goto("/interview/new");
   await expect(
     page.getByRole("heading", { name: "配置这次练习" }),
@@ -9,12 +13,20 @@ test("带简历和 JD 材料完成面试并在报告中看到材料来源", asyn
   const startButton = page.getByRole("button", { name: "进入面试间" });
   await expect(startButton).toBeEnabled();
 
+  await page.getByLabel("选择简历文件").setInputFiles(
+    path.resolve(
+      process.cwd(),
+      "tests/fixtures/material-import/valid-mixed-1page.pdf",
+    ),
+  );
+  await expect(page.locator("#material-resume-title")).toHaveValue(
+    "valid-mixed-1page",
+  );
+  await expect(page.locator("#material-resume-content")).toContainText("林晓");
+  await expect(
+    page.getByText(/已从 valid-mixed-1page\.pdf 导入 · PDF · 1 页/),
+  ).toBeVisible();
   await page.locator("#material-resume-title").fill("E2E 简历");
-  await page
-    .locator("#material-resume-content")
-    .fill(
-      "2027 届计算机专业。校园二手交易平台订单模块负责人，使用幂等键和唯一索引避免重复支付，接口 P95 从 500ms 降到 180ms。",
-    );
   await page.locator("#material-jd-title").fill("E2E Java 后端 JD");
   await page
     .locator("#material-jd-content")
@@ -28,11 +40,14 @@ test("带简历和 JD 材料完成面试并在报告中看到材料来源", asyn
 
   const answer = page.getByRole("textbox", { name: "面试回答" });
   await expect(answer).toBeVisible();
+  await expect(answer).toBeEnabled();
   await answer.fill(
     "我会用业务唯一键和数据库唯一索引保证幂等，同时结合消息确认和重试策略处理重复消费。排查时用消息 ID、业务 ID 和链路日志定位重复来源，并通过补偿任务核对最终状态。",
   );
   await page.getByRole("button", { name: "发送回答" }).click();
-  await expect(page.getByText("20% 完成")).toBeVisible();
+  await expect(
+    page.locator(".transcript-message-stream .message-row.candidate").last(),
+  ).toContainText("已发送");
 
   await page.getByRole("button", { name: "结束并生成报告" }).click();
   const dialog = page.getByRole("dialog", { name: "结束这次面试？" });

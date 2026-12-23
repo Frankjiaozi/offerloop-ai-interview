@@ -11,87 +11,94 @@ import type { InterviewReport } from "@/contracts/report";
 export function ReportInsights({ report }: { report: InterviewReport }) {
   return (
     <>
-      <div className="two-col mt-5">
-        <section className="panel p-6">
-          <div className="flex items-center justify-between">
-            <h2 className="font-display text-xl font-bold">五维能力</h2>
-            <Target size={18} className="text-[var(--accent)]" />
+      <div className="report-insight-grid report-insight-grid-primary">
+        <section className="report-section-card report-dimensions-card">
+          <div className="report-section-heading">
+            <div>
+              <span>FIVE DIMENSIONS</span>
+              <h2>五维能力</h2>
+            </div>
+            <Target size={19} />
           </div>
-          <div className="mt-4">
+          <div className="report-dimensions">
             {report.dimensions.map((dimension) => (
-              <div key={dimension.key}>
-                <div className="dimension-row">
+              <div className="report-dimension" key={dimension.key}>
+                <div className="report-dimension-row">
                   <span>{dimension.label}</span>
-                  <div className="bar-track">
+                  <div className="report-bar-track">
                     <div
-                      className="bar-fill"
+                      className="report-bar-fill"
                       style={{ width: `${dimension.score}%` }}
                     />
                   </div>
                   <strong>{dimension.score}</strong>
                 </div>
-                <p className="-mt-1 ml-[116px] text-[11px] leading-5 text-[var(--muted)]">
-                  {dimension.feedback}
-                </p>
+                <p>{dimension.feedback}</p>
               </div>
             ))}
           </div>
         </section>
 
-        <section className="panel p-6">
-          <div className="flex items-center justify-between">
-            <h2 className="font-display text-xl font-bold">下一步怎么练</h2>
-            <Sparkles size={18} className="text-[var(--signal)]" />
+        <section className="report-section-card report-plan-card">
+          <div className="report-section-heading">
+            <div>
+              <span>ACTION PLAN</span>
+              <h2>下一步怎么练</h2>
+            </div>
+            <Sparkles size={19} />
           </div>
-          <div className="mt-5 space-y-4">
+          <div className="report-action-list">
             {report.actionPlan.map((action, index) => (
-              <div className="flex gap-3" key={action}>
-                <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[var(--accent-soft)] font-display text-xs font-bold text-[var(--accent)]">
-                  {index + 1}
-                </span>
-                <p className="m-0 pt-1 text-sm leading-6 text-[var(--ink-soft)]">
-                  {action}
-                </p>
+              <div key={action}>
+                <span>{index + 1}</span>
+                <p>{action}</p>
               </div>
             ))}
           </div>
-          <div className="mt-6 rounded-2xl bg-[var(--signal-soft)] p-4 text-xs leading-6 text-[#88411d]">
-            <Lightbulb size={15} className="mb-1 inline-block" />
-            下次练习前，先用 2 分钟口头复述今天得分最低的维度，再进入新题。
+          <div className="report-tip">
+            <Lightbulb size={15} />
+            <span>
+              下次练习前，先用 2 分钟口头复述今天得分最低的维度，再进入新题。
+            </span>
           </div>
         </section>
       </div>
 
-      <div className="two-col mt-5">
-        <section className="panel p-6">
-          <h2 className="flex items-center gap-2 font-display text-xl font-bold">
-            <CircleCheck size={18} className="text-[var(--accent)]" />
-            本次亮点
-          </h2>
-          <div className="mt-4 space-y-3">
+      <div className="report-insight-grid report-insight-grid-secondary">
+        <section className="report-section-card">
+          <div className="report-section-heading compact">
+            <div>
+              <span>STRENGTHS</span>
+              <h2>
+                <CircleCheck size={18} />
+                本次亮点
+              </h2>
+            </div>
+          </div>
+          <div className="report-point-list">
             {report.strengths.map((strength) => (
-              <div className="flex gap-2 text-sm leading-6" key={strength}>
-                <CircleCheck
-                  size={15}
-                  className="mt-1 shrink-0 text-[var(--accent)]"
-                />
+              <div key={strength}>
+                <CircleCheck size={15} />
                 <span>{strength}</span>
               </div>
             ))}
           </div>
         </section>
-        <section className="panel p-6">
-          <h2 className="flex items-center gap-2 font-display text-xl font-bold">
-            <TriangleAlert size={18} className="text-[var(--signal)]" />
-            优先改进
-          </h2>
-          <div className="mt-4 space-y-3">
+
+        <section className="report-section-card">
+          <div className="report-section-heading compact">
+            <div>
+              <span>PRIORITIES</span>
+              <h2>
+                <TriangleAlert size={18} />
+                优先改进
+              </h2>
+            </div>
+          </div>
+          <div className="report-point-list report-point-list-warning">
             {report.improvements.map((improvement) => (
-              <div className="flex gap-2 text-sm leading-6" key={improvement}>
-                <CircleDot
-                  size={15}
-                  className="mt-1 shrink-0 text-[var(--signal)]"
-                />
+              <div key={improvement}>
+                <CircleDot size={15} />
                 <span>{improvement}</span>
               </div>
             ))}

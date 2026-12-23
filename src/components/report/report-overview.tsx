@@ -20,10 +20,10 @@ export function ReportOverview({ report }: { report: InterviewReport }) {
   } as const;
 
   return (
-    <section className="panel report-hero">
+    <section className="report-overview-card">
       <ScoreRing score={report.overallScore} />
-      <div className="report-hero-copy">
-        <div className="flex flex-wrap items-center gap-2">
+      <div className="report-overview-copy">
+        <div className="report-meta-tags">
           <Badge tone="accent">{report.roleName}</Badge>
           <Badge tone="signal">{report.level}</Badge>
           <Badge>
@@ -35,11 +35,12 @@ export function ReportOverview({ report }: { report: InterviewReport }) {
             {report.completion.totalQuestions} 题
           </Badge>
         </div>
+        <span className="report-overview-kicker">INTERVIEW REPORT</span>
         <h1>这次面试，你已经比开始前更清楚。</h1>
         <p>{report.summary}</p>
-        <p className="mt-3 text-[11px] text-[var(--muted)]">
+        <small>
           生成时间：{formatDate(report.generatedAt)} · 五维评估与逐题复盘已保存
-        </p>
+        </small>
       </div>
     </section>
   );

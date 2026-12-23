@@ -8,7 +8,6 @@ import {
   TriangleAlert,
 } from "lucide-react";
 import type { QuestionReview } from "@/contracts/report";
-import { Badge } from "@/components/ui/badge";
 
 export function QuestionReviewList({
   reviews,
@@ -20,108 +19,106 @@ export function QuestionReviewList({
   );
 
   return (
-    <>
-      <div className="section-heading">
+    <section className="report-review-section">
+      <header className="report-review-heading">
         <div>
+          <span>QUESTION REVIEW</span>
           <h2>逐题复盘</h2>
           <p>展开查看你的回答、得分、建议和参考要点。</p>
         </div>
-        <Badge tone="accent">{reviews.length} 题</Badge>
-      </div>
+        <span>{reviews.length} 题</span>
+      </header>
 
-      <section className="panel p-6">
+      <div className="report-review-card">
         {reviews.map((review, index) => {
           const open = openReview === review.questionId;
           return (
-            <article className="accordion-item" key={review.questionId}>
+            <article
+              className={`report-review-item ${open ? "open" : ""}`}
+              key={review.questionId}
+            >
               <button
                 type="button"
-                className="accordion-trigger"
+                className="report-review-trigger"
                 onClick={() =>
                   setOpenReview(open ? null : review.questionId)
                 }
+                aria-expanded={open}
               >
-                <span className="accordion-index">
+                <span className="report-review-index">
                   {String(index + 1).padStart(2, "0")}
                 </span>
-                <span className="accordion-title">{review.question}</span>
-                <span className="font-display text-lg font-bold text-[var(--accent)]">
-                  {review.score}
+                <span className="report-review-title">
+                  {review.question}
                 </span>
+                <span className="report-review-score">{review.score}</span>
                 <ChevronDown
-                  size={16}
-                  className={`transition-transform ${
-                    open ? "rotate-180" : ""
-                  }`}
+                  size={17}
+                  className={open ? "rotated" : ""}
                 />
               </button>
+
               {open && (
-                <div className="accordion-body rise-in">
-                  <div className="text-[10px] font-extrabold uppercase tracking-wider text-[var(--muted)]">
-                    你的回答
-                  </div>
-                  <div className="answer-box">{review.answer}</div>
-                  <div className="grid gap-5 md:grid-cols-2">
+                <div className="report-review-body rise-in">
+                  <span className="report-body-label">你的回答</span>
+                  <div className="report-answer-box">{review.answer}</div>
+
+                  <div className="report-review-columns">
                     <div>
-                      <h4 className="mb-2 flex items-center gap-2 text-xs font-bold text-[var(--accent)]">
-                        <CircleCheck size={13} />
+                      <h4 className="positive">
+                        <CircleCheck size={14} />
                         做得好的地方
                       </h4>
-                      <ul className="m-0 space-y-1 pl-4 text-xs leading-5">
+                      <ul>
                         {review.strengths.map((item) => (
                           <li key={item}>{item}</li>
                         ))}
                       </ul>
                     </div>
                     <div>
-                      <h4 className="mb-2 flex items-center gap-2 text-xs font-bold text-[var(--signal)]">
-                        <TriangleAlert size={13} />
+                      <h4 className="warning">
+                        <TriangleAlert size={14} />
                         下次可以补充
                       </h4>
-                      <ul className="m-0 space-y-1 pl-4 text-xs leading-5">
+                      <ul>
                         {review.improvements.map((item) => (
                           <li key={item}>{item}</li>
                         ))}
                       </ul>
                     </div>
                   </div>
-                  <div className="mt-5 rounded-2xl border border-[rgba(20,107,79,0.1)] bg-[var(--accent-soft)] p-4">
-                    <h4 className="mb-2 flex items-center gap-2 text-xs font-bold text-[var(--accent-ink)]">
-                      <BookOpenCheck size={13} />
+
+                  <div className="report-key-points">
+                    <h4>
+                      <BookOpenCheck size={14} />
                       参考要点
                     </h4>
-                    <div className="chip-row">
+                    <div>
                       {review.idealAnswerPoints.map((point) => (
-                        <Badge key={point}>{point}</Badge>
+                        <span key={point}>{point}</span>
                       ))}
                     </div>
                   </div>
-                  <div className="mt-4">
-                    <h4 className="mb-2 flex items-center gap-2 text-xs font-bold text-[var(--ink-soft)]">
-                      <BookOpenCheck size={13} />
+
+                  <div className="report-sources">
+                    <h4>
+                      <BookOpenCheck size={14} />
                       本次评分参考的岗位知识
                     </h4>
                     {review.sources.length ? (
-                      <div className="space-y-2">
+                      <div className="report-source-list">
                         {review.sources.map((source) => (
-                          <div
-                            className="rounded-xl border border-[var(--line)] bg-white/55 p-3"
-                            key={source.id}
-                          >
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                              <span className="text-xs font-bold">
-                                {source.title}
-                              </span>
-                              <Badge>{source.source}</Badge>
+                          <div className="report-source-row" key={source.id}>
+                            <div>
+                              <strong>{source.title}</strong>
+                              <span>{source.source}</span>
                             </div>
-                            <p className="mb-0 mt-2 text-[11px] leading-5 text-[var(--muted)]">
-                              {source.excerpt}
-                            </p>
+                            <p>{source.excerpt}</p>
                           </div>
                         ))}
                       </div>
                     ) : (
-                      <p className="text-[11px] text-[var(--muted)]">
+                      <p className="report-no-source">
                         该题没有命中的本地知识片段，评分主要依据题目参考要点。
                       </p>
                     )}
@@ -131,7 +128,7 @@ export function QuestionReviewList({
             </article>
           );
         })}
-      </section>
-    </>
+      </div>
+    </section>
   );
 }

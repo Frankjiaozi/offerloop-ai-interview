@@ -13,7 +13,24 @@ export interface SubmitAnswerOutcome {
   applied: boolean;
   interviewerMessage: Pick<InterviewMessage, "id" | "content"> | null;
   retryable: boolean;
+  editable: boolean;
   errorMessage: string | null;
+}
+
+function elapsedSecondsFor(session: InterviewSession, now = Date.now()) {
+  if (session.status !== "in_progress") return session.elapsedSeconds;
+  const effectiveNow = session.pausedAt
+    ? Date.parse(session.pausedAt)
+    : now;
+  return Math.max(
+    0,
+    Math.floor(
+      (effectiveNow -
+        Date.parse(session.startedAt) -
+        (session.pausedDurationMs ?? 0)) /
+        1000,
+    ),
+  );
 }
 
 export function useInterviewSession(sessionId: string) {
@@ -22,6 +39,7 @@ export function useInterviewSession(sessionId: string) {
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [finishing, setFinishing] = useState(false);
+  const [pauseUpdating, setPauseUpdating] = useState(false);
   const [elapsed, setElapsed] = useState(0);
   const sendingRef = useRef(false);
   const finishingRef = useRef(false);
@@ -39,12 +57,7 @@ export function useInterviewSession(sessionId: string) {
           return;
         }
         setSession(data);
-        setElapsed(
-          Math.max(
-            0,
-            Math.floor((Date.now() - Date.parse(data.startedAt)) / 1000),
-          ),
-        );
+        setElapsed(elapsedSecondsFor(data));
       })
       .catch((error: Error) => {
         if (active) toast.error(error.message);
@@ -60,16 +73,17 @@ export function useInterviewSession(sessionId: string) {
   useEffect(() => {
     const timer = window.setInterval(() => {
       if (session?.status === "in_progress") {
-        setElapsed(
-          Math.max(
-            0,
-            Math.floor((Date.now() - Date.parse(session.startedAt)) / 1000),
-          ),
-        );
+        setElapsed(elapsedSecondsFor(session));
       }
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [session?.startedAt, session?.status]);
+  }, [
+    session?.pausedAt,
+    session?.pausedDurationMs,
+    session?.startedAt,
+    session?.status,
+    session,
+  ]);
 
   async function submitAnswer(
     content: string,
@@ -87,6 +101,7 @@ export function useInterviewSession(sessionId: string) {
         applied: false,
         interviewerMessage: null,
         retryable: false,
+        editable: false,
         errorMessage: null,
       };
     }
@@ -130,6 +145,7 @@ export function useInterviewSession(sessionId: string) {
           content: result.interviewerMessage.content,
         },
         retryable: false,
+        editable: false,
         errorMessage: null,
       };
     } catch (error) {
@@ -138,12 +154,19 @@ export function useInterviewSession(sessionId: string) {
         InterviewMessage,
         "id" | "content"
       > | null = null;
+      const pausedConflict =
+        error instanceof ApiClientError &&
+        error.code === "SESSION_PAUSED";
       const recoverable =
+        pausedConflict ||
         !(error instanceof ApiClientError) ||
         error.status === 0 ||
         error.status >= 500 ||
-        ["SESSION_BUSY", "SESSION_VERSION_CONFLICT"].includes(error.code);
-      const recoveryAttempts = recoverable
+        [
+          "SESSION_BUSY",
+          "SESSION_VERSION_CONFLICT",
+        ].includes(error.code);
+      const recoveryAttempts = recoverable && !pausedConflict
         ? inputMode === "voice"
           ? 3
           : 1
@@ -188,6 +211,10 @@ export function useInterviewSession(sessionId: string) {
         error instanceof Error && error.message.trim()
           ? error.message.trim()
           : "回答提交失败，请稍后重试";
+      const editable =
+        !recovered &&
+        error instanceof ApiClientError &&
+        error.status === 422;
       if (!recovered) {
         if (inputMode !== "voice") {
           toast.error(errorMessage);
@@ -201,6 +228,7 @@ export function useInterviewSession(sessionId: string) {
           recoverable &&
           inputMode === "voice" &&
           Boolean(explicitClientMessageId),
+        editable,
         errorMessage: recovered ? null : errorMessage,
       };
     } finally {
@@ -233,6 +261,33 @@ export function useInterviewSession(sessionId: string) {
     }
   }
 
+  async function setPaused(paused: boolean) {
+    const activeSession = session;
+    if (
+      !activeSession ||
+      activeSession.status !== "in_progress" ||
+      sendingRef.current ||
+      finishingRef.current ||
+      pauseUpdating
+    ) {
+      return false;
+    }
+    setPauseUpdating(true);
+    try {
+      const updated = await interviewApi.setPaused(activeSession.id, paused);
+      setSession(updated);
+      setElapsed(elapsedSecondsFor(updated));
+      return true;
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "面试暂停状态更新失败",
+      );
+      return false;
+    } finally {
+      setPauseUpdating(false);
+    }
+  }
+
   const timeExpired =
     session?.status === "in_progress" &&
     elapsed >= session.durationMinutes * 60;
@@ -258,11 +313,13 @@ export function useInterviewSession(sessionId: string) {
     elapsed,
     sending,
     finishing,
+    pauseUpdating,
     timeExpired,
     isComplete,
     progressPercent,
     questionNumber,
     submitAnswer,
     finishInterview,
+    setPaused,
   };
 }

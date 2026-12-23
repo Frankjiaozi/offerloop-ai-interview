@@ -248,7 +248,7 @@
 
 `GET /api/settings`
 
-返回脱敏后的提供方、Base URL、模型、Token 上限、超时和语音语言，以及 `hasApiKey`。接口不会返回 API Key 原文。OpenCode Go 默认使用 `responses` 协议和 2400 Token 输出上限，避免结构化报告被截断。
+返回脱敏后的提供方、Base URL、模型、Token 上限、超时和语音语言，以及 `hasApiKey`。接口不会返回 API Key 原文。`provider` 支持 `mock`、`openai-compatible` 和 `deepseek`。OpenCode Go 默认使用 `responses` 协议和 2400 Token 输出上限；DeepSeek 官方 provider 默认使用 `responses`、`https://api.deepseek.com` 和 `deepseek-flash`。`maxTokens` 可配置范围为 128～384000，对应 DeepSeek 官方当前模型最大输出 384K。
 
 `PUT /api/settings`
 
@@ -256,7 +256,7 @@
 
 `POST /api/settings/test`
 
-使用表单当前值临时测试 OpenAI-compatible 连接。`wireApi=responses` 时请求 `/responses`，`wireApi=chat-completions` 时请求 `/chat/completions`。测试不会保存密钥。
+使用表单当前值临时测试非 mock 模型提供方连接。`wireApi=responses` 时请求 `/responses`，`wireApi=chat-completions` 时请求 `/chat/completions`。测试不会保存密钥。
 
 ## 阿里云语音设置
 
@@ -574,4 +574,5 @@ E2E 用例通过 `offerloop.playback` 断言：旧回合被替换时没有新的
 
 - 默认 `LLM_PROVIDER=mock`：报告和评分继续由本地规则生成；面试官采用保守策略进入下一题或结束，不生成语义追问。离线模式只验证基础流程，不模拟模型判断。
 - `LLM_PROVIDER=openai-compatible` 且配置 `LLM_API_KEY` 后，追问决策、口语回复和评估使用兼容 Responses 或 Chat Completions 的真实模型，具体由 `LLM_WIRE_API` 决定。
+- `LLM_PROVIDER=deepseek` 且配置 `LLM_API_KEY` 后，使用 DeepSeek 官方 API。官方默认配置为 `responses`、`https://api.deepseek.com` 和 `deepseek-flash`，也支持 `chat-completions` 与当前官方模型 `deepseek-v4-pro`；最大输出 Token 契约上限为 384000。该 provider 与通用 `openai-compatible` 并存，不改变后者的默认地址或模型。
 - 模型输出必须通过 Zod 校验。模型暂时失败或终态输出不合法时采用保守策略进入下一题或结束，不增加追问；已保存回答不会丢失。模型动作越界属于内部处理失败，不新增或暴露类似 `INTERVIEWER_ACTION_NOT_ALLOWED` 的公开错误码。

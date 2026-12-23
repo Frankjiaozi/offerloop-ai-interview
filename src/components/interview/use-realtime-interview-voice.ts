@@ -12,9 +12,13 @@ import type { RealtimeVoiceSession } from "@/contracts/speech";
 import { ApiClientError } from "@/lib/api/client";
 import { speechApi } from "@/lib/api/speech";
 import {
+  applyVoiceTranscriptResult,
+  buildVoicePauseInterviewMessage,
   buildVoiceSpeakMessage,
+  createEmptyVoiceTranscriptAccumulator,
   clearStoredVoiceSession,
   isOversizedVoiceUserTurnMessage,
+  noteVoiceTranscriptBoundary,
   parseRealtimeVoicePlaybackEvent,
   parseVoiceUserTurnMessage,
   readRealtimeVoiceError,
@@ -22,6 +26,7 @@ import {
   VOICE_SPEAK_MESSAGE,
   writeStoredVoiceSession,
   type RealtimeVoiceSpeakInput,
+  type VoiceTranscriptAccumulator,
 } from "@/lib/realtime-voice";
 
 export type RealtimeVoiceStatus =
@@ -42,6 +47,7 @@ export interface VoiceSessionConflict {
 export interface RealtimeInterviewVoiceController {
   status: RealtimeVoiceStatus;
   connected: boolean;
+  microphoneMuted: boolean;
   botSpeaking: boolean;
   userSpeaking: boolean;
   submitting: boolean;
@@ -49,11 +55,13 @@ export interface RealtimeInterviewVoiceController {
   speechError: string | null;
   sessionConflict: VoiceSessionConflict | null;
   pendingRetry: boolean;
+  awaitingResubmit: boolean;
   microphones: VoiceDeviceOption[];
   speakers: VoiceDeviceOption[];
   selectedMicrophoneId: string;
   selectedSpeakerId: string;
   connect: () => Promise<void>;
+  startAnswer: () => Promise<void>;
   disconnect: () => Promise<void>;
   replaceConflictSession: () => Promise<void>;
   retryFailedTurn: () => void;
@@ -61,13 +69,22 @@ export interface RealtimeInterviewVoiceController {
   setSpeaker: (deviceId: string) => void;
   clearSpeechError: () => void;
   speak: (input: RealtimeVoiceSpeakInput) => boolean;
+  finishAnswer: (draft: string) => void;
+  pauseInterview: () => void;
+  resumeInterview: () => void;
+  toggleMicrophone: () => void;
+  /** 0~1 的实时音量（用户麦克风与面试官播报取较大者），供视觉动效逐帧读取。 */
+  getAudioLevel: () => number;
 }
 
 export interface VoiceTurnSubmissionResult {
   speak: RealtimeVoiceSpeakInput | null;
   retryable: boolean;
+  editable?: boolean;
   errorMessage: string | null;
 }
+
+const REALTIME_VOICE_INPUT_MODE = "manual" as const;
 
 interface UseRealtimeInterviewVoiceOptions {
   interviewId: string;
@@ -79,6 +96,11 @@ interface UseRealtimeInterviewVoiceOptions {
     text: string,
     turnId: string,
   ) => Promise<VoiceTurnSubmissionResult>;
+  onVoiceTranscript?: (
+    previousTranscript: string,
+    nextTranscript: string,
+  ) => void;
+  onAnswerAccepted?: () => void;
 }
 
 function toDeviceOptions(devices: MediaDeviceInfo[]): VoiceDeviceOption[] {
@@ -118,14 +140,18 @@ export function useRealtimeInterviewVoice({
   interviewId,
   initialAssistantMessage,
   onFinalTranscript,
+  onVoiceTranscript,
+  onAnswerAccepted,
 }: UseRealtimeInterviewVoiceOptions): RealtimeInterviewVoiceController {
   const [status, setStatus] = useState<RealtimeVoiceStatus>("disconnected");
+  const [microphoneMuted, setMicrophoneMuted] = useState(true);
   const [botSpeaking, setBotSpeaking] = useState(false);
   const [userSpeaking, setUserSpeaking] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [interimTranscript, setInterimTranscript] = useState("");
   const [speechError, setSpeechError] = useState<string | null>(null);
   const [pendingRetry, setPendingRetry] = useState(false);
+  const [awaitingResubmit, setAwaitingResubmit] = useState(false);
   const [sessionConflict, setSessionConflict] =
     useState<VoiceSessionConflict | null>(null);
   const [microphones, setMicrophones] = useState<VoiceDeviceOption[]>([]);
@@ -139,6 +165,8 @@ export function useRealtimeInterviewVoice({
   const connectingRef = useRef(false);
   const connectionGenerationRef = useRef(0);
   const onFinalTranscriptRef = useRef(onFinalTranscript);
+  const onVoiceTranscriptRef = useRef(onVoiceTranscript);
+  const onAnswerAcceptedRef = useRef(onAnswerAccepted);
   const initialAssistantMessageRef = useRef(initialAssistantMessage);
   const initialAssistantSpokenRef = useRef(false);
   const turnGenerationRef = useRef(0);
@@ -147,12 +175,135 @@ export function useRealtimeInterviewVoice({
     text: string;
     turnId: string;
   } | null>(null);
+  const editableFailedTurnRef = useRef<{
+    text: string;
+    turnId: string;
+  } | null>(null);
   const currentUtteranceIdRef = useRef<string | null>(null);
   const submissionChainRef = useRef<Promise<void>>(Promise.resolve());
+  const userAudioLevelRef = useRef(0);
+  const botAudioLevelRef = useRef(0);
+  const userSpeakingRef = useRef(false);
+  const interimTranscriptRef = useRef("");
+  const interviewPausedRef = useRef(false);
+  const needsInterviewResumeSyncRef = useRef(false);
+  const microphoneMutedRef = useRef(true);
+  const manualRecordingRef = useRef(false);
+  const voiceTranscriptRef = useRef("");
+  const voiceTranscriptAccumulatorRef =
+    useRef<VoiceTranscriptAccumulator>(
+      createEmptyVoiceTranscriptAccumulator(),
+    );
+
+  const getAudioLevel = useCallback(
+    () => Math.max(userAudioLevelRef.current, botAudioLevelRef.current * 0.9),
+    [],
+  );
+
+  const resetAudioLevels = useCallback(() => {
+    userAudioLevelRef.current = 0;
+    botAudioLevelRef.current = 0;
+    userSpeakingRef.current = false;
+    interimTranscriptRef.current = "";
+  }, []);
+
+  const resetVoiceTranscript = useCallback(() => {
+    voiceTranscriptAccumulatorRef.current =
+      createEmptyVoiceTranscriptAccumulator();
+    voiceTranscriptRef.current = "";
+    interimTranscriptRef.current = "";
+  }, []);
+
+  const toAudioLevel = useCallback((value: number) => {
+    if (!Number.isFinite(value)) return 0;
+    return Math.min(1, Math.max(0, value));
+  }, []);
+
+  const sendInterviewPause = useCallback((paused: boolean) => {
+    const client = clientRef.current;
+    if (!client?.connected) return;
+    const message = buildVoicePauseInterviewMessage(paused);
+    client.sendClientMessage(message.type, message.data);
+  }, []);
+
+  const pauseInterview = useCallback(() => {
+    if (interviewPausedRef.current) return;
+    interviewPausedRef.current = true;
+    manualRecordingRef.current = false;
+    microphoneMutedRef.current = true;
+    setMicrophoneMuted(true);
+    clientRef.current?.enableMic(false);
+    resetVoiceTranscript();
+    setUserSpeaking(false);
+    setBotSpeaking(false);
+    userAudioLevelRef.current = 0;
+    botAudioLevelRef.current = 0;
+    sendInterviewPause(true);
+  }, [resetVoiceTranscript, sendInterviewPause]);
+
+  const resumeInterview = useCallback(() => {
+    if (!interviewPausedRef.current) return;
+    interviewPausedRef.current = false;
+    const client = clientRef.current;
+    if (client?.connected) {
+      client.enableMic(false);
+      sendInterviewPause(false);
+    } else {
+      needsInterviewResumeSyncRef.current = true;
+    }
+  }, [sendInterviewPause]);
+
+  const toggleMicrophone = useCallback(() => {
+    const client = clientRef.current;
+    if (!client?.connected || interviewPausedRef.current) return;
+    if (pendingTurnRef.current || editableFailedTurnRef.current) return;
+    if (!microphoneMutedRef.current) {
+      microphoneMutedRef.current = true;
+      setMicrophoneMuted(true);
+      client.enableMic(false);
+      manualRecordingRef.current = false;
+      setUserSpeaking(false);
+      userAudioLevelRef.current = 0;
+      return;
+    }
+    if (submitting) return;
+    manualRecordingRef.current = true;
+    setSpeechError(null);
+    setInterimTranscript("");
+    resetVoiceTranscript();
+    setSubmitting(false);
+    microphoneMutedRef.current = false;
+    setMicrophoneMuted(false);
+    client.enableMic(true);
+  }, [resetVoiceTranscript, submitting]);
+
+  const beginAnswerRecording = useCallback(() => {
+    const client = clientRef.current;
+    if (
+      !client?.connected ||
+      !microphoneMutedRef.current ||
+      interviewPausedRef.current ||
+      submitting
+    ) {
+      return;
+    }
+
+    toggleMicrophone();
+    if (microphoneMutedRef.current) return;
+
+  }, [submitting, toggleMicrophone]);
 
   useEffect(() => {
     onFinalTranscriptRef.current = onFinalTranscript;
   }, [onFinalTranscript]);
+
+  useEffect(() => {
+    onVoiceTranscriptRef.current = onVoiceTranscript;
+  }, [onVoiceTranscript]);
+
+  useEffect(() => {
+    onAnswerAcceptedRef.current = onAnswerAccepted;
+  }, [onAnswerAccepted]);
 
   useEffect(() => {
     initialAssistantMessageRef.current = initialAssistantMessage;
@@ -185,6 +336,7 @@ export function useRealtimeInterviewVoice({
       }
       if (clientRef.current !== client || !client.connected) return false;
       currentUtteranceIdRef.current = message.data.utteranceId;
+      setBotSpeaking(true);
       client.sendClientMessage(VOICE_SPEAK_MESSAGE, message.data);
       return true;
     },
@@ -207,6 +359,7 @@ export function useRealtimeInterviewVoice({
         return;
       }
       settledTurnIdsRef.current.add(turnId);
+      interimTranscriptRef.current = "";
       setInterimTranscript("");
 
       const generation = turnGenerationRef.current;
@@ -220,6 +373,8 @@ export function useRealtimeInterviewVoice({
             if (result.retryable) {
               settledTurnIdsRef.current.delete(turnId);
               pendingTurnRef.current = { text, turnId };
+              editableFailedTurnRef.current = null;
+              setAwaitingResubmit(false);
               setPendingRetry(true);
               const message =
                 result.errorMessage ?? "回答提交失败，请使用同一回合重试。";
@@ -228,24 +383,34 @@ export function useRealtimeInterviewVoice({
               return;
             }
             if (result.errorMessage) {
+              if (result.editable) {
+                settledTurnIdsRef.current.delete(turnId);
+                editableFailedTurnRef.current = { text, turnId };
+                setAwaitingResubmit(true);
+                setPendingRetry(false);
+              }
               setSpeechError(result.errorMessage);
               toast.error(result.errorMessage);
               return;
             }
-            if (
-              result.speak &&
-              clientRef.current === client &&
-              client.connected &&
-              generation === turnGenerationRef.current
-            ) {
-              sendSpeak(client, {
-                ...result.speak,
-                replyToTurnId: turnId,
-              });
+            if (generation === turnGenerationRef.current) {
+              onAnswerAcceptedRef.current?.();
+              if (
+                result.speak &&
+                clientRef.current === client &&
+                client.connected
+              ) {
+                sendSpeak(client, {
+                  ...result.speak,
+                  replyToTurnId: turnId,
+                });
+              }
             }
           } catch (error) {
             settledTurnIdsRef.current.delete(turnId);
             pendingTurnRef.current = { text, turnId };
+            editableFailedTurnRef.current = null;
+            setAwaitingResubmit(false);
             setPendingRetry(true);
             const message = readRealtimeVoiceError(
               error,
@@ -276,7 +441,7 @@ export function useRealtimeInterviewVoice({
     (data: unknown) => {
       const turn = parseVoiceUserTurnMessage(data);
       if (turn) {
-        queueUserTurn(turn.text, turn.turnId);
+        // manual 网关不应发送自动回合；这里保留防御，避免旧网关重复提交。
         return;
       }
       if (isOversizedVoiceUserTurnMessage(data)) {
@@ -297,7 +462,7 @@ export function useRealtimeInterviewVoice({
         setBotSpeaking(false);
       }
     },
-    [queueUserTurn],
+    [],
   );
 
   const resolveSession = useCallback(async () => {
@@ -305,12 +470,28 @@ export function useRealtimeInterviewVoice({
       window.sessionStorage,
       interviewId,
     );
-    if (stored) return stored;
+    if (stored?.inputMode === REALTIME_VOICE_INPUT_MODE) return stored;
 
     try {
+      if (stored) {
+        await speechApi.releaseRealtimeVoiceSession(stored.sessionId);
+        clearStoredVoiceSession(window.sessionStorage, interviewId);
+      }
       const created = await speechApi.createRealtimeVoiceSession({
         interviewId,
+        inputMode: REALTIME_VOICE_INPUT_MODE,
       });
+      if (created.inputMode !== REALTIME_VOICE_INPUT_MODE) {
+        await speechApi
+          .releaseRealtimeVoiceSession(created.sessionId)
+          .catch(() => undefined);
+        clearStoredVoiceSession(window.sessionStorage, interviewId);
+        throw new ApiClientError(
+          "VOICE_INPUT_MODE_UNSUPPORTED",
+          "当前语音服务尚未支持手动输入模式，请先完成服务端与网关升级。",
+          422,
+        );
+      }
       writeStoredVoiceSession(window.sessionStorage, created);
       return created;
     } catch (error) {
@@ -339,6 +520,7 @@ export function useRealtimeInterviewVoice({
     setBotSpeaking(false);
     setUserSpeaking(false);
     setSubmitting(false);
+    resetAudioLevels();
     initialAssistantSpokenRef.current = false;
     settledTurnIdsRef.current = new Set();
     currentUtteranceIdRef.current = null;
@@ -376,12 +558,21 @@ export function useRealtimeInterviewVoice({
 
     const client = new PipecatClient({
       transport: new SmallWebRTCTransport(),
-      enableMic: true,
+      enableMic: false,
       enableCam: false,
       connectionTimeoutMs: 30_000,
       callbacks: {
         onConnected: () => {
           if (!isCurrent()) return;
+          client.enableMic(
+            !interviewPausedRef.current && !microphoneMutedRef.current,
+          );
+          if (interviewPausedRef.current) {
+            sendInterviewPause(true);
+          } else if (needsInterviewResumeSyncRef.current) {
+            needsInterviewResumeSyncRef.current = false;
+            sendInterviewPause(false);
+          }
           setStatus("connected");
           setSpeechError(null);
           const current = clientRef.current;
@@ -390,16 +581,29 @@ export function useRealtimeInterviewVoice({
         onDisconnected: () => {
           if (!isCurrent()) return;
           clientRef.current = null;
+          userSpeakingRef.current = false;
+          manualRecordingRef.current = false;
+          resetVoiceTranscript();
+          microphoneMutedRef.current = true;
+          setMicrophoneMuted(true);
           setStatus("disconnected");
           setBotSpeaking(false);
           setUserSpeaking(false);
           setSubmitting(false);
+          resetAudioLevels();
           setSpeechError(
             "实时语音连接已断开，原会话仍保留；在到期前重新连接即可继续。",
           );
         },
         onError: (message: RTVIMessage) => {
           if (!isCurrent()) return;
+          setBotSpeaking(false);
+          setSubmitting(false);
+          manualRecordingRef.current = false;
+          resetVoiceTranscript();
+          microphoneMutedRef.current = true;
+          setMicrophoneMuted(true);
+          clientRef.current?.enableMic(false);
           setSpeechError(readRealtimeVoiceError(message));
         },
         onDeviceError: (error) => {
@@ -424,17 +628,43 @@ export function useRealtimeInterviewVoice({
         },
         onUserTranscript: (data: TranscriptData) => {
           if (!isCurrent()) return;
-          setInterimTranscript(data.text.trim());
+          if (interviewPausedRef.current) return;
+          if (microphoneMutedRef.current) return;
+          const text = data.text.trim();
+          const update = applyVoiceTranscriptResult(
+            voiceTranscriptAccumulatorRef.current,
+            text,
+            Boolean(data.final),
+          );
+          voiceTranscriptAccumulatorRef.current = update.state;
+          voiceTranscriptRef.current = update.next;
+          interimTranscriptRef.current = update.next;
+          setInterimTranscript(update.next);
+          if (update.next !== update.previous) {
+            onVoiceTranscriptRef.current?.(
+              update.previous,
+              update.next,
+            );
+          }
         },
         onUserStartedSpeaking: () => {
           if (!isCurrent()) return;
+          if (microphoneMutedRef.current || interviewPausedRef.current) return;
+          userSpeakingRef.current = true;
           setUserSpeaking(true);
           setBotSpeaking(false);
           turnGenerationRef.current += 1;
         },
         onUserStoppedSpeaking: () => {
           if (!isCurrent()) return;
+          if (interviewPausedRef.current) return;
+          userSpeakingRef.current = false;
           setUserSpeaking(false);
+          if (microphoneMutedRef.current) return;
+          voiceTranscriptAccumulatorRef.current =
+            noteVoiceTranscriptBoundary(
+              voiceTranscriptAccumulatorRef.current,
+            );
         },
         onBotStartedSpeaking: () => {
           if (isCurrent()) setBotSpeaking(true);
@@ -444,6 +674,12 @@ export function useRealtimeInterviewVoice({
         },
         onBotInterrupted: () => {
           if (isCurrent()) setBotSpeaking(false);
+        },
+        onClientUserAudioLevel: (level) => {
+          if (isCurrent()) userAudioLevelRef.current = toAudioLevel(level);
+        },
+        onClientBotAudioLevel: (level) => {
+          if (isCurrent()) botAudioLevelRef.current = toAudioLevel(level);
         },
         onAvailableMicsUpdated: (mics) => {
           if (isCurrent()) setMicrophones(toDeviceOptions(mics));
@@ -489,7 +725,86 @@ export function useRealtimeInterviewVoice({
     } finally {
       connectingRef.current = false;
     }
-  }, [handleServerMessage, refreshDevices, resolveSession, sendSpeak]);
+  }, [
+    handleServerMessage,
+    refreshDevices,
+    resetAudioLevels,
+    resetVoiceTranscript,
+    resolveSession,
+    sendSpeak,
+    sendInterviewPause,
+    toAudioLevel,
+  ]);
+
+  const startAnswer = useCallback(async () => {
+    if (interviewPausedRef.current) return;
+    const mustResolveExistingTurn = Boolean(
+      pendingTurnRef.current || editableFailedTurnRef.current,
+    );
+    if (clientRef.current?.connected) {
+      if (!mustResolveExistingTurn && microphoneMutedRef.current) {
+        beginAnswerRecording();
+      }
+      return;
+    }
+    if (connectingRef.current) return;
+
+    await startConnection();
+    if (
+      !mustResolveExistingTurn &&
+      clientRef.current?.connected &&
+      microphoneMutedRef.current &&
+      !interviewPausedRef.current
+    ) {
+      beginAnswerRecording();
+    }
+  }, [beginAnswerRecording, startConnection]);
+
+  const finishAnswer = useCallback(
+    (draft: string) => {
+      const client = clientRef.current;
+      const editableFailure = editableFailedTurnRef.current;
+      if (
+        !client?.connected ||
+        pendingTurnRef.current ||
+        (!editableFailure &&
+          (microphoneMutedRef.current || !manualRecordingRef.current)) ||
+        submitting
+      ) {
+        return;
+      }
+
+      const text = draft.trim();
+      if (text.length < 2) {
+        setSpeechError("请先录入回答或输入至少 2 个字符，再点击“回答完毕”。");
+        return;
+      }
+      if (text.length > 5000) {
+        setSpeechError("回答不能超过 5000 个字符，请精简后再点击“回答完毕”。");
+        return;
+      }
+
+      microphoneMutedRef.current = true;
+      setMicrophoneMuted(true);
+      client.enableMic(false);
+      manualRecordingRef.current = false;
+      userSpeakingRef.current = false;
+      userAudioLevelRef.current = 0;
+      setUserSpeaking(false);
+      setSpeechError(null);
+      resetVoiceTranscript();
+      const turnId = editableFailure
+        ? editableFailure.text === text
+          ? editableFailure.turnId
+          : crypto.randomUUID()
+        : crypto.randomUUID();
+      editableFailedTurnRef.current = null;
+      setAwaitingResubmit(false);
+      setSubmitting(true);
+      queueUserTurn(text, turnId);
+    },
+    [queueUserTurn, resetVoiceTranscript, submitting],
+  );
 
   const replaceConflictSession = useCallback(async () => {
     const conflict = conflictRef.current;
@@ -517,8 +832,10 @@ export function useRealtimeInterviewVoice({
   }, [interviewId, startConnection]);
 
   const disconnect = useCallback(async () => {
+    const preservePendingRetry = Boolean(pendingTurnRef.current);
     connectionGenerationRef.current += 1;
     connectingRef.current = false;
+    resetAudioLevels();
     const client = clientRef.current;
     clientRef.current = null;
     if (client) {
@@ -528,22 +845,35 @@ export function useRealtimeInterviewVoice({
     if (session) {
       try {
         await speechApi.releaseRealtimeVoiceSession(session.sessionId);
+        setSpeechError(null);
       } catch (error) {
         setSpeechError(
           readRealtimeVoiceError(error, "实时语音会话释放失败，请稍后再试。"),
         );
       }
       sessionRef.current = null;
+    } else {
+      setSpeechError(null);
     }
     clearStoredVoiceSession(window.sessionStorage, interviewId);
     setStatus("disconnected");
+    manualRecordingRef.current = false;
+    resetVoiceTranscript();
+    microphoneMutedRef.current = true;
+    setMicrophoneMuted(true);
     setBotSpeaking(false);
     setUserSpeaking(false);
     setSubmitting(false);
     setInterimTranscript("");
-    pendingTurnRef.current = null;
-    setPendingRetry(false);
-  }, [interviewId]);
+    if (preservePendingRetry) {
+      setSpeechError("语音连接已断开；请重新连接并重试上一轮回答。");
+    } else {
+      pendingTurnRef.current = null;
+      editableFailedTurnRef.current = null;
+      setPendingRetry(false);
+      setAwaitingResubmit(false);
+    }
+  }, [interviewId, resetAudioLevels, resetVoiceTranscript]);
 
   const setMicrophone = useCallback((deviceId: string) => {
     setSelectedMicrophoneId(deviceId);
@@ -576,6 +906,7 @@ export function useRealtimeInterviewVoice({
   return {
     status,
     connected: status === "connected",
+    microphoneMuted,
     botSpeaking,
     userSpeaking,
     submitting,
@@ -583,11 +914,13 @@ export function useRealtimeInterviewVoice({
     speechError,
     sessionConflict,
     pendingRetry,
+    awaitingResubmit,
     microphones,
     speakers,
     selectedMicrophoneId,
     selectedSpeakerId,
     connect: startConnection,
+    startAnswer,
     disconnect,
     replaceConflictSession,
     retryFailedTurn,
@@ -595,5 +928,10 @@ export function useRealtimeInterviewVoice({
     setSpeaker,
     clearSpeechError: () => setSpeechError(null),
     speak,
+    finishAnswer,
+    pauseInterview,
+    resumeInterview,
+    toggleMicrophone,
+    getAudioLevel,
   };
 }

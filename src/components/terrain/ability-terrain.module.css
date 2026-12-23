@@ -1,0 +1,343 @@
+/* 地形铺在首页底层：整页一张画布，没有容器边框和底色，背景就是页面自己的颜色 */
+.stage {
+  --ink: #2f2b28;
+  --sub: #7c7268;
+  --accent: #c8554a;
+  --serif:
+    "Palatino Linotype", Palatino, "Book Antiqua", Georgia, "Songti SC",
+    "SimSun", serif;
+  --u: 1;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  color: var(--ink);
+  font-family: "Aptos", "Microsoft YaHei", "PingFang SC", sans-serif;
+}
+
+.canvasHost {
+  position: absolute;
+  inset: 0;
+}
+
+.canvasHost canvas {
+  display: block;
+  cursor: grab;
+  opacity: 1;
+  touch-action: pan-y;
+  transition: opacity 0.2s ease;
+}
+
+.canvasHost canvas:active {
+  cursor: grabbing;
+}
+
+.leaders {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.leaders line {
+  stroke: rgba(47, 43, 40, 0.36);
+  stroke-width: 1;
+}
+
+.labels {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* 峰顶标签：位置由场景逐帧写入 CSS 变量，字号跟地形尺寸走 */
+.pl {
+  position: absolute;
+  top: 0;
+  left: 0;
+  opacity: 0;
+  transform: translate(var(--x, 0px), var(--y, 0px));
+  will-change: transform;
+}
+
+.plText {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  white-space: nowrap;
+  transform: translate(var(--ex, 0px), var(--ey, 0px)) translate(0, -50%)
+    scale(1);
+  transform-origin: left center;
+  transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.pl.left .plText {
+  align-items: flex-end;
+  transform: translate(var(--ex, 0px), var(--ey, 0px)) translate(-100%, -50%)
+    scale(1);
+  transform-origin: right center;
+}
+
+.pl.hot .plText {
+  transform: translate(var(--ex, 0px), var(--ey, 0px)) translate(0, -50%)
+    scale(1.5);
+}
+
+.pl.left.hot .plText {
+  transform: translate(var(--ex, 0px), var(--ey, 0px)) translate(-100%, -50%)
+    scale(1.5);
+}
+
+.plName {
+  font-size: calc(13px * var(--u));
+  letter-spacing: 0.08em;
+  color: var(--ink);
+}
+
+.plNum {
+  font-family: var(--serif);
+  font-size: calc(26px * var(--u));
+  font-weight: 600;
+  line-height: 1;
+  color: var(--ink);
+  font-variant-numeric: lining-nums;
+  transition: color 0.3s ease;
+}
+
+.pl.hot .plNum {
+  color: var(--accent);
+}
+
+/* 左侧五维列表：撑满区域高度，悬停时镜头推向对应山峰 */
+.dims {
+  position: absolute;
+  top: calc(var(--zy, 0px) + 52px);
+  left: calc(var(--zx, 0px) + 24px);
+  z-index: 2;
+  width: 236px;
+  height: calc(var(--zh, 100%) - 52px - 26px);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  /* 地形左沿会压到列表右侧：垫一层向右渐深的纸色，数字才干净 */
+  border-radius: 14px;
+}
+
+.dims::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: linear-gradient(
+    90deg,
+    rgba(244, 243, 241, 0) 0%,
+    rgba(244, 243, 241, 0.5) 28%,
+    rgba(244, 243, 241, 0.93) 60%,
+    rgba(244, 243, 241, 0.97) 100%
+  );
+  transition: opacity 0.25s ease;
+}
+
+/* 悬停时镜头推近、地形左沿会滑到列表下面：底色淡出，别挡住山体上的标签 */
+.stage.hovering .dims::before {
+  opacity: 0;
+}
+
+.dimRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 12px;
+  border-bottom: 1px solid rgba(47, 43, 40, 0.08);
+  border-radius: 10px;
+  transition:
+    background-color 0.25s ease,
+    transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.dimRow:last-of-type {
+  border-bottom-color: transparent;
+}
+
+.dimRow.hot {
+  background: rgba(255, 255, 255, 0.6);
+  transform: translateX(4px);
+}
+
+.dimName {
+  font-size: 14px;
+  letter-spacing: 0.04em;
+  color: var(--ink);
+}
+
+.dimScore {
+  font-family: var(--serif);
+  font-size: 21px;
+  font-weight: 600;
+  color: var(--ink);
+  font-variant-numeric: lining-nums;
+  transition: color 0.25s ease;
+}
+
+.dimRow.hot .dimScore {
+  color: var(--accent);
+}
+
+.stats {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0 0;
+  padding: 0 12px;
+  color: var(--sub);
+  font-size: 12px;
+  letter-spacing: 0.06em;
+}
+
+.hint {
+  position: absolute;
+  top: calc(var(--zy, 0px) + var(--zh, 100%) - 14px);
+  left: calc(var(--zx, 0px) + var(--zw, 100%) / 2);
+  margin: 0;
+  transform: translateX(-50%);
+  color: var(--sub);
+  font-size: 11px;
+  letter-spacing: 0.2em;
+  opacity: 0.72;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.emptyHint {
+  position: absolute;
+  top: calc(var(--zy, 0px) + var(--zh, 100%) / 2);
+  left: calc(var(--zx, 0px) + var(--zw, 100%) / 2);
+  z-index: 3;
+  margin: 0;
+  padding: 10px 18px;
+  border-radius: 999px;
+  background: rgba(251, 250, 249, 0.9);
+  color: var(--ink);
+  font-size: 13px;
+  white-space: nowrap;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+/* 调参面板：贴在区域右下角，向上展开 */
+.tuning {
+  position: absolute;
+  top: calc(var(--zy, 0px) + var(--zh, 100%) - 20px);
+  left: calc(var(--zx, 0px) + var(--zw, 100%) - 20px);
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  width: max-content;
+  transform: translate(-100%, -100%);
+}
+
+.tuningToggle {
+  height: 28px;
+  padding: 0 12px;
+  border: 1px solid rgba(57, 50, 44, 0.08);
+  border-radius: 999px;
+  background: rgba(251, 250, 249, 0.92);
+  color: var(--ink);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 6px 16px rgba(47, 40, 33, 0.06);
+}
+
+.tuningToggle:hover {
+  background: #fff;
+}
+
+.tuningPanel {
+  width: 296px;
+  max-height: min(430px, 62vh);
+  padding: 12px 14px 10px;
+  overflow: auto;
+  border: 1px solid rgba(57, 50, 44, 0.06);
+  border-radius: 14px;
+  background: rgba(251, 250, 249, 0.95);
+  box-shadow: 0 12px 30px rgba(47, 40, 33, 0.1);
+}
+
+.tuningHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+}
+
+.tuningReset {
+  padding: 2px 8px;
+  border: 1px solid rgba(57, 50, 44, 0.1);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--sub);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.tuningReset:hover {
+  color: var(--ink);
+  background: rgba(255, 255, 255, 0.8);
+}
+
+.tuningRow {
+  display: grid;
+  grid-template-columns: 62px minmax(0, 1fr) 46px;
+  align-items: center;
+  gap: 8px;
+  height: 26px;
+  color: var(--ink);
+  font-size: 11px;
+}
+
+.tuningRow input[type="range"] {
+  width: 100%;
+  margin: 0;
+  accent-color: #82705c;
+}
+
+.tuningValue {
+  color: var(--sub);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+@media (max-width: 920px) {
+  .dims {
+    display: none;
+  }
+
+  .hint {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .canvasHost canvas,
+  .plText,
+  .dimRow,
+  .dimScore,
+  .plNum {
+    transition: none;
+  }
+}

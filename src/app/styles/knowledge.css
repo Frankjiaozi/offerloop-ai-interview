@@ -13,7 +13,7 @@
 
 .knowledge-result p {
   margin: 10px 0 0;
-  color: var(--ink-soft);
+  color: var(--color-text-soft);
   font-size: 13px;
   line-height: 1.8;
 }

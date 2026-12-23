@@ -470,7 +470,8 @@ export function createTerrainScene(
         vec4 t = uTrail[i];
         dent = max(dent, t.w * (1.0 - smoothstep(0.0, uTrailR, distance(transformed.xz, t.xz))));
       }
-      transformed.y -= dent * 0.2;
+      // 纸层压到地面为止：再往下会穿出底座、露出底座顶面（鼠标划过时的白色色块）
+      transformed.y = max(transformed.y - dent * 0.2, ${Y0} * g);
       vTrail = dent;
       vHover = 0.0;
       for (int i = 0; i < ${HOVERS}; i++) {
